@@ -1,0 +1,21 @@
+{
+  "cameras": 9,
+  "maximum_matrix_element_difference": 1.1920928955078125e-07,
+  "preserved": [
+    "lens",
+    "type",
+    "shift_y",
+    "ortho_scale"
+  ],
+  "global_dusk_direction": [
+    0.9521075487136841,
+    0.28042668104171753,
+    0.12186934053897858
+  ],
+  "phase_roundtrip": true,
+  "vehicle_local_dimensions_xyz_m": [
+    2.2170000076293945,
+    4.5,
+    2.1945563717745245
+  ]
+}

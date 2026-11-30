@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "added_station": "ST99",
+  "from_station": "ST01",
+  "road_points": 370,
+  "road_start": [
+    -130.0,
+    0.0,
+    40.09000015258789
+  ],
+  "road_end": [
+    -1972.0,
+    0.0,
+    40.09000015258789
+  ],
+  "exported": [
+    "station.json",
+    "LOD0.glb",
+    "LOD1.glb",
+    "LOD2.glb"
+  ],
+  "template_cameras": 2,
+  "sha256_before": {
+    "ST03": "7be4ee31b036da86496e7bed5c1da849ab8d3ee952eb0630d0176d5b16e343b4",
+    "ST07": "98986a134a9cad09c6263b6bcc534ffb197395308d73f0fad2136163f58e3665",
+    "ST06": "5bd576569e26fd2a15cf34763d8773da94ef7c23a151dee619d8a07f82ab26a9",
+    "ST04": "7d2eb09f69abb3f5c2015381c48c65050cb0c072b99ed7a4118cfa33647de085",
+    "ST05": "fb535824f1789def8fcc34b8155c4e76ca7f5d170453b8aeea33168472f72cca",
+    "ST01": "2875e0385380581a0abfdc1836e5cb6dfd3c91905a6d88d3b62927cfa6c362de",
+    "ST02": "e1e8b7d271527093c30124da226bfb63bb5b43586a97e5d3c0e39bcdcba534ec"
+  },
+  "sha256_after": {
+    "ST03": "7be4ee31b036da86496e7bed5c1da849ab8d3ee952eb0630d0176d5b16e343b4",
+    "ST07": "98986a134a9cad09c6263b6bcc534ffb197395308d73f0fad2136163f58e3665",
+    "ST06": "5bd576569e26fd2a15cf34763d8773da94ef7c23a151dee619d8a07f82ab26a9",
+    "ST04": "7d2eb09f69abb3f5c2015381c48c65050cb0c072b99ed7a4118cfa33647de085",
+    "ST05": "fb535824f1789def8fcc34b8155c4e76ca7f5d170453b8aeea33168472f72cca",
+    "ST01": "2875e0385380581a0abfdc1836e5cb6dfd3c91905a6d88d3b62927cfa6c362de",
+    "ST02": "e1e8b7d271527093c30124da226bfb63bb5b43586a97e5d3c0e39bcdcba534ec"
+  },
+  "test_station_removed": true
+}

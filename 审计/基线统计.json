@@ -1,0 +1,12 @@
+{
+  "objects": 1832,
+  "triangles": 6402700,
+  "terrain": 960000,
+  "mesh": 1779,
+  "packed": 212,
+  "packed_bytes": 45063706,
+  "above_2k": [],
+  "near_over": 12,
+  "ginkgo_short": 35,
+  "plane_short": 50
+}

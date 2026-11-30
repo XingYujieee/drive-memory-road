@@ -1,0 +1,28 @@
+{
+  "camera": "01",
+  "camera_horizontal_deg": 61.41141410292791,
+  "relative_azimuth_deg": -70,
+  "elevation_deg": 5,
+  "direction": [
+    0.9850235210855957,
+    -0.14877008911148445,
+    0.08715574274765817
+  ],
+  "sun": 5,
+  "color": [
+    1,
+    0.62,
+    0.36
+  ],
+  "diameter_deg": 1.2,
+  "sky": 0.16,
+  "ambient": 0.03,
+  "extinction": 0.0009,
+  "scatter": [
+    1,
+    0.86,
+    0.72
+  ],
+  "anisotropy": 0.7,
+  "exposure": 0
+}

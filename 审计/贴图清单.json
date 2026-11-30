@@ -1,0 +1,1274 @@
+[
+  {
+    "name": "ao_00.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 111583
+  },
+  {
+    "name": "ao_01.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 221290
+  },
+  {
+    "name": "ao_02.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 155118
+  },
+  {
+    "name": "ao_03.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 174243
+  },
+  {
+    "name": "ao_04.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 79661
+  },
+  {
+    "name": "ao_05.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 190623
+  },
+  {
+    "name": "ao_06.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 54876
+  },
+  {
+    "name": "ao_07.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 53287
+  },
+  {
+    "name": "ao_08.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 55684
+  },
+  {
+    "name": "ao_09.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 53125
+  },
+  {
+    "name": "ao_10.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 64784
+  },
+  {
+    "name": "ao_11.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 67292
+  },
+  {
+    "name": "ao_12.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 76779
+  },
+  {
+    "name": "ao_13.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 67041
+  },
+  {
+    "name": "ao_14.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 54876
+  },
+  {
+    "name": "ao_15.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 53287
+  },
+  {
+    "name": "ao_16.png [data]",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 55684
+  },
+  {
+    "name": "asphalt_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 426782
+  },
+  {
+    "name": "asphalt_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 477307
+  },
+  {
+    "name": "asphalt_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 326780
+  },
+  {
+    "name": "bark_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 592455
+  },
+  {
+    "name": "bark_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 585258
+  },
+  {
+    "name": "bark_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 378645
+  },
+  {
+    "name": "barn_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 394671
+  },
+  {
+    "name": "barn_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 487714
+  },
+  {
+    "name": "barn_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 370664
+  },
+  {
+    "name": "biome-rgba.png [data]",
+    "width": 2048,
+    "height": 2048,
+    "bytes": 899824
+  },
+  {
+    "name": "blocks_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 512539
+  },
+  {
+    "name": "blocks_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 402948
+  },
+  {
+    "name": "blocks_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 365984
+  },
+  {
+    "name": "brick_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 531928
+  },
+  {
+    "name": "brick_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 518425
+  },
+  {
+    "name": "brick_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 349293
+  },
+  {
+    "name": "carrubber_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 268249
+  },
+  {
+    "name": "carrubber_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 477307
+  },
+  {
+    "name": "carrubber_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 326780
+  },
+  {
+    "name": "crack_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 2905
+  },
+  {
+    "name": "crack_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 5247
+  },
+  {
+    "name": "crack_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 3932
+  },
+  {
+    "name": "drygrass_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 576307
+  },
+  {
+    "name": "drygrass_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 627952
+  },
+  {
+    "name": "drygrass_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 515939
+  },
+  {
+    "name": "finish_headlamp_enamel_color.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 234
+  },
+  {
+    "name": "finish_headlamp_enamel_normal.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 230
+  },
+  {
+    "name": "finish_headlamp_enamel_orm.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 231
+  },
+  {
+    "name": "finish_paper_stock_color.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 234
+  },
+  {
+    "name": "finish_paper_stock_normal.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 230
+  },
+  {
+    "name": "finish_paper_stock_orm.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 231
+  },
+  {
+    "name": "finish_pearl_alloy_color.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 234
+  },
+  {
+    "name": "finish_pearl_alloy_normal.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 230
+  },
+  {
+    "name": "finish_pearl_alloy_orm.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 233
+  },
+  {
+    "name": "finish_pearl_ring_color.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 234
+  },
+  {
+    "name": "finish_pearl_ring_normal.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 230
+  },
+  {
+    "name": "finish_pearl_ring_orm.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 233
+  },
+  {
+    "name": "finish_recessed_window_color.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 232
+  },
+  {
+    "name": "finish_recessed_window_normal.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 230
+  },
+  {
+    "name": "finish_recessed_window_orm.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 234
+  },
+  {
+    "name": "finish_tail_lens_color.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 233
+  },
+  {
+    "name": "finish_tail_lens_normal.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 230
+  },
+  {
+    "name": "finish_tail_lens_orm.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 231
+  },
+  {
+    "name": "finish_water_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 4518
+  },
+  {
+    "name": "finish_water_normal.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 57719
+  },
+  {
+    "name": "finish_water_orm.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 4517
+  },
+  {
+    "name": "finish_windscreen_color.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 234
+  },
+  {
+    "name": "finish_windscreen_normal.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 230
+  },
+  {
+    "name": "finish_windscreen_orm.png",
+    "width": 32,
+    "height": 32,
+    "bytes": 234
+  },
+  {
+    "name": "goldroof_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 232983
+  },
+  {
+    "name": "goldroof_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 11740
+  },
+  {
+    "name": "goldroof_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 14802
+  },
+  {
+    "name": "granite_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 394592
+  },
+  {
+    "name": "granite_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 336202
+  },
+  {
+    "name": "granite_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 360839
+  },
+  {
+    "name": "grass_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 492310
+  },
+  {
+    "name": "grass_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 561425
+  },
+  {
+    "name": "grass_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 442269
+  },
+  {
+    "name": "gravel_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 668496
+  },
+  {
+    "name": "gravel_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 660242
+  },
+  {
+    "name": "gravel_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 515638
+  },
+  {
+    "name": "imp_ginkgo0_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 239161
+  },
+  {
+    "name": "imp_ginkgo1_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 244652
+  },
+  {
+    "name": "imp_ginkgo2_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 246201
+  },
+  {
+    "name": "imp_palm0_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 152493
+  },
+  {
+    "name": "imp_palm1_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 158049
+  },
+  {
+    "name": "imp_palm2_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 154486
+  },
+  {
+    "name": "imp_plane0_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 273551
+  },
+  {
+    "name": "imp_plane1_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 277442
+  },
+  {
+    "name": "imp_plane2_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 274562
+  },
+  {
+    "name": "imp_poplar0_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 230685
+  },
+  {
+    "name": "imp_poplar1_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 230739
+  },
+  {
+    "name": "imp_poplar2_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 229407
+  },
+  {
+    "name": "imp_spruce0_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 230976
+  },
+  {
+    "name": "imp_spruce1_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 237003
+  },
+  {
+    "name": "imp_spruce2_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 231871
+  },
+  {
+    "name": "leaf_ginkgo_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 26163
+  },
+  {
+    "name": "leaf_ginkgo_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 66693
+  },
+  {
+    "name": "leaf_ginkgo_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 30023
+  },
+  {
+    "name": "leaf_palm_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 42418
+  },
+  {
+    "name": "leaf_palm_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 107874
+  },
+  {
+    "name": "leaf_palm_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 50464
+  },
+  {
+    "name": "leaf_plane_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 31318
+  },
+  {
+    "name": "leaf_plane_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 78371
+  },
+  {
+    "name": "leaf_plane_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 35214
+  },
+  {
+    "name": "leaf_poplar_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 27151
+  },
+  {
+    "name": "leaf_poplar_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 64589
+  },
+  {
+    "name": "leaf_poplar_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 29888
+  },
+  {
+    "name": "leaf_spruce_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 98672
+  },
+  {
+    "name": "leaf_spruce_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 202396
+  },
+  {
+    "name": "leaf_spruce_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 88184
+  },
+  {
+    "name": "limestone_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 567687
+  },
+  {
+    "name": "limestone_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 594291
+  },
+  {
+    "name": "limestone_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 444780
+  },
+  {
+    "name": "linen_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 260789
+  },
+  {
+    "name": "linen_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 419587
+  },
+  {
+    "name": "linen_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 269318
+  },
+  {
+    "name": "mid_brick_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 136878
+  },
+  {
+    "name": "mid_brick_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 133495
+  },
+  {
+    "name": "mid_brick_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 98054
+  },
+  {
+    "name": "mid_drygrass_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 137713
+  },
+  {
+    "name": "mid_drygrass_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 142081
+  },
+  {
+    "name": "mid_drygrass_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 122546
+  },
+  {
+    "name": "mid_earth_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 72210
+  },
+  {
+    "name": "mid_earth_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 103697
+  },
+  {
+    "name": "mid_earth_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 70539
+  },
+  {
+    "name": "mid_goldroof_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 57503
+  },
+  {
+    "name": "mid_goldroof_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 5437
+  },
+  {
+    "name": "mid_goldroof_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 5974
+  },
+  {
+    "name": "mid_granite_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 94301
+  },
+  {
+    "name": "mid_granite_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 69298
+  },
+  {
+    "name": "mid_granite_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 78016
+  },
+  {
+    "name": "mid_grass_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 119649
+  },
+  {
+    "name": "mid_grass_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 126102
+  },
+  {
+    "name": "mid_grass_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 99944
+  },
+  {
+    "name": "mid_gravel_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 166105
+  },
+  {
+    "name": "mid_gravel_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 145257
+  },
+  {
+    "name": "mid_gravel_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 120762
+  },
+  {
+    "name": "mid_limestone_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 142539
+  },
+  {
+    "name": "mid_limestone_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 156579
+  },
+  {
+    "name": "mid_limestone_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 115905
+  },
+  {
+    "name": "mid_linen_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 70075
+  },
+  {
+    "name": "mid_linen_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 103697
+  },
+  {
+    "name": "mid_linen_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 70539
+  },
+  {
+    "name": "mid_plasterPale_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 126175
+  },
+  {
+    "name": "mid_plasterPale_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 83994
+  },
+  {
+    "name": "mid_plasterPale_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 126026
+  },
+  {
+    "name": "mid_redrock_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 108425
+  },
+  {
+    "name": "mid_redrock_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 131690
+  },
+  {
+    "name": "mid_redrock_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 87559
+  },
+  {
+    "name": "mid_roof_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 53711
+  },
+  {
+    "name": "mid_roof_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 5437
+  },
+  {
+    "name": "mid_roof_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 5974
+  },
+  {
+    "name": "mid_sand_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 132665
+  },
+  {
+    "name": "mid_sand_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 138806
+  },
+  {
+    "name": "mid_sand_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 123411
+  },
+  {
+    "name": "mid_scree_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 157356
+  },
+  {
+    "name": "mid_scree_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 145257
+  },
+  {
+    "name": "mid_scree_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 120762
+  },
+  {
+    "name": "mid_walnut_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 90301
+  },
+  {
+    "name": "mid_walnut_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 110131
+  },
+  {
+    "name": "mid_walnut_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 98144
+  },
+  {
+    "name": "mid_wood_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 114350
+  },
+  {
+    "name": "mid_wood_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 110131
+  },
+  {
+    "name": "mid_wood_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 98144
+  },
+  {
+    "name": "mid_zinc_color.png",
+    "width": 256,
+    "height": 256,
+    "bytes": 30845
+  },
+  {
+    "name": "mid_zinc_normal.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 837
+  },
+  {
+    "name": "mid_zinc_orm.png [data]",
+    "width": 256,
+    "height": 256,
+    "bytes": 793
+  },
+  {
+    "name": "office_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 4569
+  },
+  {
+    "name": "office_emission.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 2832
+  },
+  {
+    "name": "paintBlue_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 283258
+  },
+  {
+    "name": "paintBlue_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 273108
+  },
+  {
+    "name": "paintBlue_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 200863
+  },
+  {
+    "name": "paintIvory_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 348996
+  },
+  {
+    "name": "paintIvory_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 273108
+  },
+  {
+    "name": "paintIvory_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 200863
+  },
+  {
+    "name": "patch_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 2835
+  },
+  {
+    "name": "patch_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 3690
+  },
+  {
+    "name": "patch_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 3074
+  },
+  {
+    "name": "plaster_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 472259
+  },
+  {
+    "name": "plaster_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 395187
+  },
+  {
+    "name": "plaster_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 536460
+  },
+  {
+    "name": "plasterPale_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 532340
+  },
+  {
+    "name": "plasterPale_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 395187
+  },
+  {
+    "name": "plasterPale_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 536460
+  },
+  {
+    "name": "redrock_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 439234
+  },
+  {
+    "name": "redrock_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 513588
+  },
+  {
+    "name": "redrock_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 341337
+  },
+  {
+    "name": "road-r8.png [data]",
+    "width": 2048,
+    "height": 2048,
+    "bytes": 36825
+  },
+  {
+    "name": "roof_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 231583
+  },
+  {
+    "name": "roof_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 11740
+  },
+  {
+    "name": "roof_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 14802
+  },
+  {
+    "name": "sand_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 493663
+  },
+  {
+    "name": "sand_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 513138
+  },
+  {
+    "name": "sand_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 450007
+  },
+  {
+    "name": "scree_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 631764
+  },
+  {
+    "name": "snow_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 284171
+  },
+  {
+    "name": "snow_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 543462
+  },
+  {
+    "name": "snow_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 307154
+  },
+  {
+    "name": "trim_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 165760
+  },
+  {
+    "name": "trim_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 11740
+  },
+  {
+    "name": "trim_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 14802
+  },
+  {
+    "name": "trunk_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 492024
+  },
+  {
+    "name": "trunk_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 585258
+  },
+  {
+    "name": "trunk_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 378645
+  },
+  {
+    "name": "variation-rgba.png [data]",
+    "width": 2048,
+    "height": 2048,
+    "bytes": 2787609
+  },
+  {
+    "name": "walnut_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 363947
+  },
+  {
+    "name": "walnut_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 487714
+  },
+  {
+    "name": "walnut_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 370664
+  },
+  {
+    "name": "wood_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 470706
+  },
+  {
+    "name": "wood_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 487714
+  },
+  {
+    "name": "wood_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 370664
+  },
+  {
+    "name": "zinc_color.png",
+    "width": 512,
+    "height": 512,
+    "bytes": 103779
+  },
+  {
+    "name": "zinc_normal.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 1997
+  },
+  {
+    "name": "zinc_orm.png [data]",
+    "width": 512,
+    "height": 512,
+    "bytes": 1927
+  }
+]

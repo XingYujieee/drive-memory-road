@@ -1,0 +1,35 @@
+[
+  {
+    "station": "ST04_北京",
+    "title": "Autumn colors",
+    "file": "A.jpg",
+    "author": "coniferconifer",
+    "license": "CC BY 2.0",
+    "url": "https://www.flickr.com/photos/7656600@N06/4104554629",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "use": "按树干、冠幅和林隙定大道宽度、行距和树距。",
+    "status": "已确认"
+  },
+  {
+    "station": "ST04_北京",
+    "title": "Ginkgo tree",
+    "file": "B.jpg",
+    "author": "Pai Shih",
+    "license": "CC BY 2.0",
+    "url": "https://www.flickr.com/photos/30939981@N00/15625351129",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "use": "定暗朱红、黄琉璃瓦、透光黄叶及其遮挡层次。本版扇叶与落叶为自绘。",
+    "status": "已确认"
+  },
+  {
+    "station": "ST04_北京",
+    "title": "Forbidden City",
+    "file": "C.jpg",
+    "author": "A_Peach",
+    "license": "CC BY 2.0",
+    "url": "https://www.flickr.com/photos/67947877@N06/25737200388",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "use": "故宫西北角楼的转角参考。抠取层檐轮廓、裁切、调色，制作远景卡片及水面倒影。",
+    "status": "已确认"
+  }
+]

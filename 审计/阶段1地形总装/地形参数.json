@@ -1,0 +1,206 @@
+{
+  "farm": {
+    "source": {
+      "station": "ST01",
+      "source": "N58_00_E011_00",
+      "source_url": "https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/Copernicus_DSM_COG_10_N58_00_E011_00_DEM/Copernicus_DSM_COG_10_N58_00_E011_00_DEM.tif",
+      "sha256": "d1356c3abddc160a5e67454e5bf72328f2b0f3fe9e179e756afc51614a5b8c3b",
+      "center_lon_lat": [
+        11.566666666666666,
+        58.48111111111111
+      ],
+      "first_pixel_lon_lat": [
+        11.548333333333334,
+        58.49333333333333
+      ],
+      "spacing_lon_lat_deg": [
+        0.0004166666666666667,
+        -0.0002777777777777778
+      ],
+      "spacing_local_m": [
+        24.248261792548558,
+        30.87
+      ],
+      "shape": [
+        89,
+        89
+      ],
+      "range_m_EGM2008": [
+        -0.45946094393730164,
+        79.05117797851562
+      ],
+      "max_encoding_error_m": 0.0006063496174277816
+    },
+    "mode": "DSM morphological estimate",
+    "median_radius_m": 42,
+    "opening_radius_m": 145,
+    "gaussian_sigma_m": 42,
+    "macro": {
+      "grid_m": 8,
+      "xy_first": [
+        -1064,
+        1352
+      ],
+      "range_m": [
+        -0.004231875372990473,
+        61.06983040593402
+      ]
+    },
+    "near": {
+      "grid_m": 0.25,
+      "xy_first": [
+        -64,
+        80
+      ],
+      "range_m": [
+        9.4450044631958,
+        12.134332656860352
+      ],
+      "micro_range_m": [
+        -0.10406253632430665,
+        0.09299260559324168
+      ],
+      "mask_channels": [
+        "livestock trails",
+        "paired wheel tracks",
+        "tussock crowns"
+      ],
+      "wheel_track_centres_m": 1.66
+    },
+    "correction_quantiles_m": [
+      -11.80868,
+      0.14258,
+      12.10396,
+      33.10387
+    ],
+    "original_range_m": [
+      -0.45946,
+      79.05118
+    ],
+    "filtered_range_m": [
+      -0.00386,
+      61.26485
+    ],
+    "grass_instances": 20266
+  },
+  "mountain": {
+    "observer": [
+      98.865,
+      28.424
+    ],
+    "eye_m": 3213.2823242183963,
+    "bearing_deg": 275.10311733732635,
+    "near_mid_km": [
+      5,
+      12
+    ],
+    "far_sample_km": [
+      12,
+      35.37
+    ],
+    "card_radius_m": 38000,
+    "horizontal_extent_deg": [
+      -30.0,
+      30.0
+    ],
+    "vertical_extent_deg": [
+      -7.0,
+      15.0
+    ],
+    "normal_format": "tangent-space OpenGL +Y; linear data",
+    "snow_coverage_percent": 15.127841574597081,
+    "mid_triangles": 110240,
+    "far_source": "https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/Copernicus_DSM_COG_10_N28_00_E098_00_DEM/Copernicus_DSM_COG_10_N28_00_E098_00_DEM.tif",
+    "summit_cap": {
+      "source_top_m": 6636.88818359375,
+      "published_top_m": 6740,
+      "long_radius_m": 295,
+      "cross_radius_m": 185,
+      "type": "lookdev reconstruction oriented by the DEM ridge",
+      "reference": "https://deqin.gov.cn/zfxxgk_deqin_swj/fdzdgknr/tzgg/202511/20251111_234429.html"
+    },
+    "mid_horizontal_extent_deg": [
+      -55,
+      55
+    ],
+    "card_px": [
+      6144,
+      1280
+    ],
+    "unsharp": {
+      "sigma_cells": [
+        1,
+        3
+      ],
+      "gains": [
+        0.94,
+        0.33
+      ],
+      "max_abs_m": 24
+    },
+    "gully_max_added_depth_m": 12,
+    "representative_phase": "dawn",
+    "lens_mm": 100.0,
+    "sensor_width_mm": 36,
+    "aspect": 2.4,
+    "aim_elevation_deg": 8.889997913786033,
+    "vertical_fov_deg": 8.578306657638036,
+    "summit_deg": 11.120357644771923,
+    "mid_horizon_at_summit_deg": 7.765736570484632,
+    "visible_summit_fraction": 0.39047583936169195,
+    "summit_range_m": 17940.0,
+    "runtime_yaw_y_deg": 180,
+    "clock": {
+      "dawn": {
+        "hour": 6.42,
+        "sky_local_ENU": [
+          0.8459557115995976,
+          0.5276792195037094,
+          0.07689977448584889
+        ],
+        "key_local_ENU": [
+          0.8249060578987122,
+          0.514549141080687,
+          0.2340281544069725
+        ],
+        "key_linear_rgb": [
+          1.0,
+          0.5007041461487832,
+          0.2688911801093349
+        ],
+        "energy": 2.321987732182643
+      },
+      "dusk": {
+        "hour": 17.58,
+        "sky_local_ENU": [
+          -0.8459557115995976,
+          0.5276792195037096,
+          0.07689977448584905
+        ],
+        "key_local_ENU": [
+          -0.8249060578987122,
+          0.514549141080687,
+          0.2340281544069725
+        ],
+        "key_linear_rgb": [
+          1.0,
+          0.5007041461487836,
+          0.2688911801093353
+        ],
+        "energy": 2.3219877321826465
+      }
+    },
+    "snow_revision": {
+      "source_dtype": "float32",
+      "scope": "source elevations above 5000 m inside sampled DEM rectangle",
+      "samples": 159561,
+      "integer_height_percent": 0.24379390953929844,
+      "equal_neighbor_percent_axis_0": 0.006376940981411217,
+      "equal_neighbor_percent_axis_1": 0.005093238089781055,
+      "above_5500_snow_percent": 89.2346849312157,
+      "above_5500_visible_samples": 188197,
+      "projected_snow_percent": 46.88430812193655
+    },
+    "rock_projection": "metric ENU triplanar, blend weights |normal|^4; baked tangent normals and sRGB albedo"
+  }
+}

@@ -1,0 +1,80 @@
+import fs from 'node:fs';
+import {farCards} from './far_cards.mjs';
+import path from 'node:path';
+import os from 'node:os';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {createRequire} from 'node:module';
+const req=createRequire(process.env.DRIVE_NODE_PACKAGE || import.meta.url);
+const {NodeIO}=req('@gltf-transform/core');
+const {ALL_EXTENSIONS,EXTMeshoptCompression,KHRTextureBasisu,KHRMaterialsDiffuseTransmission}=req('@gltf-transform/extensions');
+const {dedup,instance,prune,simplify,weld}=req('@gltf-transform/functions');
+const {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier}=await import(req.resolve('meshoptimizer'));
+await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,MeshoptSimplifier.ready]);
+const dir=process.argv[2],io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
+// Collapse the near mesh for the medium tier, keeping each station's instance mix.
+const mediumSimplifier = Object.create(MeshoptSimplifier);
+mediumSimplifier.simplify = (indices, positions, stride, count, error) => {
+  const target = Math.min(indices.length, Math.max(3, count));
+  const best = MeshoptSimplifier.simplify(indices, positions, stride, target, error, ['Permissive', 'Prune']);
+  if (best[0].length <= target * 1.12) return best;
+  const coarse = MeshoptSimplifier.simplifySloppy(indices, positions, stride, null, target, error);
+  return coarse[0].length && Math.abs(coarse[0].length-target) < Math.abs(best[0].length-target) ? coarse : best;
+};
+function triangleCounts(root) {
+ const count = m => m?.listPrimitives().reduce((n,p) => n+(p.getMode()===4 ? (p.getIndices()||p.getAttribute('POSITION')).getCount()/3 : 0),0)||0;
+ const unique = root.listMeshes().reduce((n,m)=>n+count(m),0);
+ const placed = root.listNodes().reduce((n,o)=>{
+  const instances=o.getExtension('EXT_mesh_gpu_instancing')?.listAttributes()[0]?.getCount()??1;
+  return n+instances*count(o.getMesh());
+ },0);
+ return {unique,placed};
+}
+const budgets=[];
+const cache=fs.mkdtempSync(path.join(os.tmpdir(),'drive-clay-'));
+try{
+ for (const [lod,base,ratio] of [[0,'near',1],[1,'near',.33],[2,'far',0]]){
+  const doc=await io.read(path.join(dir,base+'.raw.glb'));const root=doc.getRoot();
+  if(!root.listMeshes().length){fs.copyFileSync(path.join(dir,base+'.raw.glb'),path.join(dir,'LOD'+lod+'.glb'));continue;}
+  if(lod===2){await farCards(doc,req('sharp'));await doc.transform(prune({keepAttributes:false}));}
+  // Approved lookdev materials retain their authored base color and opaque/cutout setting.
+  const authored=new Set(root.listMaterials().filter(m=>m.getName().startsWith('BJ04 ·')).map(m=>m.getBaseColorTexture()).filter(Boolean));
+  const dataMaps=new Set(root.listMaterials().filter(m=>m.getName().startsWith('BJ04 ·')).flatMap(m=>
+   [m.getNormalTexture(),m.getMetallicRoughnessTexture(),m.getOcclusionTexture()]).filter(Boolean));
+  for(const t of root.listTextures()){
+   const bytes=t.getImage(),hash=createHash('sha256').update(bytes).digest('hex'),dst=path.join(cache,hash+(dataMaps.has(t)?'-linear':'-srgb')+'.ktx2');
+   if(!fs.existsSync(dst)){
+    const p=path.join(cache,hash+'.png');
+    // Clay uses the original cutout alpha with a neutral RGB surface.
+    const sharp=req('sharp');const alpha=await sharp(bytes).ensureAlpha().extractChannel(3).raw().toBuffer({resolveWithObject:true});
+    await sharp({create:{width:alpha.info.width,height:alpha.info.height,channels:3,background:'#ffffff'}}).joinChannel(alpha.data,{raw:{width:alpha.info.width,height:alpha.info.height,channels:1}}).png().toFile(p);
+    if(authored.has(t)||dataMaps.has(t)||t.getName().startsWith('Drive far silhouettes'))fs.writeFileSync(p,bytes);
+    execFileSync(process.env.TOKTX || 'toktx',['--t2','--assign_oetf',dataMaps.has(t)?'linear':'srgb','--assign_primaries','bt709','--encode','uastc','--uastc_quality','1','--genmipmap','--zcmp','6','--threads','2',dst,p]);
+   }
+   t.setImage(fs.readFileSync(dst)).setMimeType('image/ktx2').setURI('');
+  }
+  if(root.listTextures().length)doc.createExtension(KHRTextureBasisu).setRequired(true);
+  for(const m of root.listMaterials())if(m.getBaseColorTexture()&&(!m.getName().startsWith('BJ04 ·')||m.getAlphaMode()!=='OPAQUE')){m.setAlphaMode('MASK').setAlphaCutoff(.34).setDoubleSided(true);}
+  const leaves=root.listMaterials().find(m=>m.getName()==='BJ04 · 秋銀杏');
+  if(leaves){
+   const transmission=doc.createExtension(KHRMaterialsDiffuseTransmission).createDiffuseTransmission()
+    .setDiffuseTransmissionFactor(.39).setDiffuseTransmissionColorFactor([1,.89,.27]);
+   leaves.setExtension('KHR_materials_diffuse_transmission',transmission);
+  }
+  await doc.transform(dedup(),...(lod===1?[weld(),simplify({simplifier:mediumSimplifier,ratio,error:.12})]:[]),instance({min:2}),prune({keepAttributes:false}));
+  doc.createExtension(EXTMeshoptCompression).setRequired(true);
+  await io.write(path.join(dir,'LOD'+lod+'.glb'),doc);
+ }
+ for(const lod of [0,1,2]){
+  const file=path.join(dir,'LOD'+lod+'.glb');
+  const counts=triangleCounts((await io.read(file)).getRoot());
+  budgets.push({...counts,bytes:fs.statSync(file).size});
+ }
+ for(const kind of ['unique','placed']){
+  const near=budgets[0][kind];
+  if(!near)continue;
+  const medium=budgets[1][kind]/near,far=budgets[2][kind]/near;
+  if(medium<.25||medium>.40||far>=.05)throw Error('Station LOD budget exceeded ('+kind+'): '+JSON.stringify(budgets));
+ }
+ if(process.argv.includes('--stage3') && budgets[0].bytes>6*1024*1024)throw Error('Stage 3 LOD0 exceeds 6 MiB: '+budgets[0].bytes+' bytes');
+}finally{fs.rmSync(cache,{recursive:true,force:true});}

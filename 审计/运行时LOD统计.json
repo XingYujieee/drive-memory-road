@@ -1,0 +1,212 @@
+[
+  {
+    "id": "ST01",
+    "lod": 0,
+    "geometry_triangles": 187555,
+    "instance_expanded_triangles": 731123,
+    "instanced_placements": 99,
+    "texture_count": 3,
+    "ktx2_bytes": 44941,
+    "glb_bytes": 6202908
+  },
+  {
+    "id": "ST01",
+    "lod": 1,
+    "geometry_triangles": 61873,
+    "instance_expanded_triangles": 241141,
+    "instanced_placements": 99,
+    "texture_count": 3,
+    "ktx2_bytes": 44941,
+    "glb_bytes": 2058244
+  },
+  {
+    "id": "ST01",
+    "lod": 2,
+    "geometry_triangles": 2694,
+    "instance_expanded_triangles": 3014,
+    "instanced_placements": 83,
+    "texture_count": 6,
+    "ktx2_bytes": 159698,
+    "glb_bytes": 262068
+  },
+  {
+    "id": "ST02",
+    "lod": 0,
+    "geometry_triangles": 69842,
+    "instance_expanded_triangles": 72822,
+    "instanced_placements": 12,
+    "texture_count": 2,
+    "ktx2_bytes": 17144,
+    "glb_bytes": 2398712
+  },
+  {
+    "id": "ST02",
+    "lod": 1,
+    "geometry_triangles": 22921,
+    "instance_expanded_triangles": 23899,
+    "instanced_placements": 12,
+    "texture_count": 2,
+    "ktx2_bytes": 17144,
+    "glb_bytes": 950268
+  },
+  {
+    "id": "ST02",
+    "lod": 2,
+    "geometry_triangles": 2482,
+    "instance_expanded_triangles": 2482,
+    "instanced_placements": 0,
+    "texture_count": 3,
+    "ktx2_bytes": 728141,
+    "glb_bytes": 881228
+  },
+  {
+    "id": "ST03",
+    "lod": 0,
+    "geometry_triangles": 34896,
+    "instance_expanded_triangles": 1533108,
+    "instanced_placements": 963,
+    "texture_count": 3,
+    "ktx2_bytes": 72050,
+    "glb_bytes": 1202432
+  },
+  {
+    "id": "ST03",
+    "lod": 1,
+    "geometry_triangles": 11489,
+    "instance_expanded_triangles": 504522,
+    "instanced_placements": 963,
+    "texture_count": 3,
+    "ktx2_bytes": 72050,
+    "glb_bytes": 560380
+  },
+  {
+    "id": "ST03",
+    "lod": 2,
+    "geometry_triangles": 1416,
+    "instance_expanded_triangles": 5148,
+    "instanced_placements": 941,
+    "texture_count": 6,
+    "ktx2_bytes": 245979,
+    "glb_bytes": 356016
+  },
+  {
+    "id": "ST04",
+    "lod": 0,
+    "geometry_triangles": 76666,
+    "instance_expanded_triangles": 522272,
+    "instanced_placements": 101,
+    "texture_count": 21,
+    "ktx2_bytes": 2678924,
+    "glb_bytes": 5286304
+  },
+  {
+    "id": "ST04",
+    "lod": 1,
+    "geometry_triangles": 24777,
+    "instance_expanded_triangles": 170126,
+    "instanced_placements": 101,
+    "texture_count": 21,
+    "ktx2_bytes": 2678924,
+    "glb_bytes": 3682900
+  },
+  {
+    "id": "ST04",
+    "lod": 2,
+    "geometry_triangles": 3468,
+    "instance_expanded_triangles": 3792,
+    "instanced_placements": 84,
+    "texture_count": 12,
+    "ktx2_bytes": 1159563,
+    "glb_bytes": 1280160
+  },
+  {
+    "id": "ST05",
+    "lod": 0,
+    "geometry_triangles": 106520,
+    "instance_expanded_triangles": 852146,
+    "instanced_placements": 132,
+    "texture_count": 5,
+    "ktx2_bytes": 104165,
+    "glb_bytes": 3529384
+  },
+  {
+    "id": "ST05",
+    "lod": 1,
+    "geometry_triangles": 35122,
+    "instance_expanded_triangles": 281054,
+    "instanced_placements": 132,
+    "texture_count": 5,
+    "ktx2_bytes": 104165,
+    "glb_bytes": 1415744
+  },
+  {
+    "id": "ST05",
+    "lod": 2,
+    "geometry_triangles": 1840,
+    "instance_expanded_triangles": 2284,
+    "instanced_placements": 119,
+    "texture_count": 12,
+    "ktx2_bytes": 433857,
+    "glb_bytes": 523616
+  },
+  {
+    "id": "ST06",
+    "lod": 0,
+    "geometry_triangles": 124052,
+    "instance_expanded_triangles": 599570,
+    "instanced_placements": 105,
+    "texture_count": 3,
+    "ktx2_bytes": 83461,
+    "glb_bytes": 3484708
+  },
+  {
+    "id": "ST06",
+    "lod": 1,
+    "geometry_triangles": 41134,
+    "instance_expanded_triangles": 204800,
+    "instanced_placements": 105,
+    "texture_count": 3,
+    "ktx2_bytes": 83461,
+    "glb_bytes": 1304584
+  },
+  {
+    "id": "ST06",
+    "lod": 2,
+    "geometry_triangles": 1238,
+    "instance_expanded_triangles": 1612,
+    "instanced_placements": 99,
+    "texture_count": 6,
+    "ktx2_bytes": 178014,
+    "glb_bytes": 249028
+  },
+  {
+    "id": "ST07",
+    "lod": 0,
+    "geometry_triangles": 662942,
+    "instance_expanded_triangles": 744070,
+    "instanced_placements": 24,
+    "texture_count": 2,
+    "ktx2_bytes": 38698,
+    "glb_bytes": 19058316
+  },
+  {
+    "id": "ST07",
+    "lod": 1,
+    "geometry_triangles": 218564,
+    "instance_expanded_triangles": 245320,
+    "instanced_placements": 24,
+    "texture_count": 2,
+    "ktx2_bytes": 38698,
+    "glb_bytes": 6600280
+  },
+  {
+    "id": "ST07",
+    "lod": 2,
+    "geometry_triangles": 2680,
+    "instance_expanded_triangles": 2728,
+    "instanced_placements": 15,
+    "texture_count": 5,
+    "ktx2_bytes": 286289,
+    "glb_bytes": 419332
+  }
+]

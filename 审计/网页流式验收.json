@@ -1,0 +1,35 @@
+{
+  "unloaded": true,
+  "stations": [
+    {
+      "id": "ST01",
+      "lod": 2
+    },
+    {
+      "id": "ST02",
+      "lod": -1
+    },
+    {
+      "id": "ST03",
+      "lod": 2
+    },
+    {
+      "id": "ST04",
+      "lod": 0
+    },
+    {
+      "id": "ST05",
+      "lod": 1
+    },
+    {
+      "id": "ST06",
+      "lod": -1
+    },
+    {
+      "id": "ST07",
+      "lod": 2
+    }
+  ],
+  "errors": [],
+  "console": []
+}

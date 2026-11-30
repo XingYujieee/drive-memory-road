@@ -1,0 +1,57 @@
+{
+  "original_sha256": "2b7cd45f94b1ca005b28bfff4ef478c314e4c98b12c1081a301d1c937d346673",
+  "original_matches_previous_zip": true,
+  "tiles": 35,
+  "tile_edges_compared": 58,
+  "max_height_difference_codes": 0,
+  "single_station_border_repair_test": true,
+  "camera_image_mae": [
+    {
+      "camera": 1,
+      "name": "牧场出发",
+      "mae_255": 0.08014178276062012
+    },
+    {
+      "camera": 2,
+      "name": "月牙泉木楼",
+      "mae_255": 0.01746491529047489
+    },
+    {
+      "camera": 3,
+      "name": "隔谷望雪山",
+      "mae_255": 0.0752202719449997
+    },
+    {
+      "camera": 4,
+      "name": "银杏中轴",
+      "mae_255": 0.017417173832654953
+    },
+    {
+      "camera": 5,
+      "name": "梧桐老路",
+      "mae_255": 0.017104310914874077
+    },
+    {
+      "camera": 6,
+      "name": "隔河望吉萨",
+      "mae_255": 0.027812860906124115
+    },
+    {
+      "camera": 7,
+      "name": "浦江西岸",
+      "mae_255": 0.0036671729758381844
+    },
+    {
+      "camera": 8,
+      "name": "旅行车尾随",
+      "mae_255": 0.09017614275217056
+    },
+    {
+      "camera": 9,
+      "name": "工作总览",
+      "mae_255": 0.028687065467238426
+    }
+  ],
+  "shared_packed_texture_MiB": 42.98,
+  "points": 74838
+}

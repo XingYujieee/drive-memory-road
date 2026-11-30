@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Drive · 白模走查</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#31302e;color:#eee;font:14px system-ui}canvas{width:100vw;height:100vh;display:block}label{position:fixed;left:20px;top:20px;padding:9px 12px;background:#222d;border-radius:5px}select{margin-left:8px;color:inherit;background:#333;border:0;padding:4px}output{position:fixed;bottom:16px;left:20px;background:#222c;padding:5px 10px}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+<label>机位<select></select></label><output>正在读取世界清单…</output>
+<script type="module">
+import * as T from 'three';import {OrbitControls} from './vendor/three/examples/jsm/controls/OrbitControls.js';import {StationStream} from './stream.js';
+const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true});let camera=new T.PerspectiveCamera(48,1,.15,12000);renderer.toneMapping=T.AgXToneMapping;renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(renderer.domElement);
+scene.background=new T.Color(0xc2b3a4);scene.fog=new T.FogExp2(0xc2b3a4,.0007);scene.add(new T.HemisphereLight(0xfff0dc,0x82745e,1.4));const sun=new T.DirectionalLight(new T.Color(1,.62,.36),5);sun.position.set(0.9850235210855957,0.08715574274765817,0.14877008911148445);scene.add(sun);
+const controls=new OrbitControls(camera,renderer.domElement),sel=document.querySelector('select'),status=document.querySelector('output');const stream=await new StationStream(scene,renderer).init();window.driveStream=stream;
+const v=([x,y,z])=>new T.Vector3(x,z,-y);
+for(const e of stream.entries){const m=await stream.meta(e);for(const c of m.cameras){const op=new Option(c.name);op.data={e,c};sel.add(op);}}
+[...sel.options].sort((a,b)=>a.text.localeCompare(b.text)).forEach(o=>sel.add(o));
+let overview=false;
+function go(){const {e,c}=sel.selectedOptions[0].data;overview=c.type==='ORTHO';const aspect=innerWidth/innerHeight;camera=overview?new T.OrthographicCamera(-c.ortho_width/2,c.ortho_width/2,c.ortho_width/(2*aspect),-c.ortho_width/(2*aspect),.15,18000):new T.PerspectiveCamera(48,aspect,.15,c.clip_end||12000);controls.object=camera;const world=p=>v(p).applyAxisAngle(new T.Vector3(0,1,0),T.MathUtils.degToRad(e.r.heading_deg)).add(e.origin);camera.position.copy(world(c.pos));controls.target.copy(world(c.target));camera.fov=c.vertical_fov_deg??T.MathUtils.radToDeg(2*Math.atan(c.sensor/(2*c.lens*camera.aspect)));camera.updateProjectionMatrix();if(!overview&&c.shift_y)camera.setViewOffset(innerWidth,innerHeight,0,-c.shift_y*innerWidth,innerWidth,innerHeight);controls.update();}
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}resize();go();sel.onchange=go;onresize=resize;
+let last=0;renderer.setAnimationLoop(t=>{if(t-last>450){last=t;stream.update(overview?new T.Vector3(0,0,0):camera.position);status.value=stream.errors.at(-1)||stream.entries.filter(e=>e.level>=0).map(e=>e.r.id+' · L'+e.level).join('　')||'加载中…';}renderer.render(scene,camera);});
+</script></html>

@@ -33,6 +33,19 @@ def gltf_safe_materials(objs):
    grp=nt.nodes.new('ShaderNodeGroup');grp.node_tree=g
   sep=nt.nodes.new('ShaderNodeSeparateColor');nt.links.new(ao.outputs['Color'],sep.inputs['Color'])
   nt.links.new(sep.outputs['Red'],grp.inputs['Occlusion'])
+def gltf_principled_output(objs):
+ """Session-only: where a material's output is fed through mix shaders (translucency,
+ alpha cut), wire its 'Principled BSDF' straight to the output so the glTF exporter reads
+ the textures; pack_station.mjs adds diffuse transmission where it applies."""
+ mats={s.material for o in objs for s in o.material_slots if s.material}
+ for m in mats:
+  if not m.use_nodes:continue
+  nt=m.node_tree;out=next((n for n in nt.nodes if n.type=='OUTPUT_MATERIAL' and n.is_active_output),None);p=nt.nodes.get('Principled BSDF')
+  if not(out and p) or not out.inputs['Surface'].is_linked:continue
+  if out.inputs['Surface'].links[0].from_node.type=='MIX_SHADER':
+   if m.library:m=m.make_local();nt=m.node_tree;out=next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL' and n.is_active_output);p=nt.nodes['Principled BSDF']
+   for l in list(out.inputs['Surface'].links):nt.links.remove(l)
+   nt.links.new(p.outputs['BSDF'],out.inputs['Surface'])
 def export(key,out):
  import bpy
  from mathutils import Vector
@@ -63,6 +76,7 @@ def export(key,out):
    import struct
    js=json.dumps({'asset':{'version':'2.0'},'scene':0,'scenes':[{'name':key}]}).encode();js+=b' '*(-len(js)%4);(out/name).write_bytes(struct.pack('<4sIIII',b'glTF',2,20+len(js),len(js),0x4e4f534a)+js)
  gltf_safe_materials(tiers)
+ gltf_principled_output(tiers)
  gl('near.raw.glb')
  prototypes=json.loads((D/'shared/prototypes.json').read_text());trees=[o for o in tiers if o.get('species')]
  if trees:

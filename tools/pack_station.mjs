@@ -70,10 +70,12 @@ try{
   }
   if(root.listTextures().length)doc.createExtension(KHRTextureBasisu).setRequired(true);
   for(const m of root.listMaterials())if(m.getBaseColorTexture()&&(m.getAlphaMode()!=='OPAQUE'||m.getName().includes('Cards'))){m.setAlphaMode('MASK').setAlphaCutoff(.34).setDoubleSided(true);}
-  const leaves=root.listMaterials().find(m=>m.getName()==='BJ04 · 秋銀杏');
-  if(leaves){
+  // Thin-leaf translucency: approved BJ04 ginkgo, and the round-3 plane-tree leaf cards.
+  for(const [name,factor,colour] of [['BJ04 · 秋銀杏',.39,[1,.89,.27]],['VEG · 悬铃木叶团',.35,[1,1,.55]]]){
+   const leaves=root.listMaterials().find(m=>m.getName()===name);
+   if(!leaves)continue;
    const transmission=doc.createExtension(KHRMaterialsDiffuseTransmission).createDiffuseTransmission()
-    .setDiffuseTransmissionFactor(.39).setDiffuseTransmissionColorFactor([1,.89,.27]);
+    .setDiffuseTransmissionFactor(factor).setDiffuseTransmissionColorFactor(colour);
    leaves.setExtension('KHR_materials_diffuse_transmission',transmission);
   }
   await doc.transform(dedup(),...(lod===1?[weld(),simplify({simplifier:mediumSimplifier,ratio,error:.12})]:[]),instance({min:2}),prune({keepAttributes:false}));

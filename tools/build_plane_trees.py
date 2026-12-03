@@ -7,6 +7,8 @@ out, crown closing over the road) and A.jpg for local avenue scale. Heights land
 the 15-20 m band of scale_reference.md; each variant stays under the 30k near cap.
 Meshes are named plane_r2__v0..v2 so the stage-1 plane__v* meshes remain for
 stations that have not been migrated.
+Round 3: Blue Gum bark scan for the flaking camouflage, smaller and more numerous leaf
+cards, per-card brightness/hue variation and leaf translucency.
 """
 import math, random, sys
 from pathlib import Path
@@ -20,28 +22,41 @@ LEAF_IMG = Path(__file__).resolve().parents[1].parent / '.work' / 'leaf_plane_Im
 
 
 def materials():
-    # Plane bark reads cream/olive/grey in ref C: lighten and cool the scan.
-    bark = P.pbr_material('VEG · 悬铃木斑驳树皮', P.texture_set('bark_platanus', 'VEG', 1024, 512, rough_scale=1.05,
-                          gamma=0.72, tint=(0.95, 0.93, 0.82), tint_mix=0.25),
-                          tile_m=1.5, normal_strength=1.4)
+    # Round 3: the London plane's flaking camouflage bark (cream, olive, grey patches) is closer
+    # to the Blue Gum scan than to the dark rough Bark Platanus base-of-trunk scan; tint toward
+    # the pale olive-grey of the Nanjing avenue trunks.
+    bark = P.pbr_material('VEG · 悬铃木斑驳树皮', P.texture_set('bark_bluegum', 'VEG', 1024, 512, rough_scale=0.95,
+                          gamma=0.8, tint=(0.86, 0.84, 0.70), tint_mix=0.35),
+                          tile_m=1.82, normal_strength=1.2)
     leaf_src = bpy.data.images.get('VEG leaf_plane card')
     if leaf_src is None:
         leaf_src = bpy.data.images.load(str(LEAF_IMG)); leaf_src.name = 'VEG leaf_plane card'
         leaf_src.alpha_mode = 'STRAIGHT'; leaf_src.pack()
     m = bpy.data.materials.get('VEG · 悬铃木叶团') or bpy.data.materials.new('VEG · 悬铃木叶团')
-    m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
-    out = nt.nodes.new('ShaderNodeOutputMaterial'); b = nt.nodes.new('ShaderNodeBsdfPrincipled')
-    t = nt.nodes.new('ShaderNodeTexImage'); t.image = leaf_src
-    hsv = nt.nodes.new('ShaderNodeHueSaturation')
-    hsv.inputs['Hue'].default_value = 0.47; hsv.inputs['Saturation'].default_value = 0.9; hsv.inputs['Value'].default_value = 1.12
-    nt.links.new(t.outputs['Color'], hsv.inputs['Color']); nt.links.new(hsv.outputs['Color'], b.inputs['Base Color'])
-    nt.links.new(t.outputs['Alpha'], b.inputs['Alpha'])
-    b.inputs['Roughness'].default_value = 0.62
-    # Thin-leaf translucency for the backlit dusk camera.
-    b.inputs['Subsurface Weight'].default_value = 0.0
-    if 'Transmission Weight' in b.inputs:
-        b.inputs['Transmission Weight'].default_value = 0.0
-    nt.links.new(b.outputs['BSDF'], out.inputs['Surface'])
+    m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
+    out = N('ShaderNodeOutputMaterial'); b = N('ShaderNodeBsdfPrincipled')
+    t = N('ShaderNodeTexImage'); t.image = leaf_src
+    hsv = N('ShaderNodeHueSaturation')
+    hsv.inputs['Hue'].default_value = 0.47; hsv.inputs['Saturation'].default_value = 0.9
+    # Each card (mesh island) gets its own brightness and a slight hue shift, so the crown
+    # breaks into lit and shaded clumps instead of one flat mass.
+    geo = N('ShaderNodeNewGeometry'); val = N('ShaderNodeMapRange')
+    val.inputs['To Min'].default_value = 0.85; val.inputs['To Max'].default_value = 1.45
+    L(geo.outputs['Random Per Island'], val.inputs['Value']); L(val.outputs['Result'], hsv.inputs['Value'])
+    hue = N('ShaderNodeMapRange'); hue.inputs['To Min'].default_value = 0.45; hue.inputs['To Max'].default_value = 0.50
+    L(geo.outputs['Random Per Island'], hue.inputs['Value']); L(hue.outputs['Result'], hsv.inputs['Hue'])
+    L(t.outputs['Color'], hsv.inputs['Color']); L(hsv.outputs['Color'], b.inputs['Base Color'])
+    L(t.outputs['Alpha'], b.inputs['Alpha'])
+    b.inputs['Roughness'].default_value = 0.6
+    # Thin leaves glow when the low sun is behind them.
+    tr = N('ShaderNodeBsdfTranslucent'); tc = N('ShaderNodeMix'); tc.data_type = 'RGBA'; tc.blend_type = 'MULTIPLY'
+    tc.inputs['Factor'].default_value = 1; tc.inputs['B'].default_value = (1.0, 1.15, 0.55, 1)
+    L(hsv.outputs['Color'], tc.inputs['A']); L(tc.outputs['Result'], tr.inputs['Color'])
+    mix = N('ShaderNodeMixShader'); mix.inputs['Fac'].default_value = 0.35
+    L(b.outputs['BSDF'], mix.inputs[1]); L(tr.outputs['BSDF'], mix.inputs[2])
+    tp = N('ShaderNodeBsdfTransparent'); cut = N('ShaderNodeMixShader')
+    L(t.outputs['Alpha'], cut.inputs['Fac']); L(tp.outputs['BSDF'], cut.inputs[1]); L(mix.outputs['Shader'], cut.inputs[2])
+    L(cut.outputs['Shader'], out.inputs['Surface'])
     m.blend_method = 'CLIP'; m.use_backface_culling = False
     return bark, m
 
@@ -92,10 +107,10 @@ def build_tree(seed):
     # Leaf cards: clusters around every tip, biased outward and upward.
     centre = Vector((0, 0, bole_h + 4.5))
     for p, d in tips:
-        for c in range(rng.randint(7, 10)):
+        for c in range(rng.randint(10, 14)):
             out = (p - centre); out.z *= 0.4
             dirv = (d * 0.5 + out.normalized() * 0.6 + Vector((rng.uniform(-.6, .6), rng.uniform(-.6, .6), rng.uniform(-.9, .6)))).normalized()
-            size = rng.uniform(3.0, 4.2)
+            size = rng.uniform(2.0, 3.0)
             B.card(p + Vector((rng.uniform(-.5, .5), rng.uniform(-.5, .5), rng.uniform(-.6, .3))) - dirv * size * 0.25,
                    dirv, size, rng.uniform(0, math.pi), 1)
     return B.bm

@@ -44,7 +44,7 @@ def export(key,out):
   cards={mesh.name:mesh for mesh in b.meshes}
   for o in trees:o.data=cards[prototypes[f"{o.get('lod_family',o['species'])}:{o['variant']}"]]
  gl('far.raw.glb')
- terrain_layers={k:r[k] for k in ('detail_height','mountain_backdrop') if k in r}
+ terrain_layers={k:r[k] for k in ('detail_height','mountain_backdrop','terrain_color') if k in r}
  for layer in terrain_layers.values():
   path=Path(layer['file']);(out/path).parent.mkdir(parents=True,exist_ok=True);shutil.copy2((D/r['file']).parent/path,out/path)
  dump(out/'station.json',dict(**terrain_layers,id=key,coordinate_system='Blender local meters, Z up; GLB is Y up',lods=['LOD0.glb','LOD1.glb','LOD2.glb'],objects=items,lights=lights,interact=interact,audio=audio,cameras=cameras,distribution=dist,tiles=r.get('tiles',[])))

@@ -33,6 +33,14 @@ function terrain(t,samples,step,detail){
   const k=y*xs.length+x,q=k+xs.length;indices.push(k,k+1,q+1,k,q+1,q);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();return g;
 }
+function terrainUV(geometry, layer) {
+ const pos=geometry.getAttribute('position'), uv=new Float32Array(pos.count*2);
+ for(let i=0;i<pos.count;i++){
+  uv[2*i]=(pos.getX(i)-layer.xy_min[0])/layer.xy_size[0];
+  uv[2*i+1]=(-pos.getZ(i)-layer.xy_min[1])/layer.xy_size[1];
+ }
+ geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
+}
 function dispose(group){
  const meshes=new Set(),mats=new Set(),tex=new Set();
  group.traverse(o=>{if(!o.isMesh||o.userData.shared)return;meshes.add(o.geometry);for(const m of [].concat(o.material)){mats.add(m);for(const t of Object.values(m))if(t?.isTexture)tex.add(t);}});
@@ -90,7 +98,16 @@ export class StationStream{
   const m=await this.meta(e),base=new URL(e.r.lod_assets,this.base),g=new T.Group();g.position.copy(e.origin);g.rotation.y=T.MathUtils.degToRad(e.r.heading_deg);
   try{
    const model=await this.gltf.loadAsync(new URL(m.lods[lod],base).href);model.scene.traverse(applyPlateFog);g.add(model.scene);
-   const mat=new T.MeshStandardMaterial({color:0xd1d1d1,roughness:.85});
+   const mat=new T.MeshStandardMaterial({color:m.id==='ST02'?new T.Color(.48,.341,.203):0xd1d1d1,roughness:.85});
+   const surfaceColor=m.terrain_color;
+   if(surfaceColor){
+    mat.map=await new T.TextureLoader().loadAsync(new URL(surfaceColor.file,base).href);
+    mat.map.colorSpace=T.SRGBColorSpace;mat.color.setHex(0xffffff);
+   }
+   const addTerrain=mesh=>{
+    if(surfaceColor)terrainUV(mesh,surfaceColor);
+    g.add(new T.Mesh(mesh,mat));
+   };
    const detail=lod===0 ? m.detail_height : null;
    if(detail){
     const samples=await heights(new URL(detail.file,base)),[w,h]=detail.shape_xy;
@@ -99,14 +116,14 @@ export class StationStream{
     const pos=surface.getAttribute('position'),[lo,hi]=detail.z_range_m;
     for(let i=0;i<pos.count;i++)pos.setY(i,lo+(hi-lo)*samples[i]/65535);
     surface.translate(detail.xy_local[0]+(w-1)*detail.step_m/2,0,-detail.xy_local[1]-(h-1)*detail.step_m/2);
-    surface.computeVertexNormals();g.add(new T.Mesh(surface,mat));
+    surface.computeVertexNormals();addTerrain(surface);
    }
    const backdrop=m.mountain_backdrop;
    if(backdrop&&lod<=backdrop.max_lod){
     const layer=(await this.gltf.loadAsync(new URL(backdrop.file,base).href)).scene;
     layer.position.copy(vec(backdrop.observer_local));layer.rotation.y=T.MathUtils.degToRad(backdrop.yaw_deg);g.add(layer);
    }
-   for(const t of m.tiles){const samples=await heights(new URL(t.file,base));g.add(new T.Mesh(terrain(t,samples,1,detail),mat));}
+   for(const t of m.tiles){const samples=await heights(new URL(t.file,base));addTerrain(terrain(t,samples,1,detail));}
    if(lod===0)for(const d of m.distribution){
     const ar=new Float32Array(await (await fetchOK(new URL(d.file,base))).arrayBuffer());
     const prototype=this.ground.getObjectByName('scatter_'+d.species);if(!prototype)throw Error('Missing scatter prototype '+d.species);

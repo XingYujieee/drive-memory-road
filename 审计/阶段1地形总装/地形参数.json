@@ -197,9 +197,11 @@
       "integer_height_percent": 0.24379390953929844,
       "equal_neighbor_percent_axis_0": 0.006376940981411217,
       "equal_neighbor_percent_axis_1": 0.005093238089781055,
-      "above_5500_snow_percent": 89.2346849312157,
+      "rock_mask": "No stochastic inputs; measured convexity, longitudinal continuation and steepness",
+      "mid_snow_grade_start_m": 4970,
+      "above_5500_snow_percent": 83.03586135804503,
       "above_5500_visible_samples": 188197,
-      "projected_snow_percent": 46.88430812193655
+      "projected_snow_percent": 41.41237048650451
     },
     "rock_projection": "metric ENU triplanar, blend weights |normal|^4; baked tangent normals and sRGB albedo"
   }

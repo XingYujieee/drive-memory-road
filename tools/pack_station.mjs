@@ -52,9 +52,15 @@ try{
     const normals=new Set(root.listMaterials().map(m=>m.getNormalTexture()).filter(Boolean));
     const compact=!bj04.has(t)&&!t.getName().startsWith('Drive far silhouettes');
     const cap=lod===0&&!normals.has(t)?512:256;
-    if(compact){
+    // Every texture goes to power-of-two sides (hence multiples of 4, which ETC1S/UASTC
+    // need; odd sizes fail to transcode on some GPUs). Each side snaps to the nearest power
+    // of two in log2 space, clamped to [4, cap] for compact maps and [4, 2048] otherwise.
+    // UVs are normalised, so non-uniform resampling keeps the mapping.
+    {
      const meta=await sharp(p).metadata();
-     if(Math.max(meta.width,meta.height)>cap){const buf=await sharp(p).resize(cap,cap,{fit:'inside'}).png().toBuffer();fs.writeFileSync(p,buf);}
+     const pot=(d,max)=>Math.min(max,Math.max(4,2**Math.round(Math.log2(d))));
+     const lim=compact?cap:2048,w=pot(meta.width,lim),h=pot(meta.height,lim);
+     if(w!==meta.width||h!==meta.height){const buf=await sharp(p).resize(w,h,{fit:'fill',kernel:'lanczos3'}).png().toBuffer();fs.writeFileSync(p,buf);}
     }
     // Compact maps: ETC1S for colour/ORM, UASTC for normals (ETC1S bands normals badly).
     const enc=compact&&!normals.has(t)?['--encode','etc1s','--clevel','2','--qlevel','160']:(compact?['--encode','uastc','--uastc_quality','1','--uastc_rdo_l','1.5','--zcmp','12']:['--encode','uastc','--uastc_quality','1','--zcmp','6']);

@@ -30,6 +30,7 @@ function triangleCounts(root) {
  },0);
  return {unique,placed};
 }
+req('sharp').cache(false); // the packer rewrites the same temp PNG paths
 const budgets=[];
 const cache=fs.mkdtempSync(path.join(os.tmpdir(),'drive-clay-'));
 try{
@@ -37,24 +38,32 @@ try{
   const doc=await io.read(path.join(dir,base+'.raw.glb'));const root=doc.getRoot();
   if(!root.listMeshes().length){fs.copyFileSync(path.join(dir,base+'.raw.glb'),path.join(dir,'LOD'+lod+'.glb'));continue;}
   if(lod===2){await farCards(doc,req('sharp'));await doc.transform(prune({keepAttributes:false}));}
-  // Approved lookdev materials retain their authored base color and opaque/cutout setting.
-  const authored=new Set(root.listMaterials().filter(m=>m.getName().startsWith('BJ04 ·')).map(m=>m.getBaseColorTexture()).filter(Boolean));
-  const dataMaps=new Set(root.listMaterials().filter(m=>m.getName().startsWith('BJ04 ·')).flatMap(m=>
+  const bj04=new Set(root.listMaterials().filter(m=>m.getName().startsWith('BJ04 ·')).flatMap(m=>
+   [m.getBaseColorTexture(),m.getNormalTexture(),m.getMetallicRoughnessTexture(),m.getOcclusionTexture()]).filter(Boolean));
+  const dataMaps=new Set(root.listMaterials().flatMap(m=>
    [m.getNormalTexture(),m.getMetallicRoughnessTexture(),m.getOcclusionTexture()]).filter(Boolean));
   for(const t of root.listTextures()){
-   const bytes=t.getImage(),hash=createHash('sha256').update(bytes).digest('hex'),dst=path.join(cache,hash+(dataMaps.has(t)?'-linear':'-srgb')+'.ktx2');
+   const bytes=t.getImage(),hash=createHash('sha256').update(bytes).digest('hex'),dst=path.join(cache,hash+'-'+lod+(dataMaps.has(t)?'-linear':'-srgb')+'.ktx2');
    if(!fs.existsSync(dst)){
     const p=path.join(cache,hash+'.png');
-    // Clay uses the original cutout alpha with a neutral RGB surface.
-    const sharp=req('sharp');const alpha=await sharp(bytes).ensureAlpha().extractChannel(3).raw().toBuffer({resolveWithObject:true});
-    await sharp({create:{width:alpha.info.width,height:alpha.info.height,channels:3,background:'#ffffff'}}).joinChannel(alpha.data,{raw:{width:alpha.info.width,height:alpha.info.height,channels:1}}).png().toFile(p);
-    if(authored.has(t)||dataMaps.has(t)||t.getName().startsWith('Drive far silhouettes'))fs.writeFileSync(p,bytes);
-    execFileSync(process.env.TOKTX || 'toktx',['--t2','--assign_oetf',dataMaps.has(t)?'linear':'srgb','--assign_primaries','bt709','--encode','uastc','--uastc_quality','1','--genmipmap','--zcmp','6','--threads','2',dst,p]);
+    // Clay whitening is retired: every map (colour, data, emissive, far silhouettes) ships as authored.
+    const sharp=req('sharp');fs.writeFileSync(p,bytes);
+    // Runtime texture cap: approved ST04 maps keep their size; all others max 512 px (LOD0) / 256 px (LOD1-2).
+    const normals=new Set(root.listMaterials().map(m=>m.getNormalTexture()).filter(Boolean));
+    const compact=!bj04.has(t)&&!t.getName().startsWith('Drive far silhouettes');
+    const cap=lod===0&&!normals.has(t)?512:256;
+    if(compact){
+     const meta=await sharp(p).metadata();
+     if(Math.max(meta.width,meta.height)>cap){const buf=await sharp(p).resize(cap,cap,{fit:'inside'}).png().toBuffer();fs.writeFileSync(p,buf);}
+    }
+    // Compact maps: ETC1S for colour/ORM, UASTC for normals (ETC1S bands normals badly).
+    const enc=compact&&!normals.has(t)?['--encode','etc1s','--clevel','2','--qlevel','160']:(compact?['--encode','uastc','--uastc_quality','1','--uastc_rdo_l','1.5','--zcmp','12']:['--encode','uastc','--uastc_quality','1','--zcmp','6']);
+    execFileSync(process.env.TOKTX || 'toktx',['--t2','--assign_oetf',dataMaps.has(t)?'linear':'srgb','--assign_primaries','bt709',...enc,'--genmipmap','--threads','2',dst,p]);
    }
    t.setImage(fs.readFileSync(dst)).setMimeType('image/ktx2').setURI('');
   }
   if(root.listTextures().length)doc.createExtension(KHRTextureBasisu).setRequired(true);
-  for(const m of root.listMaterials())if(m.getBaseColorTexture()&&(!m.getName().startsWith('BJ04 ·')||m.getAlphaMode()!=='OPAQUE')){m.setAlphaMode('MASK').setAlphaCutoff(.34).setDoubleSided(true);}
+  for(const m of root.listMaterials())if(m.getBaseColorTexture()&&(m.getAlphaMode()!=='OPAQUE'||m.getName().includes('Cards'))){m.setAlphaMode('MASK').setAlphaCutoff(.34).setDoubleSided(true);}
   const leaves=root.listMaterials().find(m=>m.getName()==='BJ04 · 秋銀杏');
   if(leaves){
    const transmission=doc.createExtension(KHRMaterialsDiffuseTransmission).createDiffuseTransmission()

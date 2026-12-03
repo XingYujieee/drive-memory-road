@@ -116,6 +116,24 @@
       ]
     },
     {
+      "name": "ROAD markings · 01—07",
+      "collection": "road",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "ROAD markings · 05—07",
+      "collection": "road",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
       "name": "黄浦江 · 两岸水面",
       "collection": "hero",
       "pos": [

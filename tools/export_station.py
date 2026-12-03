@@ -7,6 +7,32 @@ manifest=Path(os.environ.get('DRIVE_MANIFEST',D/'world_manifest.json'))
 stations=json.loads(manifest.read_text())['stations']
 def getstation(key):return next(s for s in stations if s['id']==key)
 def dump(p,x):p.write_text(json.dumps(x,ensure_ascii=False,indent=2))
+def gltf_safe_materials(objs):
+ """Session-only rewiring before glTF export (the .blend is never saved here).
+ Stage-1 '... / ao_NN' materials multiply a baked RGB AO atlas into the colour through
+ Math/Mix nodes, which glTF cannot express; the exporter then ships the atlas as base
+ colour. Feed the colour map straight to Base Color and the atlas red channel to the
+ glTF Occlusion output instead."""
+ import bpy
+ mats={s.material for o in objs for s in o.material_slots if s.material and '/ ao_' in s.material.name}
+ for m in mats:
+  if m.library:m=m.make_local()
+  nt=m.node_tree;bsdf=nt.nodes.get('Principled BSDF')
+  if not bsdf or not bsdf.inputs['Base Color'].is_linked:continue
+  imgs=[n for n in nt.nodes if n.type=='TEX_IMAGE' and n.image]
+  ao=next((n for n in imgs if n.image.name.startswith('ao_')),None)
+  col=next((n for n in imgs if n is not ao and 'color' in n.image.name.lower()),None)
+  if not(ao and col):continue
+  for l in list(bsdf.inputs['Base Color'].links):nt.links.remove(l)
+  nt.links.new(col.outputs['Color'],bsdf.inputs['Base Color'])
+  grp=next((n for n in nt.nodes if n.type=='GROUP' and n.node_tree and n.node_tree.name=='glTF Material Output'),None)
+  if grp is None:
+   g=bpy.data.node_groups.get('glTF Material Output')
+   if g is None:
+    g=bpy.data.node_groups.new('glTF Material Output','ShaderNodeTree');g.interface.new_socket('Occlusion',in_out='INPUT',socket_type='NodeSocketFloat')
+   grp=nt.nodes.new('ShaderNodeGroup');grp.node_tree=g
+  sep=nt.nodes.new('ShaderNodeSeparateColor');nt.links.new(ao.outputs['Color'],sep.inputs['Color'])
+  nt.links.new(sep.outputs['Red'],grp.inputs['Occlusion'])
 def export(key,out):
  import bpy
  from mathutils import Vector
@@ -36,6 +62,7 @@ def export(key,out):
    # A valid glTF scene for a newly registered station with only interface empties and cameras.
    import struct
    js=json.dumps({'asset':{'version':'2.0'},'scene':0,'scenes':[{'name':key}]}).encode();js+=b' '*(-len(js)%4);(out/name).write_bytes(struct.pack('<4sIIII',b'glTF',2,20+len(js),len(js),0x4e4f534a)+js)
+ gltf_safe_materials(tiers)
  gl('near.raw.glb')
  prototypes=json.loads((D/'shared/prototypes.json').read_text());trees=[o for o in tiers if o.get('species')]
  if trees:

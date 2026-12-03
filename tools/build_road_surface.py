@@ -95,11 +95,11 @@ def main():
         for s in o.material_slots:
             if not s.material:
                 continue
-            if s.material.name.startswith('PBR / asphalt'):
+            if s.material.name.startswith(('PBR / asphalt', 'ROAD · 乡道沥青')):
                 s.material = asphalt
                 if o not in surfaces:
                     surfaces.append(o)
-            elif s.material.name.startswith('PBR / gravel / mid') and o.name.startswith('Road verge'):
+            elif s.material.name.startswith(('PBR / gravel / mid', 'ROAD · 砂砾路肩')) and o.name.startswith('Road verge'):
                 s.material = verge
     made = 0
     for cl in [o for o in bpy.data.objects if o.name.endswith('station centreline') and o.type == 'CURVE']:
@@ -126,6 +126,7 @@ def main():
             co = me.vertices[l.vertex_index].co; uv.data[l.index].uv = (co.x, co.y)
         me.materials.append(paint)
         ob = bpy.data.objects.new(me.name, me); road.objects.link(ob)
+        ob['max_lod'] = 1          # markings drop out of the far (LOD2) tier
         made += 1
         print('ROAD markings', me.name, len(me.polygons), 'faces')
     print('ROAD surfaces', [o.name for o in surfaces], 'marking objects', made)

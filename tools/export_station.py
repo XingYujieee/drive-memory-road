@@ -24,7 +24,7 @@ def export(key,out):
   if o.name.startswith(('PHOTO_','停车点')) or o.get('interact'):interact.append(dict(name=o.name,pos=p))
   if o.get('distribution'):
    k=o['distribution'];src=(D/r['file']).parent/'distribution'/f'{k}.bin';dst=out/(k+'.bin');shutil.copy2(src,dst);dist.append(dict(species=k,file=dst.name,count=dst.stat().st_size//20))
-  if o.type not in ('MESH','CURVE','FONT') or o.get('distribution') or o.get('terrain_phase') or o.get('grid_m') or o.name.startswith('tile_') or o.hide_render:continue
+  if o.type not in ('MESH','CURVE','FONT') or o.get('distribution') or o.get('render_only') or o.get('terrain_phase') or o.get('grid_m') or o.name.startswith('tile_') or o.hide_render:continue
   if o.type=='MESH' and not o.data.polygons:continue
   o['drive_role']=o.users_collection[0].name;tiers[o]=o.data;items.append(dict(name=o.name,collection=o.users_collection[0].name,pos=p))
  def gl(name):

@@ -87,3 +87,26 @@ def frond(B, pts, widths, side, fold, mat):
             f.material_index = mat; f.smooth = True
             for loop, uv in zip(f.loops, [(u0, va), (u1, va), (u1, vb), (u0, vb)]):
                 loop[B.uv].uv = uv
+
+
+def blade_clump(name, rng, n_blades, hmin, hmax, spread, lean=(0.15, 0.55), width=(0.006, 0.012)):
+    """Tuft of tapered blades (3 segments each). UV v runs 0 at the root to 1 at the tip."""
+    import bpy
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new('UVMap')
+    for _ in range(n_blades):
+        a = rng.uniform(0, 2 * math.pi); r = rng.uniform(0, spread)
+        base = Vector((r * math.cos(a), r * math.sin(a), 0))
+        h = rng.uniform(hmin, hmax); w = rng.uniform(*width) * (1 + h)
+        lv = Vector((math.cos(a), math.sin(a), 0)) * rng.uniform(*lean) * h
+        side = Vector((-math.sin(a + 1.2), math.cos(a + 1.2), 0))
+        pts = [base + lv * (t * t) + Vector((0, 0, h * t)) for t in (0, 0.5, 0.82, 1)]
+        ws = [w, w * 0.75, w * 0.6, 0.0005]
+        verts = [(bm.verts.new(p - side * ww), bm.verts.new(p + side * ww)) for p, ww in zip(pts, ws)]
+        vs = (0, 0.5, 0.82, 1)
+        for k, (va, vb) in enumerate(zip(verts, verts[1:])):
+            f = bm.faces.new((va[0], va[1], vb[1], vb[0]))
+            for loop, c in zip(f.loops, [(0, vs[k]), (1, vs[k]), (1, vs[k + 1]), (0, vs[k + 1])]):
+                loop[uv].uv = c
+    me = bpy.data.meshes.get(name) or bpy.data.meshes.new(name)
+    bm.to_mesh(me); bm.free()
+    return me

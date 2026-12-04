@@ -3,10 +3,14 @@ from math import sin,cos,pi,atan2
 from mathutils import Vector
 sc=bpy.context.scene
 phases=[('dawn',5.75),('noon',12.),('dusk',17+40/60),('night',22+20/60)]
+def nishita_rotation(v):
+ # Nishita draws its disc at azimuth 90 deg - sun_rotation (measured on an equirect render),
+ # so the plain atan2 azimuth put the disc ~108 deg away from the key light.
+ return (pi/2-atan2(v.y,v.x))%(2*pi)
 def sunvector(hour):
  t=(hour/24-.25)*2*pi;v=Vector((-cos(t),-.62,sin(t)*.55+.03));return v.normalized()
 def _base_phase(ix):
- nm,hour=phases[ix];v=sunvector(hour);elt=math.asin(v.z);world=sc.world;nt=world.node_tree.nodes;sky=nt['Physical sky'];sky.sun_elevation=elt;sky.sun_rotation=atan2(v.y,v.x)%(2*pi);nt['Sky energy'].inputs[1].default_value=[.31,.22,.27,.024][ix];nt['Ambient night'].inputs[1].default_value=[.31,.18,.18,.38][ix]
+ nm,hour=phases[ix];v=sunvector(hour);elt=math.asin(v.z);world=sc.world;nt=world.node_tree.nodes;sky=nt['Physical sky'];sky.sun_elevation=elt;sky.sun_rotation=nishita_rotation(v);nt['Sky energy'].inputs[1].default_value=[.31,.22,.27,.024][ix];nt['Ambient night'].inputs[1].default_value=[.31,.18,.18,.38][ix]
  sun=bpy.data.objects['Solar key'];sun.rotation_euler=(-v).to_track_quat('-Z','Y').to_euler();sun.data.energy=[0,3.15,1.85,0][ix];sun.data.color=[(1,.61,.42),(1,.94,.82),(1,.58,.30),(1,1,1)][ix]
  bpy.data.objects['Moon key'].data.energy=[.075,0,0,.42][ix]
  for o in bpy.data.objects:
@@ -22,8 +26,11 @@ def _base_phase(ix):
  bpy.data.materials['Atmosphere · height falloff'].node_tree.nodes['Sea level extinction'].inputs[1].default_value=[.0013,.00035,.00069,.00064][ix]
  sc.view_settings.view_transform='AgX';sc.view_settings.exposure=[.28,0,.20,.44][ix]
 
-# ST01 horizontal camera heading, rotated −70° once in world space.
-DUSK_DIRECTION = Vector((0.9850235210855957, -0.14877008911148445, 0.08715574274765817))
+# Dusk sun: azimuth 98.6 deg (ccw from +X), elevation 5 deg. Until round 4 the Nishita disc was
+# drawn here while the key lamp used the vector turned 90 deg, (0.985, -0.149, 0.087). Every
+# approved render (including sealed ST04) takes its shadows and glow from this direction, so
+# the lamp and the cloud-sky sun now follow the disc.
+DUSK_DIRECTION = Vector((-0.14877008911148445, 0.9850235210855957, 0.08715574274765817))
 def set_phase(ix):
     _base_phase(ix)
     nodes = sc.world.node_tree.nodes
@@ -32,6 +39,7 @@ def set_phase(ix):
     sky = nodes['Physical sky']
     key = bpy.data.objects['Solar key']
     volume = bpy.data.materials['Atmosphere · height falloff'].node_tree.nodes
+    apply_cloud_sky(ix)
     sky.sun_disc = ix == 2
     sky.sun_size = math.radians(1.2 if ix == 2 else .545)
     key.data.angle = math.radians(1.2) if ix == 2 else 0.011
@@ -41,7 +49,7 @@ def set_phase(ix):
     if ix == 2:
         v = DUSK_DIRECTION
         sky.sun_elevation = math.radians(5)
-        sky.sun_rotation = math.atan2(v.y, v.x) % (2 * math.pi)
+        sky.sun_rotation = nishita_rotation(v)
         nodes['Sky energy'].inputs[1].default_value = .16
         nodes['Ambient night'].inputs[1].default_value = .03
         key.rotation_euler = (-v).to_track_quat('-Z', 'Y').to_euler()
@@ -49,3 +57,35 @@ def set_phase(ix):
         key.data.color = (1, .62, .36)
         volume['Sea level extinction'].inputs[1].default_value = .0009
         sc.view_settings.exposure = 0.0
+
+# Cloud sky seen by camera and glossy rays (tools/build_cloud_sky.py builds the nodes).
+# Poly Haven CC0 pure-sky HDRIs in shared/hdri; u_sun is the u coordinate of the HDRI's
+# brightest pixel (sun, or moon at night). Rotation puts it on the phase's key direction.
+CLOUD_SKY = {
+    0: ('quarry_04_puresky_2k.hdr', 0.6003, 0.080),
+    1: ('kloofendal_48d_partly_cloudy_puresky_2k.hdr', 0.5950, 0.080),
+    2: ('kloppenheim_06_puresky_4k.hdr', 0.6119, 0.080),
+    3: ('qwantani_night_puresky_2k.hdr', 0.7830, 0.010),
+}
+def apply_cloud_sky(ix):
+    import bpy, os
+    world = bpy.data.worlds['Nishita · project solar clock']
+    nodes = world.node_tree.nodes
+    if 'Cloud sky HDRI' not in nodes:
+        return
+    name, u_sun, strength = CLOUD_SKY[ix]
+    lib = world.library.filepath if world.library else bpy.data.filepath
+    folder = os.path.join(os.path.dirname(bpy.path.abspath(lib)), 'hdri')
+    img = bpy.data.images.load(os.path.join(folder, name), check_existing=True)
+    if not world.library:
+        img.filepath = '//hdri/' + name             # relative inside shared/world_environment.blend
+    nodes['Cloud sky HDRI'].image = img
+    if ix == 2:
+        v = DUSK_DIRECTION
+    elif ix == 3:
+        v = -(bpy.data.objects['Moon key'].matrix_world.to_3x3() @ Vector((0, 0, -1)))
+    else:
+        v = sunvector(phases[ix][1])
+    hdri_az = -2 * pi * (u_sun - 0.5)          # Blender equirect: azimuth = -2pi(u - 0.5), measured
+    nodes['Cloud sky rotation'].inputs['Rotation'].default_value[2] = hdri_az - atan2(v.y, v.x)
+    nodes['Cloud sky level'].outputs[0].default_value = strength

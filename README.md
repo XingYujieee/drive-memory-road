@@ -84,7 +84,7 @@ git clone https://github.com/XingYujieee/drive-memory-road.git
 
 ## 浏览器：正式行车页
 
-在工程根目录启动本地服务器，打开 [行车页](http://localhost:8000/runtime/drive/)。七站按 `world_manifest.json` 摆放，随车流式加载；天空、太阳、雾和色调随太阳钟走，每站用自己的主时相。
+在工程根目录启动本地服务器，打开 [行车页](http://localhost:8000/runtime/drive/)。七站按 `world_manifest.json` 摆放，随车流式加载。站与站之间隔着山脉，路从峡口穿过；每个地区有自己的时相、色调和雾色（云南冷绿蓝雾、甘肃暖金晴空、埃及炽热琥珀、北京秋金、南京绿荫、上海蓝调），过垭口时在雾带中换到下一站。
 
 ```sh
 python3 -m http.server 8000
@@ -101,7 +101,7 @@ python3 -m http.server 8000
 
 到站时会弹出这一站的旅行照片：Enter 或点卡片打开，← → 翻页，Esc 回到车上。
 
-网址参数：`?auto` 自动沿路线巡游；`?cam=01`…`09` 放到 Blender 主机位（与渲染对照用）；`?phase=0..4` 指定时相；`?q=low|high` 指定画质档。旧的白模走查页仍在 [`runtime/`](http://localhost:8000/runtime/)。
+网址参数：`?auto` 自动沿路线巡游；`?cam=01`…`09` 放到 Blender 主机位（与渲染对照用）；`?phase=0..5` 指定时相（5 为上海的蓝调时刻）；`?nohaze`、`?nobanks` 关掉站外远景雾和垭口雾带；`?q=low|high` 指定画质档。旧的白模走查页仍在 [`runtime/`](http://localhost:8000/runtime/)。
 
 ## 制作记录与素材来源
 

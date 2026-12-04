@@ -38,7 +38,7 @@ DUSK_DIRECTION = Vector((-0.14877008911148445, 0.9850235210855957, 0.08715574274
 # The browser uses the same transform as a 3D LUT baked from this config (tools/bake_view_lut.py).
 GRADE = ('AgX - Punchy', 0.5)
 # Sealed stations keep the grade they were approved with until the change is signed off.
-SEALED_GRADE = {'04': ('None', 0.0)}
+SEALED_GRADE = {}          # round 8: ST04 takes the global grade too (sealing covers content, not the look)
 def apply_grade(station=None):
     look, de = SEALED_GRADE.get(station, GRADE)
     sc.view_settings.look = look

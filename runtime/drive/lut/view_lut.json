@@ -12,11 +12,6 @@
       "file": "view_lut_global.f16",
       "look": "AgX - Punchy",
       "exposure_offset": 0.5
-    },
-    "sealed_04": {
-      "file": "view_lut_sealed_04.f16",
-      "look": "None",
-      "exposure_offset": 0.0
     }
   }
 }

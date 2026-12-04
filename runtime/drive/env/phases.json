@@ -426,12 +426,7 @@
    "look": "AgX - Punchy",
    "exposure_offset": 0.5
   },
-  "sealed": {
-   "04": {
-    "look": "None",
-    "exposure_offset": 0.0
-   }
-  }
+  "sealed": {}
  },
  "fog_box": {
   "min": [

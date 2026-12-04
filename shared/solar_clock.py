@@ -2,7 +2,7 @@ import bpy, math
 from math import sin,cos,pi,atan2
 from mathutils import Vector
 sc=bpy.context.scene
-phases=[('dawn',5.75),('noon',12.),('dusk',17+40/60),('night',22+20/60),('afternoon',15.5)]   # afternoon added round 6 as index 4
+phases=[('dawn',5.75),('noon',12.),('dusk',17+40/60),('night',22+20/60),('afternoon',15.5),('bluehour',18+25/60)]   # afternoon added round 6 as index 4; blue hour (ST07 Shanghai) round 9 as index 5
 def nishita_rotation(v):
  # Nishita draws its disc at azimuth 90 deg - sun_rotation (measured on an equirect render),
  # so the plain atan2 azimuth put the disc ~108 deg away from the key light.
@@ -10,22 +10,22 @@ def nishita_rotation(v):
 def sunvector(hour):
  t=(hour/24-.25)*2*pi;v=Vector((-cos(t),-.62,sin(t)*.55+.03));return v.normalized()
 def _base_phase(ix):
- nm,hour=phases[ix];v=sunvector(hour);elt=math.asin(v.z);world=sc.world;nt=world.node_tree.nodes;sky=nt['Physical sky'];sky.sun_elevation=elt;sky.sun_rotation=nishita_rotation(v);nt['Sky energy'].inputs[1].default_value=[.31,.22,.27,.024,.24][ix];nt['Ambient night'].inputs[1].default_value=[.31,.18,.18,.38,.16][ix]
- sun=bpy.data.objects['Solar key'];sun.rotation_euler=(-v).to_track_quat('-Z','Y').to_euler();sun.data.energy=[0,3.15,1.85,0,4.0][ix];sun.data.color=[(1,.61,.42),(1,.94,.82),(1,.58,.30),(1,1,1),(1,.74,.46)][ix]
- bpy.data.objects['Moon key'].data.energy=[.075,0,0,.42,0][ix]
+ nm,hour=phases[ix];v=sunvector(hour) if ix!=5 else BLUEHOUR_DIRECTION;elt=math.asin(v.z);world=sc.world;nt=world.node_tree.nodes;sky=nt['Physical sky'];sky.sun_elevation=elt;sky.sun_rotation=nishita_rotation(v);nt['Sky energy'].inputs[1].default_value=[.31,.22,.27,.024,.24,SKY_BLUEHOUR][ix];nt['Ambient night'].inputs[1].default_value=[.31,.18,.18,.38,.16,.30][ix]
+ sun=bpy.data.objects['Solar key'];sun.rotation_euler=(-v).to_track_quat('-Z','Y').to_euler();sun.data.energy=[0,3.15,1.85,0,4.0,0][ix];sun.data.color=[(1,.61,.42),(1,.94,.82),(1,.58,.30),(1,1,1),(1,.74,.46),(1,.55,.45)][ix]
+ bpy.data.objects['Moon key'].data.energy=[.075,0,0,.42,0,.10][ix]
  for o in bpy.data.objects:
-  if o.type=='LIGHT' and o.data.type!='SUN':o.data.energy=o.get('watts',0)*[.70,0,.23,1,0][ix]
+  if o.type=='LIGHT' and o.data.type!='SUN':o.data.energy=o.get('watts',0)*[.70,0,.23,1,0,.85][ix]
  for m in bpy.data.materials:
   if not m.use_nodes:continue
   p=m.node_tree.nodes.get('Principled BSDF')
   if not p:continue
-  if 'Recessed window' in m.name:p.inputs['Emission Color'].default_value=(1,.54,.24,1);p.inputs['Emission Strength'].default_value=[.29,0,.11,1.6,0][ix]
-  elif '/ office /' in m.name:p.inputs['Emission Strength'].default_value=[.14,0,.19,1.55,0][ix]
-  elif m.get('dusk_emission') is not None:p.inputs['Emission Strength'].default_value=m['dusk_emission']*[.4,0,1,3.2,0][ix]   # ST07 tenant-block lights
-  elif 'Pearl ring' in m.name:p.inputs['Emission Strength'].default_value=[.15,0,.46,2.1,0][ix]
-  elif 'Headlamp enamel' in m.name:p.inputs['Emission Color'].default_value=(1,.84,.59,1);p.inputs['Emission Strength'].default_value=[3,.03,.5,4,.03][ix]
- bpy.data.materials['Atmosphere · height falloff'].node_tree.nodes['Sea level extinction'].inputs[1].default_value=[.0013,.00035,.00069,.00064,.00022][ix]   # afternoon: clearer (round 7)
- sc.view_settings.view_transform='AgX';sc.view_settings.exposure=[.28,0,.20,.44,-.7][ix]
+  if 'Recessed window' in m.name:p.inputs['Emission Color'].default_value=(1,.54,.24,1);p.inputs['Emission Strength'].default_value=[.29,0,.11,1.6,0,.95][ix]
+  elif '/ office /' in m.name:p.inputs['Emission Strength'].default_value=[.14,0,.19,1.55,0,1.1][ix]
+  elif m.get('dusk_emission') is not None:p.inputs['Emission Strength'].default_value=m['dusk_emission']*[.4,0,1,3.2,0,2.4][ix]   # ST07 tenant-block lights
+  elif 'Pearl ring' in m.name:p.inputs['Emission Strength'].default_value=[.15,0,.46,2.1,0,1.5][ix]
+  elif 'Headlamp enamel' in m.name:p.inputs['Emission Color'].default_value=(1,.84,.59,1);p.inputs['Emission Strength'].default_value=[3,.03,.5,4,.03,3][ix]
+ bpy.data.materials['Atmosphere · height falloff'].node_tree.nodes['Sea level extinction'].inputs[1].default_value=[.0013,.00035,.00069,.00064,.00022,.0010][ix]   # afternoon: clearer (round 7)
+ sc.view_settings.view_transform='AgX';sc.view_settings.exposure=[.28,0,.20,.44,-.7,EXPOSURE_BLUEHOUR][ix]
 
 # Dusk sun: azimuth 98.6 deg (ccw from +X), elevation 5 deg. Until round 4 the Nishita disc was
 # drawn here while the key lamp used the vector turned 90 deg, (0.985, -0.149, 0.087). Every
@@ -37,6 +37,12 @@ DUSK_DIRECTION = Vector((-0.14877008911148445, 0.9850235210855957, 0.08715574274
 # which read as grey gauze; Punchy gives clean blacks and fuller colour with ~0.1 % clipping.
 # The browser uses the same transform as a 3D LUT baked from this config (tools/bake_view_lut.py).
 GRADE = ('AgX - Punchy', 0.5)
+# Blue hour (round 9, ST07 Shanghai on the drive): the sun 4 deg below the dusk horizon point, so the
+# afterglow sits where the dusk sun set; city lights on, the sky a deep blue.
+BLUEHOUR_DIRECTION = Vector((-0.14877008911148445, 0.9850235210855957, 0.0)).normalized()
+BLUEHOUR_DIRECTION = Vector((BLUEHOUR_DIRECTION.x * math.cos(math.radians(4)), BLUEHOUR_DIRECTION.y * math.cos(math.radians(4)), -math.sin(math.radians(4))))
+SKY_BLUEHOUR = 1.6
+EXPOSURE_BLUEHOUR = 0.9
 # Sealed stations keep the grade they were approved with until the change is signed off.
 SEALED_GRADE = {}          # round 8: ST04 takes the global grade too (sealing covers content, not the look)
 def apply_grade(station=None):
@@ -75,7 +81,7 @@ def set_phase(ix, station=None):
 
 
 # Procedural cumulus/cirrus (tools/build_cloud_layer.py): follows the key light of each phase.
-CLOUD_LAYER_GAIN = [4.0, 3.5, 4.0, 2.0, 1.5]          # cloud radiance vs the clear-sky gradient, per phase
+CLOUD_LAYER_GAIN = [4.0, 3.5, 4.0, 2.0, 1.5, 3.0]         # cloud radiance vs the clear-sky gradient, per phase
 def apply_cloud_layer(ix):
     nodes = sc.world.node_tree.nodes
     if 'Cloud layer sun dir' not in nodes:
@@ -107,6 +113,7 @@ CLOUD_SKY = {
     2: ('kloppenheim_06_puresky_4k.hdr', 0.6119, 0.08, 0.0),
     3: ('qwantani_night_puresky_2k.hdr', 0.7830, 0.010, 0.0),
     4: ('kloofendal_48d_partly_cloudy_puresky_2k.hdr', 0.5950, 0.03, 0.0),     # afternoon: thinner photo veil (round 7)
+    5: ('kloppenheim_06_puresky_4k.hdr', 0.6119, 0.02, 0.0),                     # blue hour: the dusk sky, faint (round 9)
 }
 def apply_cloud_sky(ix):
     import bpy, os
@@ -123,6 +130,8 @@ def apply_cloud_sky(ix):
     nodes['Cloud sky HDRI'].image = img
     if ix == 2:
         v = DUSK_DIRECTION
+    elif ix == 5:
+        v = BLUEHOUR_DIRECTION
     elif ix == 3:
         v = -(bpy.data.objects['Moon key'].matrix_world.to_3x3() @ Vector((0, 0, -1)))
     else:

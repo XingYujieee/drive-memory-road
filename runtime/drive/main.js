@@ -44,6 +44,7 @@ const CUTS = mobile ? { ST01: { carpetNear: 8, carpetFar: 30, carpetCap: 0.3, de
 const world = await new World(scene, renderer, { csm, mobile, cuts: CUTS }).init(sky.meta.emission_by_phase);
 const water = new Water(scene, renderer, world, { scale: Q.reflect });
 world.camera = camera;
+await world.warmGrounds(camera);
 const roadside = new Roadside(scene, world.land, world, world.scrubProtos, { mobile });
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
@@ -172,7 +173,7 @@ renderer.setAnimationLoop(async (t) => {
     if (driving) {                                              // the sun clock follows the station you are at
       const at = focus(), near = world.nearest(at).entry?.r.id, ix = Number(qs.get('phase') ?? phaseOf.get(near) ?? 2);
       await applyPhase(ix, at);
-      if (settled > 3) window.__drive.ready = true;
+      if (settled > 3 && !window.__drive.ready) { window.__drive.ready = true; document.querySelector('#veil')?.classList.add('is-done'); }
     } else if (settled > 3 && !window.__drive.ready) { await applyPhase(heroPhase, camera.position); window.__drive.ready = true; }
   }
   renderer.info.autoReset = false; renderer.info.reset();
@@ -189,7 +190,7 @@ renderer.setAnimationLoop(async (t) => {
         if (g !== null) { physics.car.place(at.x, g + 1.2, at.z, yaw); carReady = true; }
       }
     }
-    if ((carReady || driver.frozen) && !paused) driver.update(dt, { auto: qs.has('auto') });
+    if ((carReady || driver.frozen) && !paused && (window.__drive.ready || driver.frozen)) driver.update(dt, { auto: qs.has('auto') });
     { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
   }
   if (controls.enabled) controls.update();

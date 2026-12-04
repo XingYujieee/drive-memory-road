@@ -42,6 +42,16 @@ export class Land {
     // distance to the nearest route centreline and the route height there
     this.rd = new Float32Array(NX * NY).fill(999); this.rz = new Float32Array(NX * NY);
     this.routes = routes.map((r) => r.points);
+    // segments bucketed on a 48 m grid (each into every cell its 60 m-padded box touches): road() reads
+    // only its own cell instead of all ~3,300 segments, per terrain vertex
+    this.seg = new Map();
+    for (const pts of this.routes) for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      for (let gx = Math.floor((Math.min(ax, bx) - 60) / 48); gx <= Math.floor((Math.max(ax, bx) + 60) / 48); gx++)
+        for (let gy = Math.floor((Math.min(ay, by) - 60) / 48); gy <= Math.floor((Math.max(ay, by) + 60) / 48); gy++) {
+          const k = gx * 100003 + gy; let l = this.seg.get(k); if (!l) this.seg.set(k, l = []); l.push(pts[i], pts[i + 1]);
+        }
+    }
     for (const pts of this.routes) for (let i = 0; i < pts.length - 1; i++) {
       const [ax, ay, az] = pts[i], [bx, by, bz] = pts[i + 1], R = 90;
       const gx0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - X0) / CELL)), gx1 = Math.min(NX - 1, Math.ceil((Math.max(ax, bx) + R - X0) / CELL));
@@ -65,9 +75,9 @@ export class Land {
   road(x, y) {
     if (this.sample(this.rd, x, y) > 40) return { d: this.sample(this.rd, x, y), z: this.sample(this.rz, x, y) };
     let bd = Infinity, bz = 0;
-    for (const pts of this.routes) for (let i = 0; i < pts.length - 1; i++) {
-      const [ax, ay, az] = pts[i], [bx, by, bz2] = pts[i + 1];
-      if (Math.min(ax, bx) - 60 > x || Math.max(ax, bx) + 60 < x || Math.min(ay, by) - 60 > y || Math.max(ay, by) + 60 < y) continue;
+    const l = this.seg.get(Math.floor(x / 48) * 100003 + Math.floor(y / 48)) || [];
+    for (let i = 0; i < l.length; i += 2) {
+      const [ax, ay, az] = l[i], [bx, by, bz2] = l[i + 1];
       const dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
       const d = Math.hypot(x - ax - dx * t, y - ay - dy * t); if (d < bd) { bd = d; bz = az + (bz2 - az) * t; }
     }
@@ -221,10 +231,14 @@ export class Roadside {
     this.last = [fx, fy];
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     const n = { rock: [0, 0, 0], scrub: this.scrub.map(() => 0) }, cap = { rock: 1500, scrub: this.mobile ? 2500 : 5000 };
+    let budget = 4;
     const R = this.R, c0x = Math.floor((fx - R) / 64), c1x = Math.floor((fx + R) / 64), c0y = Math.floor((fy - R) / 64), c1y = Math.floor((fy + R) / 64);
     for (let cx = c0x; cx <= c1x; cx++) for (let cy = c0y; cy <= c1y; cy++) {
       const key = cx + ',' + cy; let items = this.cells.get(key);
-      if (!items) { items = this.cell(cx, cy); for (const it of items) it.z = this.world.heightAt(it.x, it.y); if (items.every((it) => it.z !== null)) this.cells.set(key, items); }
+      if (!items) {
+        if (budget-- <= 0) { this.last = null; continue; }        // at most a few new cells per frame; the rest next frame
+        items = this.cell(cx, cy); for (const it of items) it.z = this.world.heightAt(it.x, it.y); if (items.every((it) => it.z !== null)) this.cells.set(key, items);
+      }
       for (const it of items) {
         if (it.z === null || Math.hypot(it.x - fx, it.y - fy) > R) continue;
         const arr = it.kind === 'rock' ? this.rocks[it.i] : this.scrub[it.i][0], list = n[it.kind];

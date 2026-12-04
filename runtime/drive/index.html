@@ -16,6 +16,10 @@
 <body>
 <canvas></canvas>
 <div id="hud">加载中…</div>
+<div id="veil"><p>Drive · 一条穿过记忆的路</p><span>正在铺路 · loading the road</span></div>
+<style>#veil{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:#16130f;color:#eee;font:15px/1.4 system-ui,sans-serif;transition:opacity .9s;z-index:9}
+#veil p{margin:0;font:600 26px Georgia,"Songti SC",serif}#veil span{opacity:.6;font-size:13px}#veil.is-done{opacity:0;pointer-events:none}
+body.capture #veil{display:none}</style>
 <script>if (document.documentElement.classList.contains('capture')) document.body.classList.add('capture');</script>
 <script type="module" src="./main.js"></script>
 </body>

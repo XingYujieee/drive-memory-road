@@ -25,6 +25,7 @@ export async function decodePNG(url) {
       row[k] = (src[k] + p) & 255;
     }
     prev = row;
+    if ((y & 63) === 63) await new Promise((r) => setTimeout(r, 0));   // let frames through: a 513^2 tile is ~1 M bytes to un-filter
   }
   if (bits === 16) { const o = new Uint16Array(w * h * ch); for (let i = 0; i < o.length; i++) o[i] = (out[2 * i] << 8) | out[2 * i + 1]; return { w, h, ch, bits, data: o }; }
   return { w, h, ch, bits, data: out };

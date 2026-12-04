@@ -21,7 +21,7 @@ function tileGeometry(t, samples, step, hole, adj) {
   const [a, b, c, d] = t.valid_samples, xy = t.xy_local, [z0, z1] = t.z_range_m, n = t.samples, unit = t.size_m / (n - 1);
   const axis = (lo, hi) => { const z = []; for (let i = lo; i < hi; i += step) z.push(i); return [...z, hi]; };
   const xs = axis(a, c), ys = axis(b, d), pos = [], idx = [];
-  for (const y of ys) for (const x of xs) { const lx = xy[0] + x * unit, ly = xy[1] + y * unit; pos.push(lx, adj(lx, ly, z0 + samples[y * n + x] / 65535 * (z1 - z0)), -ly); }
+  for (const y of ys) for (const x of xs) { const lx = xy[0] + x * unit, ly = xy[1] + y * unit; pos.push(lx, adj(y * n + x, lx, ly), -ly); }
   for (let y = 0; y < ys.length - 1; y++) for (let x = 0; x < xs.length - 1; x++) {
     const cx = xy[0] + (xs[x] + xs[x + 1]) * unit / 2, cy = xy[1] + (ys[y] + ys[y + 1]) * unit / 2;
     if (hole && cx > hole.xy_local[0] && cx < hole.xy_local[0] + (hole.shape_xy[0] - 1) * hole.step_m && cy > hole.xy_local[1] && cy < hole.xy_local[1] + (hole.shape_xy[1] - 1) * hole.step_m) continue;
@@ -158,6 +158,7 @@ export class World {
     this.scene = scene; this.csm = csm; this.mobile = mobile; this.onMaterial = onMaterial; this.cuts = cuts; this.cut = {};
     this.entries = []; this.errors = []; this.emissive = new Set(); this.water = new Set(); this.routeGeometries = [];
     this.ktx = new KTX2Loader().setTranscoderPath(new URL('../vendor/three/examples/jsm/libs/basis/', import.meta.url).href).detectSupport(renderer);
+    MeshoptDecoder.useWorkers(2);                                 // decode station geometry off the main thread
     this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
     this.phase = 2; this.emissionLists = null;
   }
@@ -188,6 +189,25 @@ export class World {
     const sp = await this.gltf.loadAsync(new URL('export/ST01/scatter/protos.glb', ROOT).href); this.classify(sp.scene, 0);
     this.scrubProtos = sp.scene.children.filter((o) => /tall/.test(o.name));
     return this;
+  }
+  /** compile every station's ground shader up front (behind the loading veil), so the first LOD0 of a
+      station does not stall a frame compiling it */
+  async warmGrounds(camera) {
+    this.grounds ??= {};
+    const sc = new T.Scene(), geo = new T.PlaneGeometry(1, 1);
+    for (const e of this.entries) {
+      const m = await this.meta(e), base = new URL(e.r.lod_assets, ROOT);
+      if (!(m.id in this.grounds)) {
+        const g0 = await stationGround(this.ktx, this.terrainTex, m.id, base, m, e.r.origin);
+        if (g0) { g0.userData.shared = true; for (const v of Object.values(g0)) if (v?.isTexture) v.userData.shared = true; this.prep(g0); }
+        this.grounds[m.id] = g0;
+      }
+      if (this.grounds[m.id]) sc.add(new T.Mesh(geo, this.grounds[m.id]));
+    }
+    sc.add(new T.Mesh(geo, this.splat), new T.Mesh(geo, this.roadMat));
+    sc.environment = this.scene.environment; sc.fog = this.scene.fog;
+    for (const l of this.csm?.lights || []) sc.add(l.clone());
+    try { await this.renderer.compileAsync(sc, camera, this.scene); } catch (err) { /* compiled on first use */ }
   }
   /** cascaded shadows + air + any shader hook the material already has (CSM.setupMaterial replaces onBeforeCompile) */
   prep(mat) {
@@ -251,9 +271,17 @@ export class World {
       this.classify(model.scene, lod, cut); g.add(model.scene);
       // terrain
       let mat = this.splat;
-      const own = await stationGround(this.ktx, this.terrainTex, m.id, base, m, e.r.origin);
+      // one ground material per station for the whole session: LOD switches reuse it (no texture
+      // re-upload, no shader recompile; ST01's 2048 px meadow image cost ~100 ms per switch on a phone)
+      this.grounds ??= {};
+      if (!(m.id in this.grounds)) {
+        const g0 = await stationGround(this.ktx, this.terrainTex, m.id, base, m, e.r.origin);
+        if (g0) { g0.userData.shared = true; for (const v of Object.values(g0)) if (v?.isTexture) v.userData.shared = true; this.prep(g0); }
+        this.grounds[m.id] = g0;
+      }
+      const own = this.grounds[m.id];
       if (own) {
-        mat = own; this.prep(mat);
+        mat = own;
         // station meshes in the same material (ST02's foreground dune) take the same shader as the ground
         model.scene.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === own.name) o.material = own; });
       }
@@ -280,13 +308,22 @@ export class World {
       }
       const step = lod === 0 ? 1 : lod === 1 ? 2 : 4;
       for (const t of m.tiles) {
-        const { data } = await decodePNG(new URL(t.file, base)); addT(tileGeometry(t, data, step, detail, adj));
+        const { data } = await decodePNG(new URL(t.file, base));
+        // adjusted heights (land.js) once per tile, in slices of ~4 ms so streaming never stalls a frame;
+        // the drawn mesh and the physics heightfield both read this grid
+        const n = t.samples, [a0, b0, c0, d0] = t.valid_samples, unit = t.size_m / (n - 1), [z0, z1] = t.z_range_m, H = new Float32Array(n * n);
+        let t0 = performance.now();
+        for (let iy = b0; iy <= d0; iy++) {
+          for (let ix = a0; ix <= c0; ix++) { const k = iy * n + ix, lx = t.xy_local[0] + ix * unit, ly = t.xy_local[1] + iy * unit; H[k] = this.land.adjust(lx + ox, ly + oy, z0 + data[k] / 65535 * (z1 - z0)); }
+          if (performance.now() - t0 > 4) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); }
+        }
+        addT(tileGeometry(t, data, step, detail, (k) => H[k]));
         (g.userData.tiles ??= []).push({ t, data });
         if (lod <= 1) {
           const [a, b, c, d] = t.valid_samples, n = t.samples, unit = t.size_m / (n - 1), [z0, z1] = t.z_range_m, w = c - a + 1, h = d - b + 1, out = new Float32Array(w * h);
           for (let iz = 0; iz < h; iz++) for (let ix = 0; ix < w; ix++) {
             const x = t.xy_local[0] + (a + ix) * unit, y = t.xy_local[1] + (d - iz) * unit;
-            let v = adj(x, y, z0 + data[(d - iz) * n + a + ix] / 65535 * (z1 - z0));
+            let v = H[(d - iz) * n + a + ix];
             // under the 0.25 m detail patch the coarse tile steps down so the detail surface wins
             if (detail && x > detail.xy_local[0] && x < detail.xy_local[0] + (detail.shape_xy[0] - 1) * detail.step_m && y > detail.xy_local[1] && y < detail.xy_local[1] + (detail.shape_xy[1] - 1) * detail.step_m) v -= 2;
             out[iz * w + ix] = v;

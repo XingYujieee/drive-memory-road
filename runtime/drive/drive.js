@@ -66,6 +66,28 @@ export class Driver {
     const [r, i] = best, a = r.pts[i], b = r.pts[i + 1];
     this.physics.car.place(a.x, a.y + 1.5, a.z, Math.atan2(-(b.z - a.z), b.x - a.x));
   }
+  /** survey: put the car on route `id` at arc length s (m), facing along it (or back), and hold it there */
+  survey(id, s, reverse = false) {
+    const r = this.routes.find((x) => x.id === id), pts = r.pts;
+    let acc = 0, i = 0;
+    while (i < pts.length - 2 && acc + pts[i].distanceTo(pts[i + 1]) < s) { acc += pts[i].distanceTo(pts[i + 1]); i++; }
+    const t = Math.min(1, (s - acc) / Math.max(1e-3, pts[i].distanceTo(pts[i + 1])));
+    const p = pts[i].clone().lerp(pts[i + 1], t), d = pts[i + 1].clone().sub(pts[i]); if (reverse) d.negate();
+    this.frozen = true; this.physics.car.place(p.x, p.y + 1.0, p.z, Math.atan2(-d.z, d.x));
+    this.orbit.yaw = 0; this.orbit.pitch = 0.16; this.first = true;
+    return p;
+  }
+  /** survey: drop the held car onto the rendered surface under it (colliders may not exist there yet) */
+  settle() {
+    const c = this.physics.car, p = c.pose(1).p, ray = new T.Raycaster(new T.Vector3(p.x, p.y + 300, p.z), new T.Vector3(0, -1, 0));
+    const hits = ray.intersectObjects(this.scene.children, true).filter((h) => h.object.isMesh && !h.object.isInstancedMesh && h.object.name !== 'sky dome'
+      && !this.model.getObjectById(h.object.id) && !([].concat(h.object.material)[0]?.alphaTest > 0) && h.object.parent?.name !== 'carpet');
+    if (!hits.length) return null;
+    c.place(p.x, hits[0].point.y + 0.81, p.z, c.yaw()); this.first = true;
+    return hits[0].point.y;
+  }
+  /** route lengths in metres */
+  routeLengths() { return Object.fromEntries(this.routes.map((r) => [r.id, r.pts.reduce((a, p, k) => a + (k ? p.distanceTo(r.pts[k - 1]) : 0), 0)])); }
   /* autopilot: a tour over the route graph, one station after another */
   autopilot(tour) { this.tour = tour.map((s) => ({ id: s.replace(/^-/, ''), rev: s.startsWith('-') })); this.leg = 0; this.start(this.tour[0].id, this.tour[0].rev); }
   autoInput() {
@@ -89,7 +111,7 @@ export class Driver {
   }
   update(dt, { auto }) {
     if (auto) this.autoInput();
-    const alpha = this.physics.step(dt, this.input);
+    const alpha = this.frozen ? 1 : this.physics.step(dt, this.input);   // survey: the car is held where it was put
     const { p, q } = this.physics.car.pose(alpha);
     this.model.position.copy(p).add(new T.Vector3(0, -(0.12 + 0.32 + 0.37), 0).applyQuaternion(q));   // chassis centre → wheel contact
     this.model.quaternion.copy(q);

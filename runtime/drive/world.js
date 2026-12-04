@@ -12,15 +12,16 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { decodePNG, fetchOK, json, b2t } from './util.js';
 import { loadTerrain, splatMaterial, stationGround } from './terrain.js';
+import { Land, roadMaterial, roadGeometry } from './land.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const EMISSION_KEYS = ['dusk_emission', 'Recessed window', '/ office /', 'Pearl ring', 'Headlamp enamel'];
 
-function tileGeometry(t, samples, step, hole) {
+function tileGeometry(t, samples, step, hole, adj) {
   const [a, b, c, d] = t.valid_samples, xy = t.xy_local, [z0, z1] = t.z_range_m, n = t.samples, unit = t.size_m / (n - 1);
   const axis = (lo, hi) => { const z = []; for (let i = lo; i < hi; i += step) z.push(i); return [...z, hi]; };
   const xs = axis(a, c), ys = axis(b, d), pos = [], idx = [];
-  for (const y of ys) for (const x of xs) pos.push(xy[0] + x * unit, z0 + samples[y * n + x] / 65535 * (z1 - z0), -xy[1] - y * unit);
+  for (const y of ys) for (const x of xs) { const lx = xy[0] + x * unit, ly = xy[1] + y * unit; pos.push(lx, adj(lx, ly, z0 + samples[y * n + x] / 65535 * (z1 - z0)), -ly); }
   for (let y = 0; y < ys.length - 1; y++) for (let x = 0; x < xs.length - 1; x++) {
     const cx = xy[0] + (xs[x] + xs[x + 1]) * unit / 2, cy = xy[1] + (ys[y] + ys[y + 1]) * unit / 2;
     if (hole && cx > hole.xy_local[0] && cx < hole.xy_local[0] + (hole.shape_xy[0] - 1) * hole.step_m && cy > hole.xy_local[1] && cy < hole.xy_local[1] + (hole.shape_xy[1] - 1) * hole.step_m) continue;
@@ -82,6 +83,17 @@ function foliage(m, d) {
   m.needsUpdate = true;
 }
 
+function cardLight(m) {
+  const own = m.onBeforeCompile;
+  m.customProgramCacheKey = () => 'card';
+  m.onBeforeCompile = function (sh, r) {
+    own.call(this, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #if NUM_DIR_LIGHTS > 0
+        normal = normalize(normalize(directionalLights[0].direction) * 0.7 + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * 0.5);
+      #endif`);
+  };
+}
 function bakedAO(m) {
   m.aoMapIntensity = 0;
   const own = m.onBeforeCompile;
@@ -158,21 +170,23 @@ export class World {
     this.manifest = m; this.routes = routes; this.ground = ground.scene; this.terrainTex = tex;
     this.splat = splatMaterial(tex); this.splat.userData.shared = true; this.prep(this.splat);
     this.entries = m.stations.map((r) => ({ r, origin: b2t(r.origin), level: -1, pending: null, generation: 0, group: null, carpet: null }));
-    // the drive routes between stations: asphalt ribbons on the splat (its road mask paints them)
+    this.land = await new Land().init(routes, m.stations);
+    // the road between stations: drawn where the stations' own road meshes are not; the physics drives on
+    // the full route ribbon (at the route line, just above the drawn road bed)
+    this.roadMat = roadMaterial(tex); this.roadMat.userData.shared = true; this.prep(this.roadMat);
     for (const route of routes) {
-      const add = (g) => { const o = new T.Mesh(g, this.splat); o.receiveShadow = true; o.userData.shared = true; this.scene.add(o); };
-      if (route.transition?.faces.length) {
-        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(route.transition.vertices.flatMap((p) => b2t(p).toArray()), 3));
-        g.setIndex(route.transition.faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d])); g.computeVertexNormals(); add(g);
-      }
+      const o = new T.Mesh(roadGeometry(this.land, route.points, b2t), this.roadMat); o.receiveShadow = true; o.userData.shared = true; o.name = 'road ' + route.id; this.scene.add(o);
       const v = [], ind = [], p = route.points.map(b2t);
       for (let i = 0; i < p.length; i++) {
         const dir = p[Math.min(i + 1, p.length - 1)].clone().sub(p[Math.max(0, i - 1)]), n = new T.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(route.width_m / 2);
         v.push(...p[i].clone().add(n).toArray(), ...p[i].clone().sub(n).toArray()); if (i) { const k = i * 2; ind.push(k - 2, k, k - 1, k - 1, k, k + 1); }
       }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ind); g.computeVertexNormals(); add(g);
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ind);
       this.routeGeometries.push(g);
     }
+    // scrub for the roadside: ST01's tall grass clumps with their procedural colour
+    const sp = await this.gltf.loadAsync(new URL('export/ST01/scatter/protos.glb', ROOT).href); this.classify(sp.scene, 0);
+    this.scrubProtos = sp.scene.children.filter((o) => /tall/.test(o.name));
     return this;
   }
   /** cascaded shadows + air + any shader hook the material already has (CSM.setupMaterial replaces onBeforeCompile) */
@@ -214,6 +228,9 @@ export class World {
         }
         if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
         if (this.procedural[nm]) foliage(m, this.procedural[nm]);
+        // far silhouette cards are flat quads: light them as if they faced the sun a little, so a pyramid
+        // or skyline seen edge-on to the light is not a black cut-out (the card colour carries baked shading)
+        if (nm === 'Distant clay cards') cardLight(m);
         if (m.map) m.map.anisotropy = this.mobile ? 2 : 8;
         // glTF occlusion: Cycles never renders the generated materials' ORM red channel (it only feeds
         // the glTF output group), so drop it; stage-1 'ao_NN' materials multiply the baked AO into the
@@ -234,19 +251,14 @@ export class World {
       this.classify(model.scene, lod, cut); g.add(model.scene);
       // terrain
       let mat = this.splat;
-      if (m.terrain_color) {
-        mat = new T.MeshStandardMaterial({ roughness: 0.9 });
-        mat.map = await new T.TextureLoader().loadAsync(new URL(m.terrain_color.file, base).href); mat.map.colorSpace = T.SRGBColorSpace; mat.map.anisotropy = 8;
-        this.prep(mat);
-      } else {
-        const own = await stationGround(this.ktx, m.id, base);
-        if (own) {
-          mat = own; this.prep(mat);
-          // station meshes in the same material (ST02's foreground dune) take the same shader as the ground
-          model.scene.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === own.name) o.material = own; });
-        }
+      const own = await stationGround(this.ktx, this.terrainTex, m.id, base, m, e.r.origin);
+      if (own) {
+        mat = own; this.prep(mat);
+        // station meshes in the same material (ST02's foreground dune) take the same shader as the ground
+        model.scene.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === own.name) o.material = own; });
       }
-      const addT = (geo) => { if (m.terrain_color) colourUV(geo, m.terrain_color); const o = new T.Mesh(geo, mat); o.receiveShadow = true; o.name = 'terrain'; g.add(o); };
+      const [ox, oy] = e.r.origin, adj = (lx, ly, h) => this.land.adjust(lx + ox, ly + oy, h);
+      const addT = (geo) => { const o = new T.Mesh(geo, mat); o.receiveShadow = true; o.name = 'terrain'; g.add(o); };
       const detail = lod === 0 ? m.detail_height : null;
       const hf = []; g.userData.terrain = hf;                       // heightfields for the physics (station-local three)
       if (detail) {
@@ -268,12 +280,13 @@ export class World {
       }
       const step = lod === 0 ? 1 : lod === 1 ? 2 : 4;
       for (const t of m.tiles) {
-        const { data } = await decodePNG(new URL(t.file, base)); addT(tileGeometry(t, data, step, detail));
+        const { data } = await decodePNG(new URL(t.file, base)); addT(tileGeometry(t, data, step, detail, adj));
+        (g.userData.tiles ??= []).push({ t, data });
         if (lod <= 1) {
           const [a, b, c, d] = t.valid_samples, n = t.samples, unit = t.size_m / (n - 1), [z0, z1] = t.z_range_m, w = c - a + 1, h = d - b + 1, out = new Float32Array(w * h);
           for (let iz = 0; iz < h; iz++) for (let ix = 0; ix < w; ix++) {
             const x = t.xy_local[0] + (a + ix) * unit, y = t.xy_local[1] + (d - iz) * unit;
-            let v = z0 + data[(d - iz) * n + a + ix] / 65535 * (z1 - z0);
+            let v = adj(x, y, z0 + data[(d - iz) * n + a + ix] / 65535 * (z1 - z0));
             // under the 0.25 m detail patch the coarse tile steps down so the detail surface wins
             if (detail && x > detail.xy_local[0] && x < detail.xy_local[0] + (detail.shape_xy[0] - 1) * detail.step_m && y > detail.xy_local[1] && y < detail.xy_local[1] + (detail.shape_xy[1] - 1) * detail.step_m) v -= 2;
             out[iz * w + ix] = v;
@@ -330,6 +343,22 @@ export class World {
     }
   }
   get busy() { return this.entries.some((e) => e.pending !== null); }
+  /** drawn terrain height at Blender world (x, y) from any loaded station's tiles, or null */
+  heightAt(x, y) {
+    for (const e of this.entries) {
+      const tiles = e.group?.userData.tiles; if (!tiles) continue;
+      const [ox, oy] = e.r.origin, lx = x - ox, ly = y - oy;
+      for (const { t, data } of tiles) {
+        const n = t.samples, unit = t.size_m / (n - 1), fx = (lx - t.xy_local[0]) / unit, fy = (ly - t.xy_local[1]) / unit;
+        const [a, b, c, d] = t.valid_samples;
+        if (fx < a || fy < b || fx > c - 1 || fy > d - 1) continue;
+        const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, [z0, z1] = t.z_range_m, H = (q) => z0 + data[q] / 65535 * (z1 - z0);
+        const k = j * n + i, h = H(k) * (1 - u) * (1 - v) + H(k + 1) * u * (1 - v) + H(k + n) * (1 - u) * v + H(k + n + 1) * u * v;
+        return this.land.adjust(x, y, h);
+      }
+    }
+    return null;
+  }
   nearest(p) {
     let best = null, bd = Infinity;
     for (const e of this.entries) { const d = Math.hypot(p.x - e.origin.x, p.z - e.origin.z); if (d < bd) { bd = d; best = e; } }

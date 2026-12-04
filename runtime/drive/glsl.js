@@ -151,7 +151,7 @@ float roomHaze(vec3 p){
   // outside the camera's room (A, B: its weights) and outside the room the road leads to (C, D)
   float D = min(dot(a, roomWA) + dot(b, roomWB), dot(a, roomWC) + dot(b, roomWD)) * 2040.0;
   float e = max(0.0, D - roomM);
-  return exp(-roomK * e * (1.0 + e / 600.0));                     // thickens with distance: the far room fades, its edge barely
+  return exp(-roomK * e * (1.0 + e / 300.0));                     // thickens with distance: the far room fades, its edge barely
 }
 float erfA(float x){ float x2 = x * x; return sign(x) * sqrt(1.0 - exp(-x2 * (1.2732395 + 0.147 * x2) / (1.0 + 0.147 * x2))); }
 // optical depth of a bank (centre c.xyz, density rho; radii bankS (horizontal, horizontal, vertical)) along cam → p

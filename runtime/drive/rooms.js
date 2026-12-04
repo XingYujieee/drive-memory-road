@@ -35,7 +35,7 @@ export const REGION = {
   ST07: { phase: 5, wb: [0.94, 0.98, 1.08], sat: 1.00, ev: 0.00, fogTint: [0.90, 0.96, 1.10], fogExt: 1.2, clouds: 1.0 },   // Shanghai: blue hour
 };
 export const BLEND_M = 45;              // half-width of the change at a pass
-const HAZE = { k: 0.008, m: 120 };       // room haze: extinction per metre (growing with distance) beyond 120 m outside the room
+const HAZE = { k: 0.011, m: 120 };       // room haze: extinction per metre (growing with distance) beyond 120 m outside the room
 const BANK = { rho: 0.0075, s: [48, 48, 11], lift: 2, near: 650, far: 950 };   // a ground-hugging veil: straight through ~0.4 transmittance, 20 m inside ~0.86
 
 function dataTexture(img) {

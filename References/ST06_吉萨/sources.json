@@ -18,5 +18,38 @@
     "url": "https://www.flickr.com/photos/31216636@N00/3021262683",
     "license_url": "https://creativecommons.org/licenses/by/2.0/",
     "use": "吉萨高地 · 塔群间距与坡线"
+  },
+  {
+    "station": "ST06_吉萨",
+    "title": "Towards Pyramid of Khafre.jpg",
+    "file": "R4_a.jpg",
+    "author": "Bilal Detailz",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Towards_Pyramid_of_Khafre.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "use": "哈夫拉 · 塔顶外包石与台阶状核心",
+    "round": 4
+  },
+  {
+    "station": "ST06_吉萨",
+    "title": "The Destination.jpg",
+    "file": "R4_b.jpg",
+    "author": "Bilal Detailz",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:The_Destination.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "use": "胡夫 · 风化叠石近景",
+    "round": 4
+  },
+  {
+    "station": "ST06_吉萨",
+    "title": "Egypt. Pyramids. Pyramid & camel rider reflected in Nile overflow LOC matpc.23060.jpg",
+    "file": "R4_c.jpg",
+    "author": "Matson Collection",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Egypt._Pyramids._Pyramid_%26_camel_rider_reflected_in_Nile_overflow_LOC_matpc.23060.jpg",
+    "license_url": "",
+    "use": "尼罗河泛滥水面中的金字塔倒影",
+    "round": 4
   }
 ]

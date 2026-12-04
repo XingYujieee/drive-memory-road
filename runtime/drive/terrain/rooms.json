@@ -1,0 +1,91 @@
+{
+ "note": "round 9: rooms baked by .work tools bake_rooms.mjs; index = manifest order",
+ "ids": [
+  "ST01",
+  "ST02",
+  "ST03",
+  "ST04",
+  "ST05",
+  "ST06",
+  "ST07"
+ ],
+ "rooms": {
+  "cell_m": 8,
+  "x0": -1792,
+  "y0": -1280,
+  "w": 448,
+  "h": 320,
+  "index_scale": 36,
+  "b_unit_m": 2
+ },
+ "atlas": {
+  "file": "roomatlas.png",
+  "cell_m": 16,
+  "tile_w": 224,
+  "h": 160,
+  "tiles": [
+   "distance outside rooms 1-4 (8 m units)",
+   "rooms 5-7",
+   "region tint x 0.5, A red-rock share"
+  ],
+  "unit_m": 8
+ },
+ "region": {
+  "ST01": {
+   "tint": [
+    1,
+    0.82,
+    0.62
+   ],
+   "red": 0.3
+  },
+  "ST02": {
+   "tint": [
+    1.1,
+    0.84,
+    0.56
+   ],
+   "red": 1
+  },
+  "ST03": {
+   "tint": [
+    0.78,
+    0.96,
+    0.82
+   ],
+   "red": 0
+  },
+  "ST04": {
+   "tint": [
+    1.08,
+    0.84,
+    0.5
+   ],
+   "red": 0.2
+  },
+  "ST05": {
+   "tint": [
+    0.76,
+    0.94,
+    0.62
+   ],
+   "red": 0.1
+  },
+  "ST06": {
+   "tint": [
+    1.16,
+    0.8,
+    0.5
+   ],
+   "red": 0.9
+  },
+  "ST07": {
+   "tint": [
+    0.84,
+    0.88,
+    0.9
+   ],
+   "red": 0
+  }
+ }
+}

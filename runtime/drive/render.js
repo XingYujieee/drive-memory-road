@@ -21,15 +21,17 @@ export async function createRenderer(canvas, { mobile }) {
   const [lo, hi] = meta.shaper_log2;
   const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: mobile ? 0 : 4, depthBuffer: true });
   const U = { src: { value: target.texture }, lut: { value: luts.global.tex }, exposure: { value: 0 }, lutN: { value: meta.size },
-              dither: { value: 1 } };
+              dither: { value: 1 }, wb: { value: new T.Vector3(1, 1, 1) }, sat: { value: 1 } };
   const grade = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     uniforms: U, depthTest: false, depthWrite: false, glslVersion: T.GLSL3,
     vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */`
       precision highp float; precision highp sampler3D;
-      uniform sampler2D src; uniform sampler3D lut; uniform float exposure, lutN, dither; in vec2 vUv; out vec4 outColor;
+      uniform sampler2D src; uniform sampler3D lut; uniform float exposure, lutN, dither, sat; uniform vec3 wb; in vec2 vUv; out vec4 outColor;
       void main(){
-        vec3 c = max(texture(src, vUv).rgb, 0.0) * exp2(exposure);
+        vec3 c = max(texture(src, vUv).rgb, 0.0) * exp2(exposure) * wb;
+        // the region's palette (round 9): white balance and saturation in scene-linear, before the view transform
+        c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat), 0.0);
         vec3 x = clamp((log2(max(c, vec3(exp2(${lo.toFixed(5)})))) - ${lo.toFixed(5)}) / ${(hi - lo).toFixed(5)}, 0.0, 1.0);
         vec3 o = texture(lut, x * ((lutN - 1.0) / lutN) + 0.5 / lutN).rgb;
         // 8-bit output: a little triangular dither so smooth skies do not band
@@ -63,7 +65,7 @@ export async function createRenderer(canvas, { mobile }) {
     },
     setScale(s) { scale = s; const d = renderer.getDrawingBufferSize(new T.Vector2()); target.setSize(Math.round(d.x * s), Math.round(d.y * s)); },
     /** exposure: Blender view exposure (phase exposure + grade offset); lut: 'global' | 'sealed_04' */
-    setGrade(exposure, lut = 'global') { U.exposure.value = exposure; U.lut.value = luts[lut].tex; },
+    setGrade(exposure, lut = 'global', wb = [1, 1, 1], sat = 1) { U.exposure.value = exposure; U.lut.value = luts[lut].tex; U.wb.value.set(...wb); U.sat.value = sat; },
     render(scene, camera) {
       timer.begin();
       renderer.setRenderTarget(target); renderer.render(scene, camera);

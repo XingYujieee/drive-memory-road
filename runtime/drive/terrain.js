@@ -9,10 +9,15 @@
    · ST02 '鸣沙山 · 米色风成沙': flat sand x aerial scan with Blender's Wave-texture ripples, within
      420 m of the crescent fading into the splat by 650 m (it used to cover all eight tiles, 2 km).
      The ripple bump fades out where its 1.08 m period falls below ~2 px (it aliased into moiré).
-   KTX2 rows are stored top-down, so a Blender image coordinate v reads at 1 - v. */
+   · Round 9: faces steeper than ~70 deg (the ranges, gorge walls, cuttings) are bare rock: red sandstone toward
+    the deserts, grey limestone elsewhere (share from the room atlas), and the ground tint is the region's
+    (rooms.js), not one constant: cool green in Yunnan and Nanjing, gold toward Gansu and Egypt.
+  KTX2 rows are stored top-down, so a Blender image coordinate v reads at 1 - v. */
 import * as T from 'three';
 import { withAir } from './sky.js';
 import { NOISE } from './glsl.js';
+import { roomAtlas } from './rooms.js';
+import { AIRU } from './sky.js';
 
 const TER = new URL('./terrain/', import.meta.url);
 let shared = null;
@@ -23,6 +28,8 @@ export async function loadTerrain(ktx) {
   for (const t of [biome, variation, road]) { t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.colorSpace = T.NoColorSpace; }
   for (const t of [col, nor, orm]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
   col.colorSpace = T.SRGBColorSpace; nor.colorSpace = orm.colorSpace = T.NoColorSpace;
+  // round 9: the region (ground tint, red-rock share) is a tile of the room atlas the air already binds (rooms.js)
+  AIRU.tRoom.value ??= await roomAtlas();
   for (const t of [biome, variation, road, col, nor, orm]) t.userData.shared = true;
   shared = { biome, variation, road, col, nor, orm };
   return shared;
@@ -48,6 +55,15 @@ export const SPLAT_GLSL = /* glsl */`
     sw[0] = bio.r * (1.0 - va.r) * nv * nr; sw[1] = bio.r * va.r * nv * nr; sw[2] = bio.g * nv * nr;
     sw[3] = bio.b * va.g * nv * nr;       sw[4] = bio.b * (1.0 - va.g) * nv * nr; sw[5] = bio.a * nv * nr;
     sw[6] = va.b * nr;                    sw[7] = rd;
+    // round 9: the region (tint, red-rock share) and bare rock on cliffs: the ranges between the stations
+    // and their gorge walls are red sandstone toward the deserts, grey limestone elsewhere
+    vec4 reg = roomAtlas(b, 2.0);
+    // snow: the stage-1 world mask has it on every old rock ridge; only Yunnan's room keeps it (no snowcaps
+    // behind Shanghai). roomAtlas tile 0 .b = how far outside ST03's room (x 2040 m)
+    sw[5] *= 1.0 - smoothstep(40.0, 160.0, roomAtlas(b, 0.0).b * 2040.0);
+    float cliff = smoothstep(0.2, 0.38, 1.0 - abs(wn.y)) * nr;
+    for (int i = 0; i < 8; i++) sw[i] *= 1.0 - cliff;
+    sw[3] += cliff * reg.a; sw[4] += cliff * (1.0 - reg.a);
     vec2 uv = vec2(b.x, 1.0 - b.y);
     // triplanar on steep ground: the side projection along the dominant horizontal axis
     float top = smoothstep(0.5, 0.82, abs(wn.y));
@@ -62,7 +78,8 @@ export const SPLAT_GLSL = /* glsl */`
       r += sw[i] * o.g;
     }
     float tint = mix(0.45, 1.3, clamp((tfbm(b * 0.02) - 0.35) / 0.3, 0.0, 1.0));
-    c *= (0.83 + 0.31 * va.a) * tint * vec3(1.0, 0.82, 0.62);
+    c *= (0.83 + 0.31 * va.a) * tint * mix(reg.rgb * 2.0, vec3(1.0, 0.86, 0.74), cliff * 0.6);
+    c *= 1.0 - 0.4 * cliff * (1.0 - reg.a);       // grey cliffs are weathered rock, not the pale limestone scan (it read as snow at blue hour)
     sN = vec3(0.86 * (n.x - 0.5), 0.0, -0.86 * (n.y - 0.5));      // Blender adds it to the world normal (x, y)
     sR = r;
     return c;
@@ -126,7 +143,7 @@ export function groundMaterial(tex, opts = {}) {
           float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
         }`;
     }
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + pars)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + pars)
       .replace('#include <map_fragment>', colour + '\ndiffuseColor.rgb = gc;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sR, 0.72, 1.0);   // bare ground never reads wet: no sheen toward a low sun')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

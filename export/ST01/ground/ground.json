@@ -1,0 +1,13 @@
+{
+ "material": "Färlev · 牧草和碎石路",
+ "maps": {
+  "Image Texture": {
+   "file": "image_texture.ktx2",
+   "image": "ST01_草甸与临时路面.png.001",
+   "size": [
+    2048,
+    2048
+   ]
+  }
+ }
+}

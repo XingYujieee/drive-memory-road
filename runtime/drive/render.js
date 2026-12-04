@@ -1,0 +1,60 @@
+/* Renderer and the one display transform: scene-linear HDR target → × 2^exposure → Blender's
+   AgX (+ look) as a 3D LUT baked by tools/bake_view_lut.py → display sRGB. No other tone mapping. */
+import * as T from 'three';
+
+export async function createRenderer(canvas, { mobile }) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  renderer.toneMapping = T.NoToneMapping;
+  renderer.outputColorSpace = T.LinearSRGBColorSpace;        // the LUT already writes display values
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+  const meta = await (await fetch(new URL('./lut/view_lut.json', import.meta.url))).json();
+  const luts = {};
+  for (const [name, l] of Object.entries(meta.luts)) {
+    const half = new Uint16Array(await (await fetch(new URL('./lut/' + l.file, import.meta.url))).arrayBuffer());
+    const n = meta.size, rgba = new Uint16Array(n * n * n * 4);
+    for (let i = 0; i < n * n * n; i++) { rgba[i * 4] = half[i * 3]; rgba[i * 4 + 1] = half[i * 3 + 1]; rgba[i * 4 + 2] = half[i * 3 + 2]; rgba[i * 4 + 3] = 0x3c00; }
+    const t = new T.Data3DTexture(rgba, n, n, n);
+    t.format = T.RGBAFormat; t.type = T.HalfFloatType; t.minFilter = t.magFilter = T.LinearFilter;
+    t.wrapS = t.wrapT = t.wrapR = T.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+    luts[name] = { tex: t, offset: l.exposure_offset };
+  }
+  const [lo, hi] = meta.shaper_log2;
+  const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: mobile ? 0 : 4, depthBuffer: true });
+  const U = { src: { value: target.texture }, lut: { value: luts.global.tex }, exposure: { value: 0 }, lutN: { value: meta.size },
+              dither: { value: 1 } };
+  const grade = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms: U, depthTest: false, depthWrite: false, glslVersion: T.GLSL3,
+    vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: /* glsl */`
+      precision highp float; precision highp sampler3D;
+      uniform sampler2D src; uniform sampler3D lut; uniform float exposure, lutN, dither; in vec2 vUv; out vec4 outColor;
+      void main(){
+        vec3 c = max(texture(src, vUv).rgb, 0.0) * exp2(exposure);
+        vec3 x = clamp((log2(max(c, vec3(exp2(${lo.toFixed(5)})))) - ${lo.toFixed(5)}) / ${(hi - lo).toFixed(5)}, 0.0, 1.0);
+        vec3 o = texture(lut, x * ((lutN - 1.0) / lutN) + 0.5 / lutN).rgb;
+        // 8-bit output: a little triangular dither so smooth skies do not band
+        float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) + fract(sin(dot(gl_FragCoord.xy, vec2(39.3468, 11.135))) * 24634.6345) - 1.0;
+        outColor = vec4(o + n * dither / 255.0, 1.0);
+      }`,
+  }));
+  grade.frustumCulled = false;
+  const gradeScene = new T.Scene(); gradeScene.add(grade);
+  const gradeCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  let scale = 1;
+  const api = {
+    renderer, target, luts, U,
+    setSize(w, h, ratio) {
+      renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
+      const s = renderer.getDrawingBufferSize(new T.Vector2());
+      target.setSize(Math.round(s.x * scale), Math.round(s.y * scale));
+    },
+    setScale(s) { scale = s; const d = renderer.getDrawingBufferSize(new T.Vector2()); target.setSize(Math.round(d.x * s), Math.round(d.y * s)); },
+    /** exposure: Blender view exposure (phase exposure + grade offset); lut: 'global' | 'sealed_04' */
+    setGrade(exposure, lut = 'global') { U.exposure.value = exposure; U.lut.value = luts[lut].tex; },
+    render(scene, camera) {
+      renderer.setRenderTarget(target); renderer.render(scene, camera);
+      renderer.setRenderTarget(null); renderer.render(gradeScene, gradeCam);
+    },
+  };
+  return api;
+}

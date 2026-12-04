@@ -1,0 +1,305 @@
+/* The seven stations, streamed by distance (LOD0 < 270 m, LOD1 < 660 m, LOD2 < 1650 m from the
+   station origin), with the production materials:
+   · terrain from the exported height tiles, shaded like Blender (terrain.js)
+   · glTF materials as authored, lit by the sun clock: emission scaled per phase with the lists in
+     shared/solar_clock.py (env/phases.json emission_by_phase), shadows from the cascaded sun
+   · 'distribution' scatters (grass, stone, weed, litter) and the render-only carpets
+     (export/STxx/scatter: ST01 short grass, ST02/ST06 reeds), thinned with distance per 16 m cell
+   · water: see water.js */
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { decodePNG, fetchOK, json, b2t } from './util.js';
+import { loadTerrain, splatMaterial, stationGround } from './terrain.js';
+
+const ROOT = new URL('../../', import.meta.url);
+const EMISSION_KEYS = ['dusk_emission', 'Recessed window', '/ office /', 'Pearl ring', 'Headlamp enamel'];
+
+function tileGeometry(t, samples, step, hole) {
+  const [a, b, c, d] = t.valid_samples, xy = t.xy_local, [z0, z1] = t.z_range_m, n = t.samples, unit = t.size_m / (n - 1);
+  const axis = (lo, hi) => { const z = []; for (let i = lo; i < hi; i += step) z.push(i); return [...z, hi]; };
+  const xs = axis(a, c), ys = axis(b, d), pos = [], idx = [];
+  for (const y of ys) for (const x of xs) pos.push(xy[0] + x * unit, z0 + samples[y * n + x] / 65535 * (z1 - z0), -xy[1] - y * unit);
+  for (let y = 0; y < ys.length - 1; y++) for (let x = 0; x < xs.length - 1; x++) {
+    const cx = xy[0] + (xs[x] + xs[x + 1]) * unit / 2, cy = xy[1] + (ys[y] + ys[y + 1]) * unit / 2;
+    if (hole && cx > hole.xy_local[0] && cx < hole.xy_local[0] + (hole.shape_xy[0] - 1) * hole.step_m && cy > hole.xy_local[1] && cy < hole.xy_local[1] + (hole.shape_xy[1] - 1) * hole.step_m) continue;
+    const k = y * xs.length + x, q = k + xs.length; idx.push(k, k + 1, q + 1, k, q + 1, q);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function colourUV(g, layer) {
+  const p = g.getAttribute('position'), uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[2 * i] = (p.getX(i) - layer.xy_min[0]) / layer.xy_size[0]; uv[2 * i + 1] = (-p.getZ(i) - layer.xy_min[1]) / layer.xy_size[1]; }
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+}
+function dispose(group) {
+  const geo = new Set(), mats = new Set(), tex = new Set();
+  group.traverse((o) => { if (!o.isMesh || o.userData.shared) return; geo.add(o.geometry); for (const m of [].concat(o.material)) { if (m.userData.shared) continue; mats.add(m); for (const v of Object.values(m)) if (v?.isTexture && !v.userData?.shared) tex.add(v); } });
+  for (const t of tex) t.dispose(); for (const m of mats) m.dispose(); for (const g of geo) g.dispose();
+  group.removeFromParent();
+}
+
+/* Procedural foliage (env/materials.json from tools/export_drive_materials.py): Blender colours each
+   grass clump / reed with a Color Ramp on Object Info > Random, darkens toward the root (UV y →
+   0.45..1), gives some reeds straw tips, and mixes in a Translucent BSDF. Here: random from a hash
+   of the instance position (stable while cells refill), blade height from the prototype's own
+   height, translucency as back-lit diffuse. */
+function bladeHeight(g) {
+  g.computeBoundingBox(); const p = g.getAttribute('position'), y0 = g.boundingBox.min.y, dy = Math.max(1e-3, g.boundingBox.max.y - y0);
+  const h = new Float32Array(p.count); for (let i = 0; i < p.count; i++) h[i] = (p.getY(i) - y0) / dy;
+  g.setAttribute('aH', new T.BufferAttribute(h, 1));
+}
+function foliage(m, d) {
+  const stops = d.ramp, reed = /芦苇/.test(m.name), f = d.translucent ?? 0;
+  m.color.set(1, 1, 1); m.map = null; m.side = T.DoubleSide; if (d.roughness != null) m.roughness = d.roughness;
+  const own = m.onBeforeCompile;
+  m.customProgramCacheKey = () => 'foliage' + m.name;
+  m.onBeforeCompile = function (sh, r) {
+    own.call(this, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aH; varying float vH; varying float vRnd;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vH = aH;
+        #ifdef USE_INSTANCING
+          vec3 ip = (modelMatrix * instanceMatrix[3]).xyz;
+        #else
+          vec3 ip = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #endif
+        vRnd = fract(sin(dot(floor(ip * 10.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);`);
+    const F = (x) => Number(x).toFixed(5);                                // GLSL ES wants float literals
+    const ramp = stops.map(([p, r, g, b], i) => i === 0 ? `vec3 c = vec3(${F(r)}, ${F(g)}, ${F(b)});` :
+      `c = mix(c, vec3(${F(r)}, ${F(g)}, ${F(b)}), clamp((vRnd - ${F(stops[i - 1][0])}) / ${F(Math.max(1e-4, p - stops[i - 1][0]))}, 0.0, 1.0));`).join('\n');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH; varying float vRnd;')
+      .replace('#include <map_fragment>', `{ ${ramp}
+          ${reed ? 'c = mix(c, vec3(0.78, 0.7, 0.55), step(0.82, vH) * step(0.4, fract(vRnd * 7.31)));' : ''}
+          diffuseColor.rgb = c * mix(0.45, 1.0, vH); }`)
+      .replace('#include <lights_physical_pars_fragment>', T.ShaderChunk.lights_physical_pars_fragment.replace(
+        'vec3 irradiance = dotNL * directLight.color;',
+        `float dNLt = dot( geometryNormal, directLight.direction );
+         vec3 irradiance = ( ${(1 - f).toFixed(3)} * saturate( dNLt ) + ${f.toFixed(3)} * saturate( -dNLt ) ) * directLight.color;`));
+  };
+  m.needsUpdate = true;
+}
+
+/* Render-only carpets: one InstancedMesh per prototype, refilled from the cells near the camera. */
+class Carpet {
+  constructor(meta, protos, bins, group, opts) {
+    this.items = []; this.opts = opts;
+    for (const [i, p] of meta.prototypes.entries()) {
+      const src = protos.getObjectByName(T.PropertyBinding.sanitizeNodeName(p.object));
+      const meshes = src ? (src.isMesh ? [src] : src.children.filter((o) => o.isMesh)) : [];
+      if (!meshes.length) { console.warn('missing prototype', p.object); continue; }
+      // a multi-material prototype is several meshes: they share one instance buffer
+      const parts = meshes.map((mesh) => new T.InstancedMesh(mesh.geometry, mesh.material, p.count));
+      const im = parts[0]; im.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      // tall clumps and reeds throw the long dusk streaks across the track; the short carpet does not cast
+      const cast = p.tris >= 60 || /tall|reed/.test(p.mesh);
+      for (const q of parts) { q.instanceMatrix = im.instanceMatrix; q.count = 0; q.frustumCulled = false; q.receiveShadow = true; q.castShadow = cast; group.add(q); }
+      im.userData.parts = parts;
+      const raw = bins[i], u16 = new Uint16Array(raw), u8 = new Uint8Array(raw), i8 = new Int8Array(raw);
+      const [lo, hi] = p.bounds, span = hi.map((h, k) => h - lo[k]), [s0, s1] = p.scale;
+      this.items.push({ p, im, u16, u8, i8, lo, span, s0, s1, cells: p.cells });
+    }
+    this.last = null;
+  }
+  update(camLocal) {                                         // camLocal: camera in station-local Blender metres
+    if (this.last && this.last.distanceTo(camLocal) < 3) return;
+    this.last = camLocal.clone();
+    const { near, far, floor } = this.opts, m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3(), v = new T.Vector3();
+    const A = new T.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1), Ai = A.clone().invert(), mb = new T.Matrix4();
+    for (const it of this.items) {
+      let n = 0; const arr = it.im.instanceMatrix.array;
+      for (const [cx, cy, first, count] of it.cells) {
+        const dx = (cx + 0.5) * 16 - camLocal.x, dy = (cy + 0.5) * 16 - camLocal.y, d = Math.hypot(dx, dy) - 11;
+        if (d > far) continue;
+        const k = Math.ceil(count * Math.max(floor, Math.min(1, 1 - (d - near) / (far - near))));
+        for (let j = first; j < first + k; j++) {
+          const o = j * 6, b = j * 12;
+          v.set(it.lo[0] + it.u16[o] / 65535 * it.span[0], it.lo[1] + it.u16[o + 1] / 65535 * it.span[1], it.lo[2] + it.u16[o + 2] / 65535 * it.span[2]);
+          e.set(it.i8[b + 9] / 300, it.i8[b + 10] / 300, it.u16[o + 3] / 65535 * Math.PI * 2, 'ZXY');
+          const sc = it.s0 + it.u8[b + 8] / 255 * (it.s1 - it.s0);
+          mb.compose(v, q.setFromEuler(e), s.set(sc, sc, sc));
+          m.multiplyMatrices(A, mb).multiply(Ai);
+          m.toArray(arr, n * 16); n++;
+        }
+      }
+      for (const q of it.im.userData.parts) q.count = n;
+      it.im.instanceMatrix.needsUpdate = true; it.im.instanceMatrix.clearUpdateRanges();
+    }
+  }
+}
+
+export class World {
+  constructor(scene, renderer, { csm, mobile, onMaterial }) {
+    this.scene = scene; this.csm = csm; this.mobile = mobile; this.onMaterial = onMaterial;
+    this.entries = []; this.errors = []; this.emissive = new Set(); this.water = new Set(); this.routeGeometries = [];
+    this.ktx = new KTX2Loader().setTranscoderPath(new URL('../vendor/three/examples/jsm/libs/basis/', import.meta.url).href).detectSupport(renderer);
+    this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
+    this.phase = 2; this.emissionLists = null;
+  }
+  async init(emissionLists) {
+    this.emissionLists = emissionLists;
+    this.procedural = await json(new URL('./materials.json', import.meta.url));
+    this.carpets = new Set(await json(new URL('./scatter_index.json', import.meta.url)));
+    const [m, routes, ground, tex] = await Promise.all([json(new URL('world_manifest.json', ROOT)), json(new URL('export/routes.json', ROOT)),
+      this.gltf.loadAsync(new URL('export/ground.glb', ROOT).href), loadTerrain(this.ktx)]);
+    this.manifest = m; this.routes = routes; this.ground = ground.scene; this.terrainTex = tex;
+    this.splat = splatMaterial(tex); this.splat.userData.shared = true; this.prep(this.splat);
+    this.entries = m.stations.map((r) => ({ r, origin: b2t(r.origin), level: -1, pending: null, generation: 0, group: null, carpet: null }));
+    // the drive routes between stations: asphalt ribbons on the splat (its road mask paints them)
+    for (const route of routes) {
+      const add = (g) => { const o = new T.Mesh(g, this.splat); o.receiveShadow = true; o.userData.shared = true; this.scene.add(o); };
+      if (route.transition?.faces.length) {
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(route.transition.vertices.flatMap((p) => b2t(p).toArray()), 3));
+        g.setIndex(route.transition.faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d])); g.computeVertexNormals(); add(g);
+      }
+      const v = [], ind = [], p = route.points.map(b2t);
+      for (let i = 0; i < p.length; i++) {
+        const dir = p[Math.min(i + 1, p.length - 1)].clone().sub(p[Math.max(0, i - 1)]), n = new T.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(route.width_m / 2);
+        v.push(...p[i].clone().add(n).toArray(), ...p[i].clone().sub(n).toArray()); if (i) { const k = i * 2; ind.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+      }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ind); g.computeVertexNormals(); add(g);
+      this.routeGeometries.push(g);
+    }
+    return this;
+  }
+  /** cascaded shadows + air + any shader hook the material already has (CSM.setupMaterial replaces onBeforeCompile) */
+  prep(mat) {
+    const own = mat.onBeforeCompile;
+    if (this.csm) {
+      this.csm.setupMaterial(mat);
+      const h = mat.onBeforeCompile;
+      mat.onBeforeCompile = function (sh, r) { h.call(this, sh, r); own.call(this, sh, r); };
+    }
+    this.onMaterial?.(mat);
+  }
+  async meta(e) { return e.meta ??= json(new URL(e.r.lod_assets + 'station.json', ROOT)); }
+  /** emission of every loaded material for phase ix (dusk-relative multipliers) */
+  setPhase(ix) {
+    this.phase = ix;
+    for (const m of this.emissive) this.applyEmission(m);
+  }
+  applyEmission(m) {
+    const L = this.emissionLists[m.userData.emitKey];
+    m.emissiveIntensity = m.userData.emitBase * (L[this.phase] / L[2]);
+  }
+  classify(model, lod) {
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.receiveShadow = true;
+      const r = o.geometry.boundingSphere?.radius ?? (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere.radius);
+      o.castShadow = lod === 0 ? r > 0.6 : r > 8;
+      if ([].concat(o.material).some((m) => this.procedural[m.name]) && !o.geometry.getAttribute('aH')) bladeHeight(o.geometry);
+      for (const m of [].concat(o.material)) {
+        if (m.userData.prepped) continue; m.userData.prepped = true;
+        const nm = m.name || '';
+        const key = m.userData.dusk_emission !== undefined ? 'dusk_emission' : EMISSION_KEYS.find((k) => nm.includes(k));
+        if (key && (m.emissive?.r + m.emissive?.g + m.emissive?.b > 0 || m.emissiveMap)) {
+          m.userData.emitKey = key; m.userData.emitBase = m.emissiveIntensity; this.emissive.add(m); this.applyEmission(m);
+        }
+        if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
+        if (this.procedural[nm]) foliage(m, this.procedural[nm]);
+        if (m.map) m.map.anisotropy = this.mobile ? 2 : 8;
+        this.prep(m);
+      }
+    });
+  }
+  async build(e, lod) {
+    const m = await this.meta(e), base = new URL(e.r.lod_assets, ROOT), g = new T.Group();
+    g.position.copy(e.origin); g.rotation.y = T.MathUtils.degToRad(e.r.heading_deg); g.name = e.r.id;
+    try {
+      const model = await this.gltf.loadAsync(new URL(m.lods[lod], base).href);
+      this.classify(model.scene, lod); g.add(model.scene);
+      // terrain
+      let mat = this.splat;
+      if (m.terrain_color) {
+        mat = new T.MeshStandardMaterial({ roughness: 0.9 });
+        mat.map = await new T.TextureLoader().loadAsync(new URL(m.terrain_color.file, base).href); mat.map.colorSpace = T.SRGBColorSpace; mat.map.anisotropy = 8;
+        this.prep(mat);
+      } else {
+        const own = await stationGround(this.ktx, m.id, base);
+        if (own) { mat = own; this.prep(mat); }
+      }
+      const addT = (geo) => { if (m.terrain_color) colourUV(geo, m.terrain_color); const o = new T.Mesh(geo, mat); o.receiveShadow = true; o.name = 'terrain'; g.add(o); };
+      const detail = lod === 0 ? m.detail_height : null;
+      const hf = []; g.userData.terrain = hf;                       // heightfields for the physics (station-local three)
+      if (detail) {
+        const { data } = await decodePNG(new URL(detail.file, base)), [w, h] = detail.shape_xy;
+        { const d = new Float32Array(w * h), [lo, hi] = detail.z_range_m; for (let i = 0; i < w * h; i++) d[i] = lo + (hi - lo) * data[i] / 65535;
+          hf.push({ x0: detail.xy_local[0], z0: -detail.xy_local[1] - (h - 1) * detail.step_m, step: detail.step_m, w, h, data: d }); }
+        const s = new T.PlaneGeometry((w - 1) * detail.step_m, (h - 1) * detail.step_m, w - 1, h - 1); s.rotateX(-Math.PI / 2);
+        const pos = s.getAttribute('position'), [lo, hi] = detail.z_range_m;
+        for (let i = 0; i < pos.count; i++) pos.setY(i, lo + (hi - lo) * data[i] / 65535);
+        s.translate(detail.xy_local[0] + (w - 1) * detail.step_m / 2, 0, -detail.xy_local[1] - (h - 1) * detail.step_m / 2); s.computeVertexNormals(); addT(s);
+      }
+      const bd = m.mountain_backdrop;
+      if (bd && lod <= bd.max_lod) {
+        const layer = (await this.gltf.loadAsync(new URL(bd.file, base).href)).scene; this.classify(layer, 2);
+        layer.position.copy(b2t(bd.observer_local)); layer.rotation.y = T.MathUtils.degToRad(bd.yaw_deg); g.add(layer);
+      }
+      const step = lod === 0 ? 1 : lod === 1 ? 2 : 4;
+      for (const t of m.tiles) {
+        const { data } = await decodePNG(new URL(t.file, base)); addT(tileGeometry(t, data, step, detail));
+        if (lod <= 1) {
+          const [a, b, c, d] = t.valid_samples, n = t.samples, unit = t.size_m / (n - 1), [z0, z1] = t.z_range_m, w = c - a + 1, h = d - b + 1, out = new Float32Array(w * h);
+          for (let iz = 0; iz < h; iz++) for (let ix = 0; ix < w; ix++) {
+            const x = t.xy_local[0] + (a + ix) * unit, y = t.xy_local[1] + (d - iz) * unit;
+            let v = z0 + data[(d - iz) * n + a + ix] / 65535 * (z1 - z0);
+            // under the 0.25 m detail patch the coarse tile steps down so the detail surface wins
+            if (detail && x > detail.xy_local[0] && x < detail.xy_local[0] + (detail.shape_xy[0] - 1) * detail.step_m && y > detail.xy_local[1] && y < detail.xy_local[1] + (detail.shape_xy[1] - 1) * detail.step_m) v -= 2;
+            out[iz * w + ix] = v;
+          }
+          hf.push({ x0: t.xy_local[0] + a * unit, z0: -(t.xy_local[1] + d * unit), step: unit, w, h, data: out });
+        }
+      }
+      if (lod === 0) {
+        // 'distribution' scatters (grass/stone/weed/litter points) instance an empty point mesh in Blender,
+        // so they do not render there; their clay stand-ins from export/ground.glb are not drawn here either.
+        if (this.carpets.has(m.id)) {
+          const sm = await json(new URL('scatter/scatter.json', base));
+          const [protos, ...bins] = await Promise.all([this.gltf.loadAsync(new URL('scatter/protos.glb', base).href),
+            ...sm.prototypes.map(async (p) => (await fetchOK(new URL('scatter/' + p.file, base))).arrayBuffer())]);
+          this.classify(protos.scene, 0);
+          const cg = new T.Group(); cg.name = 'carpet'; g.add(cg);
+          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: 12, far: 45, floor: 0.0 } : { near: 28, far: 95, floor: 0.0 });
+        }
+      }
+      return g;
+    } catch (err) { dispose(g); throw err; }
+  }
+  /** focus: three-space point (camera or car); returns a promise that settles when this pass is done */
+  async update(focus) {
+    await Promise.all(this.entries.map(async (e) => {
+      const d = Math.hypot(focus.x - e.origin.x, focus.z - e.origin.z), lod = d < 270 ? 0 : d < 660 ? 1 : d < 1650 ? 2 : -1;
+      if (e.pending === lod || (e.pending === null && e.level === lod)) return;
+      const epoch = ++e.generation; e.pending = lod;
+      if (lod < 0) { if (e.group) this.drop(e.group); e.group = null; e.level = -1; e.pending = null; this.onStation?.(e, null, -1); return; }
+      try {
+        const g = await this.build(e, lod);
+        if (epoch !== e.generation) { this.drop(g); return; }
+        this.scene.add(g); if (e.group) this.drop(e.group); e.group = g; e.level = lod;
+        this.onStation?.(e, g, lod);
+      } catch (err) { if (epoch === e.generation) { this.errors.push(String(err)); console.error(err); } }
+      finally { if (epoch === e.generation) e.pending = null; }
+    }));
+  }
+  drop(g) {
+    g.traverse((o) => { if (o.isMesh) { this.water.delete(o); for (const m of [].concat(o.material)) this.emissive.delete(m); } });
+    dispose(g);
+  }
+  tick(camera) {
+    const v = new T.Vector3();
+    for (const e of this.entries) {
+      const c = e.group?.userData.carpet; if (!c) continue;
+      v.copy(camera.position); e.group.worldToLocal(v);
+      c.update(new T.Vector3(v.x, -v.z, v.y));
+    }
+  }
+  get busy() { return this.entries.some((e) => e.pending !== null); }
+  nearest(p) {
+    let best = null, bd = Infinity;
+    for (const e of this.entries) { const d = Math.hypot(p.x - e.origin.x, p.z - e.origin.z); if (d < bd) { bd = d; best = e; } }
+    return { entry: best, d: bd };
+  }
+}

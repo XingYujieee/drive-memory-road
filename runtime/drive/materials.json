@@ -1,0 +1,102 @@
+{
+ "ST01 · 短草叶片": {
+  "ramp": [
+   [
+    0.0,
+    0.1,
+    0.2,
+    0.04
+   ],
+   [
+    0.75,
+    0.22,
+    0.3,
+    0.07
+   ],
+   [
+    1.0,
+    0.45,
+    0.38,
+    0.16
+   ]
+  ],
+  "interp": "LINEAR",
+  "by": "OBJECT_INFO",
+  "by_output": "Random",
+  "mix": [
+   {
+    "blend": "MIX",
+    "factor": [
+     0.0,
+     1.0,
+     0.44999998807907104,
+     1.0,
+     "SEPXYZ"
+    ],
+    "constant": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "constant_is": "A"
+   }
+  ],
+  "translucent": 0.3,
+  "roughness": 0.6
+ },
+ "ST02 · 芦苇": {
+  "ramp": [
+   [
+    0.0,
+    0.09,
+    0.17,
+    0.04
+   ],
+   [
+    0.7,
+    0.2,
+    0.26,
+    0.07
+   ],
+   [
+    1.0,
+    0.42,
+    0.36,
+    0.17
+   ]
+  ],
+  "interp": "LINEAR",
+  "by": "OBJECT_INFO",
+  "by_output": "Random",
+  "mix": [
+   {
+    "blend": "MIX",
+    "factor": [
+     0.0,
+     1.0,
+     0.44999998807907104,
+     1.0,
+     "SEPXYZ"
+    ],
+    "constant": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "constant_is": "A"
+   },
+   {
+    "blend": "MIX",
+    "factor": 0.5,
+    "constant": [
+     0.78,
+     0.7,
+     0.55
+    ],
+    "constant_is": "B"
+   }
+  ],
+  "translucent": 0.25,
+  "roughness": 0.55
+ }
+}

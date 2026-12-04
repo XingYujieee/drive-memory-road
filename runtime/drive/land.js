@@ -1,0 +1,240 @@
+/* The land between the stations (round 8). Everything here is in Blender world metres (x east,
+   y north, z up) unless named otherwise.
+   · land.png (tools/build_drive_land.py): aridity and 'keep' (station cores and object footprints) on
+     an 8 m grid. Where keep is 0 the exported height tiles get
+       relief   rolling ground 1-3 m in pasture and steppe, low hummocks in gravel desert, and wind-
+                aligned dune ridges up to 11 m where the land is sand; nothing within 12 m of a road
+       a road bed the terrain is cut / filled to 0.15 m below the route line within 4 m of it,
+                blending back over 14 m, so the road is never buried or floating
+     The same adjust() feeds the drawn tiles, the physics heightfields and the scatter, so the car,
+     the ground and the rocks agree.
+   · the road between stations: a ribbon along routes.json (5.5 m asphalt, gravel shoulders, white
+     edge lines, dashed centre line) drawn where the stations' own road meshes are not (keep < 0.6)
+   · roadside scatter: rocks (three weathered shapes, triplanar scan texture, tinted by aridity) and
+     scrub (ST01's tall grass clumps, greener in pasture, straw in steppe) within 160 m of the road,
+     outside the station cores, generated per 64 m cell around the car */
+import * as T from 'three';
+import { decodePNG } from './util.js';
+import { withAir } from './sky.js';
+
+const X0 = -1792, Y0 = -1280, CELL = 8, NX = 448, NY = 320;
+// inside these radii of a station the station's own road meshes are trusted and its hero ground is
+// left as exported; beyond them the drawn road and its bed take over (ST04 keeps its paved axis)
+const ROAD_CORE = { ST01: 110, ST02: 150, ST03: 180, ST04: 260, ST05: 160, ST06: 200, ST07: 260 };
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const fbm = (x, y) => vnoise(x, y) * 0.5 + vnoise(x * 2.03 + 5.1, y * 2.03 - 3.7) * 0.25 + vnoise(x * 4.1 - 1.3, y * 4.1 + 8.2) * 0.15 + vnoise(x * 8.3, y * 8.3) * 0.1;
+
+export class Land {
+  async init(routes, stations) {
+    this.cores = stations.map((s) => [s.origin[0], s.origin[1], ROAD_CORE[s.id] ?? 150]);
+    const img = await decodePNG(new URL('./terrain/land.png', import.meta.url));
+    this.ar = new Float32Array(NX * NY); this.keep = new Float32Array(NX * NY);
+    for (let r = 0; r < NY; r++) for (let x = 0; x < NX; x++) {                // PNG row 0 = north
+      const s = (r * NX + x) * img.ch, o = (NY - 1 - r) * NX + x;
+      this.ar[o] = img.data[s] / 255; this.keep[o] = img.data[s + 1] / 255;
+    }
+    // distance to the nearest route centreline and the route height there
+    this.rd = new Float32Array(NX * NY).fill(999); this.rz = new Float32Array(NX * NY);
+    this.routes = routes.map((r) => r.points);
+    for (const pts of this.routes) for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay, az] = pts[i], [bx, by, bz] = pts[i + 1], R = 90;
+      const gx0 = Math.max(0, Math.floor((Math.min(ax, bx) - R - X0) / CELL)), gx1 = Math.min(NX - 1, Math.ceil((Math.max(ax, bx) + R - X0) / CELL));
+      const gy0 = Math.max(0, Math.floor((Math.min(ay, by) - R - Y0) / CELL)), gy1 = Math.min(NY - 1, Math.ceil((Math.max(ay, by) + R - Y0) / CELL));
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+        const px = X0 + gx * CELL, py = Y0 + gy * CELL, t = Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / L2));
+        const d = Math.hypot(px - ax - dx * t, py - ay - dy * t), k = gy * NX + gx;
+        if (d < this.rd[k]) { this.rd[k] = d; this.rz[k] = az + (bz - az) * t; }
+      }
+    }
+    return this;
+  }
+  /** bilinear sample of a grid at Blender world (x, y); grid nodes sit at X0 + i * CELL */
+  sample(g, x, y) {
+    const fx = Math.min(NX - 1.001, Math.max(0, (x - X0) / CELL)), fy = Math.min(NY - 1.001, Math.max(0, (y - Y0) / CELL));
+    const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * NX + i;
+    return g[k] * (1 - u) * (1 - v) + g[k + 1] * u * (1 - v) + g[k + NX] * (1 - u) * v + g[k + NX + 1] * u * v;
+  }
+  /** exact distance to the nearest route centreline (near roads the grid is too coarse) and its height */
+  road(x, y) {
+    if (this.sample(this.rd, x, y) > 40) return { d: this.sample(this.rd, x, y), z: this.sample(this.rz, x, y) };
+    let bd = Infinity, bz = 0;
+    for (const pts of this.routes) for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay, az] = pts[i], [bx, by, bz2] = pts[i + 1];
+      if (Math.min(ax, bx) - 60 > x || Math.max(ax, bx) + 60 < x || Math.min(ay, by) - 60 > y || Math.max(ay, by) + 60 < y) continue;
+      const dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(x - ax - dx * t, y - ay - dy * t); if (d < bd) { bd = d; bz = az + (bz2 - az) * t; }
+    }
+    return { d: bd, z: bz };
+  }
+  aridity(x, y) { return this.sample(this.ar, x, y); }
+  /** 0 inside a station's road core, 1 beyond it (40 m ramp) */
+  outside(x, y) { let o = 1; for (const [cx, cy, r] of this.cores) o = Math.min(o, sm(r - 40, r, Math.hypot(x - cx, y - cy))); return o; }
+  free(x, y) { return 1 - this.sample(this.keep, x, y); }
+  /** relief (m) at a point, before the road bed */
+  relief(x, y, a) {
+    const roll = (fbm(x / 110, y / 110) - 0.5) * 2 * (1.0 + 2.2 * Math.min(a, 0.7));
+    // dune ridges: transverse to a wind from the north-west, wandering, steeper on the lee
+    const u = (x * 0.8 - y * 0.6) / 95 + (fbm(x / 300, y / 300) - 0.5) * 2.2, w = (x * 0.6 + y * 0.8) / 260;
+    const t = u + (fbm(w, u * 0.15) - 0.5) * 0.8, f = t - Math.floor(t);
+    const ridge = f < 0.7 ? Math.pow(f / 0.7, 1.6) : Math.pow((1 - f) / 0.3, 0.8);
+    const dunes = ridge * (6 + 5 * fbm(x / 200 + 3, y / 200)) * sm(0.72, 0.9, a);
+    return roll * (1 - 0.7 * sm(0.72, 0.9, a)) + dunes;
+  }
+  /** the drawn / simulated terrain height at Blender world (x, y), given the exported height h */
+  adjust(x, y, h) {
+    const free = this.free(x, y), out = this.outside(x, y); if (free < 0.002 && out < 0.002) return h;
+    const r = this.road(x, y); if (free < 0.002 && r.d > 18) return h;
+    // the stage-1 tiles rise into 40-50 m 'curtain' walls along the world's south and west edges; outside
+    // the station cores they are pressed down to rounded ridges (excess over the road level x 0.35)
+    const edge = Math.min(x - X0, y - Y0, -X0 - x, -Y0 - y), ex = h - (r.z + 10);
+    if (ex > 0 && free > 0.002) h -= ex * 0.65 * free * (1 - sm(150, 320, edge));
+    let z = h + (free > 0.002 ? this.relief(x, y, this.aridity(x, y)) * free * sm(12, 60, r.d) : 0);
+    // the road bed: also under kept trees beside the road, not in cores. Its width grows with the cut or fill
+    // depth so the bank is at most ~1:2.5 (a fixed 14 m blend left 40 deg faceted walls where the route
+    // runs through a hill)
+    const dz = Math.abs(r.z - 0.15 - z), bed = (1 - sm(4, 4 + Math.max(14, 2.5 * dz), r.d)) * out;
+    return z + (r.z - 0.15 - z) * bed;
+  }
+}
+
+/* ---------- the road between stations ---------- */
+export function roadMaterial(tex) {
+  const m = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  m.name = 'ROAD · 站间公路';
+  m.customProgramCacheKey = () => 'road8';
+  withAir(m, (sh) => {
+    Object.assign(sh.uniforms, { tCol: { value: tex.col }, tNor: { value: tex.nor } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRoad; varying vec2 vRoad; varying vec3 vRW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRoad = aRoad; vRW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray tCol, tNor; varying vec2 vRoad; varying vec3 vRW;')
+      .replace('#include <map_fragment>', `
+        { vec2 uv = vec2(vRW.x, vRW.z); float u = vRoad.x, along = vRoad.y;
+          vec3 asph = texture(tCol, vec3(uv, 7.0)).rgb, grav = texture(tCol, vec3(uv * 0.8, 6.0)).rgb;
+          float shoulder = smoothstep(2.65, 2.95, abs(u));
+          vec3 c = mix(asph, grav * vec3(1.0, 0.92, 0.82), shoulder);
+          float edge = smoothstep(0.07, 0.03, abs(abs(u) - 2.45)) * (1.0 - shoulder);
+          float dash = smoothstep(0.06, 0.03, abs(u)) * step(fract(along / 9.0), 0.33);
+          float wear = 0.55 + 0.45 * fract(sin(floor(along / 3.0) * 12.9898) * 43758.5453);
+          c = mix(c, vec3(0.78, 0.77, 0.72), max(edge, dash) * wear);
+          diffuseColor.rgb = c; }`);
+  });
+  return m;
+}
+/** ribbon geometry along a route, outside the stations' road cores (inside them the station roads are drawn) */
+export function roadGeometry(land, pts, b2t) {
+  const pos = [], road = [], idx = []; let along = 0, prevKeep = true, base = -1;
+  const offs = [-3.6, -2.75, 0, 2.75, 3.6], drop = [0.1, 0.0, 0.0, 0.0, 0.1];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(0, i - 1)];
+    if (i) along += Math.hypot(p[0] - o[0], p[1] - o[1]);
+    const keep = land.outside(p[0], p[1]) < 0.5;
+    if (keep) { prevKeep = true; continue; }
+    let dx = q[0] - o[0], dy = q[1] - o[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    const start = prevKeep; prevKeep = false;
+    const k = pos.length / 3;
+    for (let j = 0; j < 5; j++) {
+      const x = p[0] - dy * offs[j], y = p[1] + dx * offs[j];
+      pos.push(...b2t([x, y, p[2] - 0.02 - drop[j]]).toArray()); road.push(offs[j], along);
+    }
+    if (!start) for (let j = 0; j < 4; j++) idx.push(k - 5 + j, k + j, k - 5 + j + 1, k - 5 + j + 1, k + j, k + j + 1);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('aRoad', new T.Float32BufferAttribute(road, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+/* ---------- roadside rocks and scrub ---------- */
+function rockGeometry(seed) {
+  const g = new T.IcosahedronGeometry(1, 3), p = g.getAttribute('position'), v = new T.Vector3();
+  const sx = 0.9 + hash2(seed, 1) * 0.6, sz = 0.7 + hash2(seed, 2) * 0.5, sy = 0.45 + hash2(seed, 3) * 0.35;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = fbm(v.x * 1.3 + seed * 7, v.y * 1.3 + v.z * 1.1 + seed) - 0.5, strata = Math.sin(v.y * 9 + seed) * 0.03;
+    v.multiplyScalar(1 + n * 0.55 + strata); v.x *= sx; v.z *= sz; v.y = v.y * sy + 0.35 * sy;   // flat-bottomed, sunk a little
+    if (v.y < 0) v.y *= 0.3;
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals(); return g;
+}
+function rockMaterial(tex) {
+  const m = new T.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
+  m.name = 'ROCK · 路边碎石'; m.customProgramCacheKey = () => 'rock8';
+  withAir(m, (sh) => {
+    Object.assign(sh.uniforms, { tCol: { value: tex.col } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOW; varying vec3 vON;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vOW = transformed * 1.7; vON = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray tCol; varying vec3 vOW; varying vec3 vON;')
+      .replace('#include <map_fragment>', `{ vec3 a = abs(normalize(vON)); a /= a.x + a.y + a.z;
+          vec3 c = texture(tCol, vec3(vOW.zy, 4.0)).rgb * a.x + texture(tCol, vec3(vOW.xz, 4.0)).rgb * a.y + texture(tCol, vec3(vOW.xy, 4.0)).rgb * a.z;
+          diffuseColor.rgb = c * 1.15; }`);
+  });
+  return m;
+}
+
+export class Roadside {
+  constructor(scene, land, world, protos, { mobile }) {
+    Object.assign(this, { scene, land, world, mobile });
+    this.cells = new Map(); this.R = mobile ? 220 : 340;
+    this.rocks = [0, 1, 2].map((k) => { const im = new T.InstancedMesh(rockGeometry(k + 1), rockMaterial(world.terrainTex), 1500);
+      im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'roadside rocks'; world.prep(im.material); scene.add(im); return im; });
+    this.scrub = [];
+    for (const src of protos) {
+      const meshes = src.isMesh ? [src] : src.children.filter((o) => o.isMesh);
+      const parts = meshes.map((m) => { const im = new T.InstancedMesh(m.geometry, m.material, mobile ? 2500 : 5000); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.name = 'roadside scrub'; scene.add(im); return im; });
+      for (const q of parts.slice(1)) q.instanceMatrix = parts[0].instanceMatrix;
+      this.scrub.push(parts);
+    }
+    this.last = null;
+  }
+  /** instances of one 64 m cell: [{kind, i (prototype), x, y, z, s, yaw, col}] */
+  cell(cx, cy) {
+    const out = [], L = this.land;
+    for (let k = 0; k < 90; k++) {
+      const x = (cx + hash2(cx * 7 + k, cy * 3)) * 64, y = (cy + hash2(cx * 5, cy * 11 + k * 3)) * 64, r = hash2(x, y);
+      const free = L.free(x, y); if (free < 0.6) continue;
+      const rd = L.sample(L.rd, x, y); if (rd < 7 || rd > 160) continue;
+      const a = L.aridity(x, y), near = 1 - sm(40, 160, rd) * 0.6;
+      const pRock = (0.05 + 0.18 * sm(0.4, 0.65, a) * (1 - sm(0.82, 0.95, a)) + 0.04 * sm(0.85, 0.95, a)) * near;
+      const pScrub = (0.32 * sm(0.12, 0.35, a) * (1 - sm(0.6, 0.85, a)) + 0.12 * (1 - sm(0.2, 0.35, a)) + 0.05 * sm(0.8, 0.9, a)) * near;
+      const yaw = hash2(k, x) * 6.283;
+      if (r < pRock) out.push({ kind: 'rock', i: k % 3, x, y, s: 0.35 + Math.pow(hash2(y, k), 3) * 2.2, yaw,
+        col: new T.Color().setRGB(1.0, 0.92 - 0.18 * a, 0.86 - 0.32 * a) });
+      else if (r < pRock + pScrub) {
+        const dry = sm(0.15, 0.55, a);
+        out.push({ kind: 'scrub', i: k % this.scrub.length, x, y, s: 0.9 + hash2(x, k) * 0.9 + dry * 0.4, yaw,
+          col: new T.Color().setRGB(1.0 + 0.5 * dry, 1.0 + 0.15 * dry, 1.0 - 0.25 * dry) });
+      }
+    }
+    return out;
+  }
+  update(focus) {                                            // focus: three-space point
+    const fx = focus.x, fy = -focus.z;
+    if (this.last && Math.hypot(fx - this.last[0], fy - this.last[1]) < 24) return;
+    this.last = [fx, fy];
+    const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+    const n = { rock: [0, 0, 0], scrub: this.scrub.map(() => 0) }, cap = { rock: 1500, scrub: this.mobile ? 2500 : 5000 };
+    const R = this.R, c0x = Math.floor((fx - R) / 64), c1x = Math.floor((fx + R) / 64), c0y = Math.floor((fy - R) / 64), c1y = Math.floor((fy + R) / 64);
+    for (let cx = c0x; cx <= c1x; cx++) for (let cy = c0y; cy <= c1y; cy++) {
+      const key = cx + ',' + cy; let items = this.cells.get(key);
+      if (!items) { items = this.cell(cx, cy); for (const it of items) it.z = this.world.heightAt(it.x, it.y); if (items.every((it) => it.z !== null)) this.cells.set(key, items); }
+      for (const it of items) {
+        if (it.z === null || Math.hypot(it.x - fx, it.y - fy) > R) continue;
+        const arr = it.kind === 'rock' ? this.rocks[it.i] : this.scrub[it.i][0], list = n[it.kind];
+        if (list[it.i] >= cap[it.kind]) continue;
+        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - (it.kind === 'rock' ? 0.1 * it.s : 0.03), -it.y); s.setScalar(it.s);
+        m.compose(p, q, s); arr.setMatrixAt(list[it.i], m); arr.setColorAt(list[it.i], it.col); list[it.i]++;
+      }
+    }
+    if (this.cells.size > 600) this.cells.clear();
+    this.rocks.forEach((im, i) => { im.count = n.rock[i]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
+    this.scrub.forEach((parts, i) => { for (const im of parts) { im.count = n.scrub[i]; im.instanceColor = parts[0].instanceColor; } parts[0].instanceMatrix.needsUpdate = true; if (parts[0].instanceColor) parts[0].instanceColor.needsUpdate = true; });
+  }
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Drive · 一条穿过记忆的路</title>
+<style>
+  * { box-sizing: border-box }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block }
+  #hud { position: fixed; left: 14px; bottom: 12px; color: #eee; font: 12px/1.4 system-ui, sans-serif; text-shadow: 0 1px 2px #000a; pointer-events: none; white-space: pre }
+  body.capture #hud, body.capture #ui { display: none }
+</style>
+<script>if (/[?&]cam=/.test(location.search) && /[?&]capture/.test(location.search)) document.documentElement.classList.add('capture');</script>
+<script type="importmap">{"imports": {"three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/"}}</script>
+<body>
+<canvas></canvas>
+<div id="hud">加载中…</div>
+<script>if (document.documentElement.classList.contains('capture')) document.body.classList.add('capture');</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

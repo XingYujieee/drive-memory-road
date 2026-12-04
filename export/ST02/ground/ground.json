@@ -1,0 +1,29 @@
+{
+ "material": "鸣沙山 · 米色风成沙",
+ "maps": {
+  "Image Texture": {
+   "file": "image_texture.ktx2",
+   "image": "MS02 aerial_sand color",
+   "size": [
+    1024,
+    1024
+   ]
+  },
+  "Image Texture.001": {
+   "file": "image_texture_001.ktx2",
+   "image": "MS02 aerial_sand normal",
+   "size": [
+    512,
+    512
+   ]
+  },
+  "Image Texture.002": {
+   "file": "image_texture_002.ktx2",
+   "image": "MS02 aerial_sand orm",
+   "size": [
+    512,
+    512
+   ]
+  }
+ }
+}

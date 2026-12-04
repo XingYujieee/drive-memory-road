@@ -221,13 +221,14 @@ export class World {
   }
   async meta(e) { return e.meta ??= json(new URL(e.r.lod_assets + 'station.json', ROOT)); }
   /** emission of every loaded material for phase ix (dusk-relative multipliers) */
-  setPhase(ix) {
-    this.phase = ix;
+  setPhase(ix, ix2 = ix, t = 0) {
+    if (this.phase === ix && this.phase2 === ix2 && this.phaseT === t) return;
+    this.phase = ix; this.phase2 = ix2; this.phaseT = t;
     for (const m of this.emissive) this.applyEmission(m);
   }
   applyEmission(m) {
-    const L = this.emissionLists[m.userData.emitKey];
-    m.emissiveIntensity = m.userData.emitBase * (L[this.phase] / L[2]);
+    const L = this.emissionLists[m.userData.emitKey], b = this.phase2 ?? this.phase, t = this.phaseT ?? 0;
+    m.emissiveIntensity = m.userData.emitBase * ((L[this.phase] * (1 - t) + L[b] * t) / L[2]);
   }
   classify(model, lod, cut = {}) {
     model.traverse((o) => {
@@ -317,7 +318,28 @@ export class World {
           for (let ix = a0; ix <= c0; ix++) { const k = iy * n + ix, lx = t.xy_local[0] + ix * unit, ly = t.xy_local[1] + iy * unit; H[k] = this.land.adjust(lx + ox, ly + oy, z0 + data[k] / 65535 * (z1 - z0)); }
           if (performance.now() - t0 > 4) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); }
         }
-        addT(tileGeometry(t, data, step, detail, (k) => H[k]));
+        // coarse tiers: each vertex takes a tent-filtered height over its footprint, so a range's crest seen
+        // from afar keeps its shape instead of aliasing into spikes (tile edges stay exact for the seams)
+        const Hs = step === 1 ? (k) => H[k] : (k) => {
+          const ix = k % n, iy = (k - ix) / n; if (ix <= a0 || ix >= c0 || iy <= b0 || iy >= d0) return H[k];
+          // near a road the lowest height under the footprint instead: a coarse vertex up on a gorge wall
+          // would otherwise bury the road between it and the floor
+          const wx = t.xy_local[0] + ix * unit + ox, wy = t.xy_local[1] + iy * unit + oy, rd = this.land.road(wx, wy).d;
+          if (rd < 14 + 4 * step) {
+            let m = H[k];
+            for (let dy = 1 - step; dy < step; dy++) for (let dx = 1 - step; dx < step; dx++) {
+              const x = ix + dx, y = iy + dy; if (x >= a0 && x <= c0 && y >= b0 && y <= d0) m = Math.min(m, H[y * n + x]);
+            }
+            return m;
+          }
+          let s = 0, w = 0;
+          for (let dy = 1 - step; dy < step; dy++) for (let dx = 1 - step; dx < step; dx++) {
+            const x = ix + dx, y = iy + dy; if (x < a0 || x > c0 || y < b0 || y > d0) continue;
+            const q = (step - Math.abs(dx)) * (step - Math.abs(dy)); s += H[y * n + x] * q; w += q;
+          }
+          return H[k] + (s / w - H[k]) * Math.min(1, (rd - 14 - 4 * step) / 30);
+        };
+        addT(tileGeometry(t, data, step, detail, Hs));
         (g.userData.tiles ??= []).push({ t, data });
         if (lod <= 1) {
           const [a, b, c, d] = t.valid_samples, n = t.samples, unit = t.size_m / (n - 1), [z0, z1] = t.z_range_m, w = c - a + 1, h = d - b + 1, out = new Float32Array(w * h);

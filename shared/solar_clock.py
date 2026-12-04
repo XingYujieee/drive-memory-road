@@ -21,6 +21,7 @@ def _base_phase(ix):
   if not p:continue
   if 'Recessed window' in m.name:p.inputs['Emission Color'].default_value=(1,.54,.24,1);p.inputs['Emission Strength'].default_value=[.29,0,.11,1.6][ix]
   elif '/ office /' in m.name:p.inputs['Emission Strength'].default_value=[.14,0,.19,1.55][ix]
+  elif m.get('dusk_emission') is not None:p.inputs['Emission Strength'].default_value=m['dusk_emission']*[.4,0,1,3.2][ix]   # ST07 tenant-block lights
   elif 'Pearl ring' in m.name:p.inputs['Emission Strength'].default_value=[.15,0,.46,2.1][ix]
   elif 'Headlamp enamel' in m.name:p.inputs['Emission Color'].default_value=(1,.84,.59,1);p.inputs['Emission Strength'].default_value=[3,.03,.5,4][ix]
  bpy.data.materials['Atmosphere · height falloff'].node_tree.nodes['Sea level extinction'].inputs[1].default_value=[.0013,.00035,.00069,.00064][ix]

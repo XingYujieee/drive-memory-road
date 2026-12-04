@@ -22,18 +22,24 @@ export function patchOcclusion() {
         c += smoothstep(0.6, 2.5, h - w.y);
       }
       return mix(1.0, occFloor, c / 25.0);
+    }
+    // a top-down height map says nothing about walls: every facade point is 'under' its own roof.
+    // Occlusion applies to surfaces that face up (ground, roofs under a canopy), little to walls.
+    float skyOpenN(vec3 w, vec3 nView){
+      float up = inverseTransformDirection(nView, viewMatrix).y;
+      return mix(1.0, skyOpen(w), mix(0.25, 1.0, smoothstep(0.25, 0.75, up)));
     }`;
   C.lights_pars_begin = C.lights_pars_begin + '\n#ifdef USE_FOG\n#define HAS_SKYOPEN\n' + pars + '\n#endif\n';
   C.lights_fragment_begin = C.lights_fragment_begin.replace(
     'irradiance += getLightProbeIrradiance( lightProbe, geometryNormal );',
     `#ifdef USE_FOG
-      irradiance += getLightProbeIrradiance( lightProbe, geometryNormal ) * skyOpen( vAirW );
+      irradiance += getLightProbeIrradiance( lightProbe, geometryNormal ) * skyOpenN( vAirW, geometryNormal );
     #else
       irradiance += getLightProbeIrradiance( lightProbe, geometryNormal );
     #endif`);
   if (!C.lights_fragment_maps.includes('radiance += iblRadiance;')) throw Error('three chunk changed: radiance += iblRadiance');
   C.lights_fragment_maps = C.lights_fragment_maps.replace('radiance += iblRadiance;', `#ifdef USE_FOG
-      radiance += iblRadiance * skyOpen( vAirW );
+      radiance += iblRadiance * skyOpenN( vAirW, geometryNormal );
     #else
       radiance += iblRadiance;
     #endif`);

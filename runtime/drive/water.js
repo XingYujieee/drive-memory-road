@@ -30,7 +30,7 @@ export function patchWater(m) {
 
 export class Water {
   constructor(scene, renderer, world, { scale = 0.5 } = {}) {
-    this.renderer = renderer; this.world = world; this.scale = scale;
+    this.renderer = renderer; this.world = world; this.scale = scale; this.scene = scene;
     this.rt = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 0 });
     U.tRefl.value = this.rt.texture;
     this.blank = new T.DataTexture(new Uint8Array(4), 1, 1); this.blank.needsUpdate = true;
@@ -38,6 +38,7 @@ export class Water {
     const prev = world.onMaterial;
     world.onMaterial = (m) => { prev?.(m); if (m.userData.water) patchWater(m); };
   }
+  stationOf(o) { while (o && !/^ST\d\d$/.test(o.name)) o = o.parent; return o?.name; }
   resize() {
     const s = this.renderer.getDrawingBufferSize(new T.Vector2());
     this.rt.setSize(Math.max(1, Math.round(s.x * this.scale)), Math.max(1, Math.round(s.y * this.scale)));
@@ -70,6 +71,12 @@ export class Water {
     clip.multiplyScalar(2 / clip.dot(q));
     pm.elements[2] = clip.x; pm.elements[6] = clip.y; pm.elements[10] = clip.z + 1 - 0.003; pm.elements[14] = clip.w;
     const hidden = []; for (const o of this.world.water) if (o.visible) { o.visible = false; hidden.push(o); }
+    // per-station cut (phones): the mirror shows only large silhouettes (pyramids, towers, houses, sky)
+    const minR = this.world.cuts[this.stationOf(w.o)]?.reflectMinRadius;
+    if (minR) this.scene.traverse((o) => {
+      if (!o.visible || !(o.isMesh || o.isGroup)) return;
+      if (o.name === 'carpet' || (o.isMesh && o.name !== 'sky dome' && o.name !== 'terrain' && (o.geometry.boundingSphere?.radius ?? 0) < minR)) { o.visible = false; hidden.push(o); }
+    });
     const prev = this.renderer.getRenderTarget(), sh = this.renderer.shadowMap.autoUpdate;
     this.renderer.shadowMap.autoUpdate = false; U.reflOn.value = 0; U.tRefl.value = this.blank;   // no feedback loop
     this.renderer.setRenderTarget(this.rt); this.renderer.render(scene, cam); U.tRefl.value = this.rt.texture;

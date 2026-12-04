@@ -73,7 +73,7 @@ export function splatMaterial(tex) {
 /* Blender's Wave texture (Cycles svm_wave: bands along x, sine profile, fBm distortion), as the
    ripple bump on ST02's sand (tools/build_st02_r7.py: wind azimuth, 1.08 m wavelength). */
 import { NOISE } from './glsl.js';
-const RIPPLE = { scale: 0.29, distortion: 2.2, detail: 3, detailScale: 1.2, strength: 0.6, distance: 0.08, windDeg: Math.atan2(-0.579, 0.741) * 180 / Math.PI };
+const RIPPLE = { scale: 0.29, distortion: 2.2, detail: 3, detailScale: 1.2, strength: 0.22, distance: 0.08, windDeg: Math.atan2(-0.579, 0.741) * 180 / Math.PI };
 const RIPPLE_GLSL = /* glsl */`
   float ripple(vec3 w){                                   // w: three world position → Blender object-ish coords
     vec3 b = vec3(w.x, -w.z, w.y);
@@ -100,7 +100,7 @@ export function sandMaterial(m, col, nor) {
           normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
           // ripples: bump from the screen-space gradient of the wave height (as three's bump map)
           float rh = ripple(vTW) * ${(RIPPLE.distance * 10).toFixed(3)};
-          vec2 dh = vec2(dFdx(rh), dFdy(rh)) * ${RIPPLE.strength.toFixed(3)} * smoothstep(400.0, 60.0, length(vViewPosition));
+          vec2 dh = vec2(dFdx(rh), dFdy(rh)) * ${RIPPLE.strength.toFixed(3)} * smoothstep(150.0, 40.0, length(vViewPosition));   // Blender's bump is subtle and sub-pixel far away
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`);
   };

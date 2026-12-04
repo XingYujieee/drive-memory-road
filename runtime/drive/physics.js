@@ -34,19 +34,22 @@ export async function createPhysics() {
     return world.createCollider(R.ColliderDesc.trimesh(v, idx).setFriction(1.0), body);
   }
 
-  /** colliders for a station group (called when it is built at LOD0 / LOD1) */
-  function addStation(id, group, terrain) {
-    removeStation(id);
+  /** colliders for a station group (called when it is built at LOD0 / LOD1). Built in slices of at
+      most `budget` ms per frame so streaming a station in does not stall the frame (round 7: up to
+      0.8 s on a CPU-throttled phone profile at ST07); the previous colliders stay until the new set is
+      complete, then the two swap. */
+  const tokens = new Map();
+  async function addStation(id, group, terrain, budget = 4) {
+    const token = {}; tokens.set(id, token);
     const body = world.createRigidBody(R.RigidBodyDesc.fixed()); const cols = [];
     group.updateMatrixWorld(true);
-    const o = group.position;
-    // terrain heightfields: { kind:'tile'|'detail', x0, z0 (three, north-west corner), step, w, h, data(Float32 heights, row = north→south) }
-    for (const t of terrain) {
+    const o = group.position, jobs = [];
+    for (const t of terrain) jobs.push(() => {
       const hf = new Float32Array(t.w * t.h);
       for (let ix = 0; ix < t.w; ix++) for (let iz = 0; iz < t.h; iz++) hf[ix * t.h + iz] = t.data[iz * t.w + ix];
       cols.push(heightfield(body, t.w - 1, t.h - 1, (t.w - 1) * t.step, (t.h - 1) * t.step, o.x + t.x0 + (t.w - 1) * t.step / 2, o.z + t.z0 + (t.h - 1) * t.step / 2, hf));
-    }
-    const box = new T.Box3(), size = new T.Vector3(), c = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), m = new T.Matrix4();
+    });
+    const size = new T.Vector3(), c = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), m = new T.Matrix4();
     group.traverse((ob) => {
       if (!ob.isMesh || ob.name === 'terrain' || ob.parent?.name === 'carpet') return;
       const mat = [].concat(ob.material)[0], nm = mat?.name || '';
@@ -55,21 +58,32 @@ export async function createPhysics() {
       g.boundingBox.getSize(size);
       if (ob.isInstancedMesh) {
         if (size.y < 2.5 || Math.max(size.x, size.z) > 6) return;
-        for (let i = 0; i < ob.count; i++) {
-          ob.getMatrixAt(i, m); m.premultiply(ob.matrixWorld); m.decompose(c, q, s);
-          const r = Math.min(0.5, 0.15 * Math.max(size.x, size.z) * s.x);
-          cols.push(world.createCollider(R.ColliderDesc.cylinder(size.y * s.y / 2, r).setTranslation(c.x, c.y + size.y * s.y / 2, c.z).setFriction(0.5), body));
-        }
+        const sz = size.clone();
+        jobs.push(() => {
+          for (let i = 0; i < ob.count; i++) {
+            ob.getMatrixAt(i, m); m.premultiply(ob.matrixWorld); m.decompose(c, q, s);
+            const r = Math.min(0.5, 0.15 * Math.max(sz.x, sz.z) * s.x);
+            cols.push(world.createCollider(R.ColliderDesc.cylinder(sz.y * s.y / 2, r).setTranslation(c.x, c.y + sz.y * s.y / 2, c.z).setFriction(0.5), body));
+          }
+        });
         return;
       }
       // everything else solid is a triangle mesh (flat dressing as boxes would swallow the wheel rays)
       if (Math.max(size.x, size.y, size.z) < 0.8 || g.getAttribute('position').count > 200000) return;
-      cols.push(trimesh(body, g, ob.matrixWorld));
+      jobs.push(() => cols.push(trimesh(body, g, ob.matrixWorld)));
     });
+    let t0 = performance.now();
+    for (const job of jobs) {
+      if (tokens.get(id) !== token) { world.removeRigidBody(body); return 0; }        // superseded or removed
+      job();
+      if (performance.now() - t0 > budget) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); }
+    }
+    if (tokens.get(id) !== token) { world.removeRigidBody(body); return 0; }
+    const old = stations.get(id); if (old) world.removeRigidBody(old.body);
     stations.set(id, { body, cols });
     return cols.length;
   }
-  function removeStation(id) { const s = stations.get(id); if (s) { world.removeRigidBody(s.body); stations.delete(id); } }
+  function removeStation(id) { tokens.delete(id); const s = stations.get(id); if (s) { world.removeRigidBody(s.body); stations.delete(id); } }
   function addRoute(geo) { const body = world.createRigidBody(R.RigidBodyDesc.fixed()); trimesh(body, geo, new T.Matrix4()); }
 
   /* ---------- the car ---------- */

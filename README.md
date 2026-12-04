@@ -77,18 +77,27 @@ git clone https://github.com/XingYujieee/drive-memory-road.git
 | [`stations/`](stations/) | 七站的 Blender 文件与高度图 |
 | [`shared/`](shared/) | 链接材质、道具、植被与环境 |
 | [`export/`](export/) | glTF、LOD、16 位高度图和运行时清单 |
-| [`runtime/`](runtime/) | three.js 走查页 |
+| [`runtime/`](runtime/) | 正式行车页（`runtime/drive/`）与 three.js 白模走查页 |
 | [`审计/`](审计/) | 机位出图、对照与复验记录 |
 
 </details>
 
-## 浏览器走查
+## 浏览器：正式行车页
 
-在工程根目录启动本地服务器，打开 [three.js 走查页](http://localhost:8000/runtime/)。用左上角菜单切换机位。
+在工程根目录启动本地服务器，打开 [行车页](http://localhost:8000/runtime/drive/)。七站按 `world_manifest.json` 摆放，随车流式加载；天空、太阳、雾和色调随太阳钟走，每站用自己的主时相。
 
 ```sh
 python3 -m http.server 8000
 ```
+
+| 操作 | 键盘 | 触屏 |
+| --- | --- | --- |
+| 油门 / 刹车倒车 | W ↑ / S ↓ | 右半屏按住 / 右下三分之一按住 |
+| 转向 | A D / ← → | 左半屏左右拖 |
+| 加速、手刹 | Shift、空格 | — |
+| 环视、回到路上 | 鼠标拖动、R | — |
+
+网址参数：`?auto` 自动沿路线巡游；`?cam=01`…`09` 放到 Blender 主机位（与渲染对照用）；`?phase=0..4` 指定时相；`?q=low|high` 指定画质档。旧的白模走查页仍在 [`runtime/`](http://localhost:8000/runtime/)。
 
 ## 制作记录与素材来源
 

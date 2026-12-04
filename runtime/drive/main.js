@@ -31,9 +31,37 @@ const csm = new CSM({ maxFar: Q.shadowFar, cascades: Q.cascades, shadowMapSize: 
 for (const l of csm.lights) { l.shadow.bias = -0.0002; l.shadow.normalBias = 0.6; }
 patchOcclusion(); Object.assign(AIRU, OCC);                     // after CSM: it replaces lights_fragment_begin
 const occ = new SkyOcclusion(renderer, scene, { size: mobile ? 512 : 1024, span: mobile ? 300 : 400 });
-const world = await new World(scene, renderer, { csm, mobile }).init(sky.meta.emission_by_phase);
+// Phone tier: quality is cut where it costs most, not everywhere (审计/第七轮/性能.md):
+//   ST01 the 138k-clump grass carpet (5.9 M triangles at full density) → 30 m reach, 30 % density;
+//        the 0.25 m detail terrain (524k triangles) → 0.5 m; the poplar rows cast no shadows
+//   ST03 the spruce forest drawn again into every shadow cascade (4.9 M triangles) → foliage casts no shadows;
+//        driving up the valley the forest at full detail is 1.5 M triangles → full detail only within 120 m
+//   ST06 the Nile mirror re-renders palms, reeds and village (≈1.2 M triangles) → large silhouettes only
+const CUTS = mobile ? { ST01: { carpetNear: 8, carpetFar: 30, carpetCap: 0.3, detailStep: 2, noFoliageShadows: true }, ST03: { noFoliageShadows: true, lod0Radius: 120 },
+  ST06: { reflectMinRadius: 12 } } : {};
+const world = await new World(scene, renderer, { csm, mobile, cuts: CUTS }).init(sky.meta.emission_by_phase);
 const water = new Water(scene, renderer, world, { scale: Q.reflect });
+world.camera = camera;
 window.__drive = { ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+  /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
+  gpuMem() {
+    const tex = new Set(), geo = new Set(); let t = 0, g = 0;
+    scene.traverse((o) => {
+      if (o.geometry && !geo.has(o.geometry)) { geo.add(o.geometry); for (const a of Object.values(o.geometry.attributes)) g += a.array.byteLength; if (o.geometry.index) g += o.geometry.index.array.byteLength; }
+      if (o.isInstancedMesh) g += o.instanceMatrix.array.byteLength;
+      for (const m of [].concat(o.material || [])) for (const v of Object.values(m)) if (v?.isTexture && !tex.has(v)) {
+        tex.add(v);
+        if (v.isCompressedTexture || v.isCompressedArrayTexture) t += (v.mipmaps || []).reduce((n, mm) => n + (mm.data?.byteLength || 0), 0) || 0;
+        else if (v.image?.data) t += v.image.data.byteLength;
+        else if (v.image?.width) t += v.image.width * v.image.height * 4 * 1.33;
+      }
+    });
+    const rt = (r) => r ? r.width * r.height * (r.texture.type === T.FloatType ? 4 : r.texture.type === T.HalfFloatType ? 8 : 4) * Math.max(1, r.samples || 1) : 0;
+    const shadows = csm.lights.reduce((n, l) => n + l.shadow.mapSize.x * l.shadow.mapSize.y * 4, 0);
+    const targets = rt(R.target) + rt(water.rt) + rt(occ.rt) + shadows + (scene.environment ? 6 * 256 * 256 * 8 * 1.5 : 0);
+    const MiB = (x) => +(x / 1048576).toFixed(1);
+    return { textures: MiB(t), geometry: MiB(g), targets: MiB(targets), total: MiB(t + g + targets) };
+  },
   /** linear scene radiance (before exposure and LUT) at canvas pixel (x, y), top-left origin */
   probe(x, y) {
     const t = R.target, s = t.width / innerWidth, px = new Uint16Array(4);
@@ -118,6 +146,9 @@ if (hero?.type === 'ORTHO') {
   view.position.copy(camera.position); view.quaternion.copy(camera.quaternion); view.updateMatrixWorld();
   csm.camera = view; csm.maxFar = 30000; csm.updateFrustums(); controls.enabled = false;
   const origin = new T.Vector3(); focus = () => origin;
+  // parallel rays all see the same sky: Cycles' value for this camera (read from its render), no dome
+  sky.dome.visible = false; scene.background = new T.Color(0.0406, 0.0473, 0.059);
+  world.forceLod = 1; world.noBackdrop = true;                                          // the whole world at the medium tier, not far cards
 }
 await applyPhase(heroPhase, camera.position);
 
@@ -164,7 +195,7 @@ renderer.setAnimationLoop(async (t) => {
   frames++; tAcc += dt; cpuAcc += performance.now() - c0;
   if (tAcc > 1) {
     fps = frames / tAcc;
-    window.__drive.stats = { fps, cpuMs: cpuAcc / frames, calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
+    window.__drive.stats = { fps, cpuMs: cpuAcc / frames, gpuMs: R.gpuMs(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
       stations: world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + ':L' + e.level).join(' ') };
     if (qs.has('stats') || !hud.dataset.quiet) hud.textContent = `${world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + '·L' + e.level).join('  ')}   ${fps.toFixed(0)} fps   ${sky.meta.phases[phase]?.name ?? ''}${world.errors.length ? '  ⚠ ' + world.errors.at(-1) : ''}`;

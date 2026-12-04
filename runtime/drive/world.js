@@ -82,6 +82,16 @@ function foliage(m, d) {
   m.needsUpdate = true;
 }
 
+function bakedAO(m) {
+  m.aoMapIntensity = 0;
+  const own = m.onBeforeCompile;
+  m.customProgramCacheKey = () => 'bakedAO';
+  m.onBeforeCompile = function (sh, r) {
+    own.call(this, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_AOMAP\n diffuseColor.rgb *= texture2D( aoMap, vAoMapUv ).r;\n#endif');
+  };
+}
+
 /* Render-only carpets: one InstancedMesh per prototype, refilled from the cells near the camera. */
 class Carpet {
   constructor(meta, protos, bins, group, opts) {
@@ -132,6 +142,7 @@ class Carpet {
 
 export class World {
   constructor(scene, renderer, { csm, mobile, onMaterial, cuts = {} }) {
+    this.renderer = renderer;
     this.scene = scene; this.csm = csm; this.mobile = mobile; this.onMaterial = onMaterial; this.cuts = cuts; this.cut = {};
     this.entries = []; this.errors = []; this.emissive = new Set(); this.water = new Set(); this.routeGeometries = [];
     this.ktx = new KTX2Loader().setTranscoderPath(new URL('../vendor/three/examples/jsm/libs/basis/', import.meta.url).href).detectSupport(renderer);
@@ -204,6 +215,12 @@ export class World {
         if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
         if (this.procedural[nm]) foliage(m, this.procedural[nm]);
         if (m.map) m.map.anisotropy = this.mobile ? 2 : 8;
+        // glTF occlusion: Cycles never renders the generated materials' ORM red channel (it only feeds
+        // the glTF output group), so drop it; stage-1 'ao_NN' materials multiply the baked AO into the
+        // colour in Blender, so do that here too (three would only darken indirect light with it)
+        if (m.aoMap) {
+          if (m.userData.ao_asset) bakedAO(m); else { m.aoMap = null; m.needsUpdate = true; }
+        }
         this.prep(m);
       }
     });
@@ -244,7 +261,7 @@ export class World {
         s.translate(detail.xy_local[0] + (w - 1) * detail.step_m / 2, 0, -detail.xy_local[1] - (h - 1) * detail.step_m / 2); s.computeVertexNormals(); addT(s);
       }
       const bd = m.mountain_backdrop;
-      if (bd && lod <= bd.max_lod) {
+      if (bd && lod <= bd.max_lod && !this.noBackdrop) {   // the overview has no backdrop plate (Blender shows the open map)
         const layer = (await this.gltf.loadAsync(new URL(bd.file, base).href)).scene; this.classify(layer, 2, cut);
         layer.traverse((o) => { o.castShadow = false; });                       // 5-12 km away: no shadow casting
         layer.position.copy(b2t(bd.observer_local)); layer.rotation.y = T.MathUtils.degToRad(bd.yaw_deg); g.add(layer);
@@ -289,6 +306,10 @@ export class World {
       if (lod < 0) { if (e.group) this.drop(e.group); e.group = null; e.level = -1; e.pending = null; this.onStation?.(e, null, -1); return; }
       try {
         const g = await this.build(e, lod);
+        if (epoch !== e.generation) { this.drop(g); return; }
+        // compile its shaders before it appears (parallel where KHR_parallel_shader_compile exists),
+        // so the first frame that draws it does not stall
+        if (this.camera) { try { await this.renderer.compileAsync(g, this.camera, this.scene); } catch (err) { /* compiled on first draw */ } }
         if (epoch !== e.generation) { this.drop(g); return; }
         this.scene.add(g); if (e.group) this.drop(e.group); e.group = g; e.level = lod;
         this.onStation?.(e, g, lod);

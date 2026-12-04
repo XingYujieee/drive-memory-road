@@ -41,6 +41,19 @@ export async function createRenderer(canvas, { mobile }) {
   const gradeScene = new T.Scene(); gradeScene.add(grade);
   const gradeCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   let scale = 1;
+  // GPU frame time: one query per frame, read back a few frames later
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const timer = { q: [], active: null, samples: [],
+    begin() { if (!ext || this.active) return; this.active = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, this.active); },
+    end() {
+      if (!ext || !this.active) return; gl.endQuery(ext.TIME_ELAPSED_EXT); this.q.push(this.active); this.active = null;
+      while (this.q.length && gl.getQueryParameter(this.q[0], gl.QUERY_RESULT_AVAILABLE)) {
+        const q = this.q.shift(); if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) this.samples.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q);
+      }
+      if (this.samples.length > 120) this.samples.splice(0, this.samples.length - 120);
+    },
+    ms() { return this.samples.length ? this.samples.reduce((a, b) => a + b, 0) / this.samples.length : null; },
+  };
   const api = {
     renderer, target, luts, U,
     setSize(w, h, ratio) {
@@ -52,9 +65,13 @@ export async function createRenderer(canvas, { mobile }) {
     /** exposure: Blender view exposure (phase exposure + grade offset); lut: 'global' | 'sealed_04' */
     setGrade(exposure, lut = 'global') { U.exposure.value = exposure; U.lut.value = luts[lut].tex; },
     render(scene, camera) {
+      timer.begin();
       renderer.setRenderTarget(target); renderer.render(scene, camera);
       renderer.setRenderTarget(null); renderer.render(gradeScene, gradeCam);
+      timer.end();
     },
+    /** GPU milliseconds per frame (EXT_disjoint_timer_query_webgl2), averaged over the last results */
+    gpuMs: () => timer.ms(),
   };
   return api;
 }

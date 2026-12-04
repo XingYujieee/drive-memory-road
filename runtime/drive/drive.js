@@ -70,11 +70,16 @@ export class Driver {
   autopilot(tour) { this.tour = tour.map((s) => ({ id: s.replace(/^-/, ''), rev: s.startsWith('-') })); this.leg = 0; this.start(this.tour[0].id, this.tour[0].rev); }
   autoInput() {
     const car = this.physics.car, pose = car.pose(1), p = pose.p, P = this.path;
+    // no progress for 3 s (blocked by a wall where routes meet a station): take the next leg
+    const now = performance.now();
+    if (!this.lastMove || p.distanceTo(this.lastMove.p) > 3) this.lastMove = { p: p.clone(), t: now };
+    else if (now - this.lastMove.t > 3000) { P.i = P.pts.length; this.lastMove = null; }
     while (P.i < P.pts.length - 1 && P.pts[P.i].distanceTo(p) < 14) P.i++;
     if (P.i >= P.pts.length - 1 || P.pts[P.pts.length - 1].distanceTo(p) < 12) {
       this.leg = (this.leg + 1) % this.tour.length; const l = this.tour[this.leg];
       const r = this.routes.find((x) => x.id === l.id); this.path = { pts: l.rev ? [...r.pts].reverse() : r.pts, i: 1, id: r.id };
-      if (this.path.pts[0].distanceTo(p) > 40) this.start(l.id, l.rev);
+      if (this.path.pts[0].distanceTo(p) > 40 || !this.lastMove) this.start(l.id, l.rev);
+      this.lastMove = null;
       return;
     }
     const tgt = P.pts[P.i], f = car.forward(), want = Math.atan2(-(tgt.z - p.z), tgt.x - p.x), have = Math.atan2(-f[2], f[0]);

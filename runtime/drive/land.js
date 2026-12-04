@@ -91,6 +91,10 @@ export class Land {
   adjust(x, y, h) {
     const free = this.free(x, y), out = this.outside(x, y); if (free < 0.002 && out < 0.002) return h;
     const r = this.road(x, y); if (free < 0.002 && r.d > 18) return h;
+    // the stage-1 tiles rise into 40-50 m 'curtain' walls along the world's south and west edges; outside
+    // the station cores they are pressed down to rounded ridges (excess over the road level x 0.35)
+    const edge = Math.min(x - X0, y - Y0, -X0 - x, -Y0 - y), ex = h - (r.z + 10);
+    if (ex > 0 && free > 0.002) h -= ex * 0.65 * free * (1 - sm(150, 320, edge));
     let z = h + (free > 0.002 ? this.relief(x, y, this.aridity(x, y)) * free * sm(12, 60, r.d) : 0);
     // the road bed: also under kept trees beside the road, not in cores. Its width grows with the cut or fill
     // depth so the bank is at most ~1:2.5 (a fixed 14 m blend left 40 deg faceted walls where the route

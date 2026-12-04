@@ -128,7 +128,7 @@ export function groundMaterial(tex, opts = {}) {
     }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + pars)
       .replace('#include <map_fragment>', colour + '\ndiffuseColor.rgb = gc;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sR, 0.05, 1.0);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sR, 0.72, 1.0);   // bare ground never reads wet: no sheen toward a low sun')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) + sN); normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }` + post);
   });

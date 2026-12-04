@@ -1,12 +1,16 @@
-// Bake two orthographic white-model silhouettes per source mesh into one or more RGBA atlases.
+// Bake two orthographic silhouettes per source mesh, coloured by its materials, into RGBA atlases.
 export async function farCards(doc,sharp){
  const root=doc.getRoot(),buffer=root.listBuffers()[0],tile=128,span=120,side=16;
  const plan=[],albedos=new Map();
+ // Card colour = the material's mean albedo (base colour texture x factor, sRGB). Until round 8 only
+ // ST04's materials were coloured and everything else stayed clay white, so far skylines, pyramids
+ // and the Pearl Tower read as white models from the road.
  async function cardColor(material){
-  if(!material?.getName().startsWith('BJ04 ·'))return [1,1,1];
+  if(!material)return [1,1,1];
   if(albedos.has(material))return albedos.get(material);
   const texture=material.getBaseColorTexture();
-  const mean=texture?await sharp(texture.getImage()).removeAlpha().resize(1,1).raw().toBuffer():[255,255,255];
+  let mean=[255,255,255];
+  if(texture){try{mean=await sharp(texture.getImage()).removeAlpha().resize(1,1).raw().toBuffer();}catch(e){/* KTX2 or unreadable: factor only */}}
   const rgb=material.getBaseColorFactor().slice(0,3).map((v,i)=>Math.pow(v,1/2.2)*mean[i]/255);
   albedos.set(material,rgb);
   return rgb;

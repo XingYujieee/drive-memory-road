@@ -97,6 +97,10 @@ python3 -m http.server 8000
 | 加速、手刹 | Shift、空格 | — |
 | 环视、回到路上 | 鼠标拖动、R | — |
 
+**在线版**：<https://xingyujieee.github.io/drive-memory-road/>（手机可直接打开）。站点由 `tools/build_pages.sh` 生成，发布在 `gh-pages` 分支。
+
+到站时会弹出这一站的旅行照片：Enter 或点卡片打开，← → 翻页，Esc 回到车上。
+
 网址参数：`?auto` 自动沿路线巡游；`?cam=01`…`09` 放到 Blender 主机位（与渲染对照用）；`?phase=0..4` 指定时相；`?q=low|high` 指定画质档。旧的白模走查页仍在 [`runtime/`](http://localhost:8000/runtime/)。
 
 ## 制作记录与素材来源

@@ -185,12 +185,13 @@ def stepped(base, height, seed, cap_from=None, truncate=0.0):
         frac = zs[-1] / height
         zs.append(zs[-1] + rng.uniform(0.55, 0.95) * (1.5 - 0.7 * frac))
     zs[-1] = height - truncate
-    bm = bmesh.new(); uv = bm.loops.layers.uv.new('Meter')
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new('Meter'); cuv_ = bm.loops.layers.uv.new('Course')
     cham = 1.5
     rings = []
     for k, z in enumerate(zs):
         a = (base / 2) * (1 - z / height)
-        cham = min(3.5, max(0.3, cham + rng.uniform(-0.6, 0.6)))
+        cham = min(3.5, max(0.3, cham + rng.uniform(-0.6, 0.6))) if rng.random() > 0.07 else rng.uniform(4.0, 9.0)   # occasional deep corner bite
+        cham = cham if cham <= 3.5 else cham * 0.7 + 1.0
         jit = [rng.uniform(-0.25, 0.25) for _ in range(4)]
         rings.append((z, a, cham, jit))
     def ring(a, c, jit, z):
@@ -198,8 +199,8 @@ def stepped(base, height, seed, cap_from=None, truncate=0.0):
         c = min(c, a * 0.4)
         pts = [(e, -s + c), (e, nn - c), (e - c, nn), (-w + c, nn), (-w, nn - c), (-w, -s + c), (-w + c, -s), (e - c, -s)]
         return [bm.verts.new((x, y, z)) for x, y in pts]
-    def quads(r0, r1, k, riser):
-        off = rng.uniform(0, 30)
+    def quads(r0, r1, k, riser, z0=0.0, z1=1.0):
+        off = rng.uniform(0, 48)
         for i in range(8):
             j = (i + 1) % 8
             try:
@@ -210,9 +211,13 @@ def stepped(base, height, seed, cap_from=None, truncate=0.0):
                 c = loop.vert.co
                 if riser:
                     t = Vector((r0[j].co.x - r0[i].co.x, r0[j].co.y - r0[i].co.y, 0)).normalized()
-                    loop[uv].uv = (c.x * t.x + c.y * t.y + off, c.z + off * 0.37)
+                    along = c.x * t.x + c.y * t.y + off
+                    loop[uv].uv = (along, c.z + off * 0.37)
+                    # one texture row per course: v = course index + height fraction
+                    loop[cuv_].uv = (along, (k % 16) + 0.02 + 0.96 * (c.z - z0) / max(z1 - z0, 1e-3))
                 else:
                     loop[uv].uv = (c.x, c.y)
+                    loop[cuv_].uv = (c.x + c.y + off, (k % 16) + 0.985)      # tread = worn top edge row
             f.smooth = False
     prev_top = None
     for k in range(len(rings) - 1):
@@ -220,7 +225,7 @@ def stepped(base, height, seed, cap_from=None, truncate=0.0):
         if cap_from is not None and z >= cap_from:
             break
         bot = ring(a, c, jit, z); top = ring(a, c, jit, z1)
-        quads(bot, top, k, True)                                         # riser
+        quads(bot, top, k, True, z, z1)                                  # riser
         if prev_top is not None:
             quads(prev_top, bot, k, False)                               # tread from previous course
         a2 = rings[k + 1][1]; c2 = rings[k + 1][2]; j2 = rings[k + 1][3]
@@ -271,6 +276,69 @@ def rocks():
     return out
 
 
+def block_maps(seed=6006, W=1024, H=512, span_m=48.0, rows=16):
+    """Course texture: one row per course, span_m metres along. Blocks 0.9-2.8 m long with
+    staggered joints, per-block tone/hue, a worn and lit top edge, chipped corners (darker,
+    recessed in the normal map) and ~5 % missing blocks (deep shadowed recess)."""
+    rng = np.random.default_rng(seed)
+    px = W / span_m; rh = H // rows
+    col = np.zeros((H, W, 3)); nz = np.zeros((H, W, 3)); nz[..., 2] = 1; rough = np.full((H, W), 0.85)
+    base = np.array([0.33, 0.29, 0.235])                              # grey-beige Tura/Giza limestone
+    yy = np.arange(rh)[:, None] / rh                                  # 0 bottom .. 1 top of course
+    for r in range(rows):
+        y0 = r * rh; x = rng.uniform(0, 2.0)
+        row_tone = rng.uniform(0.9, 1.08)
+        while x < span_m + 3:
+            L = rng.uniform(0.9, 2.8); a, b = int(x * px), int((x + L) * px)
+            xs = np.arange(a, b) % W
+            tone = row_tone * (rng.uniform(0.6, 0.85) if rng.random() < 0.3 else rng.uniform(0.85, 1.22))
+            hue = np.array([1.0, rng.uniform(0.96, 1.02), rng.uniform(0.92, 1.05)])
+            c = base * tone * hue
+            u = (np.arange(b - a) / max(b - a - 1, 1))[None, :]       # 0..1 along the block
+            shade = 0.86 + 0.18 * yy                                  # lower face in its own shadow
+            wear = np.clip((yy - 0.82) / 0.18, 0, 1)                  # rounded, sun-catching top edge
+            edge = np.minimum(u, 1 - u) * (b - a)                     # px to the vertical joint
+            joint = np.clip(edge / 2.5, 0, 1)
+            blk = c * (shade + 0.22 * wear)[..., None] * (0.35 + 0.65 * joint)[..., None]
+            n = np.zeros((rh, b - a, 3)); n[..., 2] = 1
+            n[..., 1] += 0.55 * wear                                  # top edge rolls toward the sky
+            n[..., 0] += np.where(u < 0.5, -1, 1) * 0.6 * (1 - joint)
+            if rng.random() < 0.05:                                   # missing block: deep recess
+                blk = np.broadcast_to(c * 0.22, blk.shape).copy(); n[..., :2] = 0
+            else:
+                for _ in range(rng.integers(0, 3)):                   # chipped corners
+                    cx = rng.choice([0, b - a - 1]); cy = rng.choice([0, rh - 1])
+                    R = rng.uniform(3, 9)
+                    d = np.hypot(np.arange(b - a)[None, :] - cx, np.arange(rh)[:, None] - cy)
+                    m = d < R
+                    blk[m] *= 0.55; n[m, 0] += np.sign(cx - (b - a) / 2) * 0.5; n[m, 1] += np.sign(cy - rh / 2) * 0.5
+            grain = 1 + 0.08 * rng.standard_normal((rh, b - a))
+            col[y0:y0 + rh, xs] = blk * grain[..., None]
+            nz[y0:y0 + rh, xs] = n
+            rough[y0:y0 + rh, xs] = rng.uniform(0.78, 0.95)
+            x += L
+        col[y0:y0 + 2] *= 0.3                                         # bed joint below each course
+    nz /= np.linalg.norm(nz, axis=-1, keepdims=True)
+    one = np.ones((H, W, 1)); f = lambda a: np.concatenate([a, one], -1).astype(np.float32)
+    orm = np.stack([np.ones_like(rough), rough, np.zeros_like(rough)], -1)
+    return (P._new_packed('GZ06 blocks color', f(np.clip(col, 0, 1)), False, bpy.data.images.get('GZ06 blocks color')),
+            P._new_packed('GZ06 blocks normal', f(nz * 0.5 + 0.5), True, bpy.data.images.get('GZ06 blocks normal')),
+            P._new_packed('GZ06 blocks orm', f(orm), True, bpy.data.images.get('GZ06 blocks orm')))
+
+
+def block_material():
+    m = P.pbr_material('GZ06 · 金字塔块石', block_maps(), tile_m=1.0, uv='Course', normal_strength=1.0)
+    mp = next((n for n in m.node_tree.nodes if n.type == 'MAPPING'), None)
+    if mp is None:
+        uvn = next(n for n in m.node_tree.nodes if n.type == 'UVMAP')
+        mp = m.node_tree.nodes.new('ShaderNodeMapping')
+        for t in [n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE']:
+            m.node_tree.links.new(mp.outputs['Vector'], t.inputs['Vector'])
+        m.node_tree.links.new(uvn.outputs['UV'], mp.inputs['Vector'])
+    mp.inputs['Scale'].default_value = (1 / 48.0, 1 / 16.0, 1)
+    return m
+
+
 def materials():
     stone = P.pbr_material('GZ06 · 金字塔叠石', P.texture_set('large_sandstone_blocks', 'GZ06', 1024, 512,
                            tint=(0.82, 0.71, 0.54), tint_mix=0.35, gamma=1.0), tile_m=3.0, uv='Meter', normal_strength=1.6)
@@ -295,6 +363,7 @@ def link(name, me, coll, loc, rot=0.0, scale=1.0):
 
 
 def pyramids(tree, stone, sand, casing):
+    blocks = block_material()
     protos = rocks()
     for p in protos:
         p.materials.clear(); p.materials.append(stone)
@@ -304,7 +373,7 @@ def pyramids(tree, stone, sand, casing):
         bm, cap = stepped(base, height, hash(key) % 1000, cap_from=height * 0.78 if key == 'khafre' else None,
                           truncate=9.0 if key == 'khufu' else 0.0)
         me = bpy.data.meshes.new(name + ' · r4'); bm.to_mesh(me); bm.free()
-        me.materials.append(stone)
+        me.materials.append(blocks)
         old = o.data
         if 'round4_mesh' not in o:
             o['round4_mesh'] = old.name; old.use_fake_user = True

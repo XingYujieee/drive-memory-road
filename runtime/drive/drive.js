@@ -110,7 +110,7 @@ export class Driver {
     Object.assign(this.input, { steer: clamp(d * 2.2, -1, 1), gas: sp < target ? 1 : 0, brake: sp > target + 4 ? 1 : 0, boost: 0, hand: 0 });
   }
   update(dt, { auto }) {
-    if (auto) this.autoInput();
+    if (auto && !this.frozen) this.autoInput();          // a held car (survey, screenshots) is not 'stuck'
     const alpha = this.frozen ? 1 : this.physics.step(dt, this.input);   // survey: the car is held where it was put
     const { p, q } = this.physics.car.pose(alpha);
     this.model.position.copy(p).add(new T.Vector3(0, -(0.12 + 0.32 + 0.37), 0).applyQuaternion(q));   // chassis centre → wheel contact

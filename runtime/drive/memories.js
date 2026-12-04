@@ -8,6 +8,11 @@
    from the boards to the nearest route plus 60 m (70-200 m), so it fires as the car reaches the
    station from any of its roads. */
 const BASE = new URL('./memories/', import.meta.url);
+/** an <img> that retries a failed load (slow mobile networks drop requests while the stations stream in) */
+function retry(img, tries = 3) {
+  img.onerror = () => { if (tries-- <= 0) return; const u = img.src.split('?')[0]; setTimeout(() => { img.src = u + '?r=' + (3 - tries); }, 800 * (3 - tries)); };
+  return img;
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Memories {
@@ -56,6 +61,7 @@ export class Memories {
     this.card.querySelector('.mem-prints').innerHTML = p.slice(0, 4).map((ph, k) =>
       `<img src="${new URL(ph.s, BASE).href}" alt="" style="--k:${k};--r:${((k * 37) % 9) - 4}deg">`).join('');
     const first = !this.shown.has(s.id); this.shown.add(s.id);
+    this.card.querySelectorAll('.mem-prints img').forEach((i) => retry(i));
     this.card.classList.add('is-on'); this.card.classList.toggle('is-new', first);
   }
   open(id) {
@@ -65,7 +71,7 @@ export class Memories {
   step(d) { const n = this.viewing.photos.length; this.i = (this.i + d + n) % n; this.show(); }
   show() {
     const s = this.viewing, ph = s.photos[this.i], img = this.view.querySelector('img');
-    img.classList.remove('is-in'); img.src = new URL(ph.m, BASE).href; img.onload = () => img.classList.add('is-in');
+    img.classList.remove('is-in'); retry(img); img.onload = () => img.classList.add('is-in'); img.src = new URL(ph.m, BASE).href;
     this.view.querySelector('figcaption').innerHTML = `<span>${String(this.i + 1).padStart(2, '0')} / ${String(s.photos.length).padStart(2, '0')} · ${esc(s.en)} ${esc(s.zh)}</span><strong>${esc(ph.title)}</strong><em>${esc(ph.zh)}</em>`;
   }
   close() { this.viewing = null; this.view.hidden = true; this.onPause?.(false); }

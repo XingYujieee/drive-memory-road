@@ -23,10 +23,10 @@
       "direction_blender": "solar_clock.sunvector(15.5)",
       "colour_linear": [
         1.0,
-        0.84,
-        0.62
+        0.74,
+        0.46
       ],
-      "irradiance_rel": 3.4,
+      "irradiance_rel": 4.0,
       "note": "phase index 4, added round 6; ST02 hero phase"
     }
   },
@@ -102,6 +102,19 @@
     "aerial_perspective": "objects beyond ~1 km should lose ~40-60 % contrast toward the horizon sky colour; the Pudong supertalls (ST07, ~1 km) and Khafre (ST06) rely on it"
   },
   "environment_map": "Glass (ST07), water (ST02, ST06, ST07) and the Oriental Pearl need scene.environment (a PMREM of the page sky). Without it they render as their base colour; ST02's lake carries a baked dusk-sky emissive as a stand-in, which should be removed or scaled to 0 once an environment exists.",
-  "tone_mapping": "AgX, exposure 0 EV at dusk",
+  "tone_mapping": {
+    "view_transform": "AgX",
+    "look": "AgX - Punchy (round 7)",
+    "exposure_offset_ev": 0.5,
+    "exposure_ev_by_phase": {
+      "dawn": 0.78,
+      "noon": 0.5,
+      "dusk": 0.5,
+      "night": 0.94,
+      "afternoon": -0.2
+    },
+    "browser": "runtime/drive/lut/view_lut_global.f16: Blender's own AgX+Punchy display transform as a 33^3 LUT (tools/bake_view_lut.py); scene-linear x 2^exposure -> LUT -> display sRGB. Checked on the nine hero EXRs: mean error 0.5 of an 8-bit level.",
+    "sealed": "ST04 keeps AgX base / original exposure (view_lut_sealed_04.f16) until the regrade is approved"
+  },
   "lit_windows": "ST07 facade emissive is tuned for dusk (strength 0.9-1.0). At night raise it ~3x; density is fixed in the texture (tenant blocks), so night will look as sparse as dusk until a night emissive map is added."
 }

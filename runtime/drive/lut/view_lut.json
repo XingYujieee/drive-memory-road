@@ -1,0 +1,22 @@
+{
+  "size": 33,
+  "shaper_log2": [
+    -12.47393,
+    12.5260688117
+  ],
+  "layout": "RGB float16, r fastest, then g, then b",
+  "input": "scene-linear Rec.709 times 2^exposure",
+  "output": "display sRGB",
+  "luts": {
+    "global": {
+      "file": "view_lut_global.f16",
+      "look": "AgX - Punchy",
+      "exposure_offset": 0.5
+    },
+    "sealed_04": {
+      "file": "view_lut_sealed_04.f16",
+      "look": "None",
+      "exposure_offset": 0.0
+    }
+  }
+}

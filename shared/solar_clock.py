@@ -32,7 +32,19 @@ def _base_phase(ix):
 # approved render (including sealed ST04) takes its shadows and glow from this direction, so
 # the lamp and the cloud-sky sun now follow the disc.
 DUSK_DIRECTION = Vector((-0.14877008911148445, 0.9850235210855957, 0.08715574274765817))
-def set_phase(ix):
+# Global grade (round 7): AgX with the Punchy look, +0.5 EV on every phase's exposure. Base AgX
+# lifted the blacks (1st percentile 0.11 over the nine hero frames) and capped the highlights,
+# which read as grey gauze; Punchy gives clean blacks and fuller colour with ~0.1 % clipping.
+# The browser uses the same transform as a 3D LUT baked from this config (tools/bake_view_lut.py).
+GRADE = ('AgX - Punchy', 0.5)
+# Sealed stations keep the grade they were approved with until the change is signed off.
+SEALED_GRADE = {'04': ('None', 0.0)}
+def apply_grade(station=None):
+    look, de = SEALED_GRADE.get(station, GRADE)
+    sc.view_settings.look = look
+    sc.view_settings.exposure += de
+
+def set_phase(ix, station=None):
     _base_phase(ix)
     nodes = sc.world.node_tree.nodes
     if 'Beijing dusk override' in nodes:
@@ -59,6 +71,7 @@ def set_phase(ix):
         volume['Sea level extinction'].inputs[1].default_value = .0009
         sc.view_settings.exposure = 0.0
     apply_cloud_layer(ix)
+    apply_grade(station)
 
 
 # Procedural cumulus/cirrus (tools/build_cloud_layer.py): follows the key light of each phase.

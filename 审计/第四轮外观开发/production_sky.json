@@ -1,0 +1,73 @@
+{
+  "note": "Parameters the production drive page's sky/fog/lighting modules need so the stations match their Blender lookdev. Directions are world space, Blender axes (x east, y north, z up); three.js uses (x, z, -y).",
+  "sun": {
+    "dusk": {
+      "azimuth_deg_ccw_from_east": 98.6,
+      "elevation_deg": 5.0,
+      "direction_blender": [
+        -0.14877,
+        0.98502,
+        0.08716
+      ],
+      "colour_linear": [
+        1.0,
+        0.62,
+        0.36
+      ],
+      "irradiance_rel": 5.0,
+      "angular_diameter_deg": 1.2
+    },
+    "other_phases": "shared/solar_clock.py sunvector(hour): dawn 05:45, noon 12:00, night 22:20 (moon key)"
+  },
+  "sky": {
+    "model": "physical (Nishita-like) gradient at strength 0.16 plus a cloud layer; camera and reflection rays only",
+    "clouds": {
+      "dusk": "kloppenheim_06_puresky (Poly Haven CC0): low cumulus around 5-20 deg elevation, thin high streaks",
+      "dawn": "quarry_04_puresky",
+      "noon": "kloofendal_48d_partly_cloudy_puresky",
+      "night": "qwantani_night_puresky",
+      "level_over_gradient": 0.08,
+      "rotate_so_hdri_sun_matches_key": true,
+      "procedural_equivalent": {
+        "cumulus": {
+          "base_alt_m": 1500,
+          "cover": 0.25,
+          "scale_km": 2.0
+        },
+        "cirrus": {
+          "alt_m": 8000,
+          "cover": 0.2,
+          "streak_dir_deg": 120
+        }
+      }
+    },
+    "sun_glow": "forward-scattering haze around the disc: Henyey-Greenstein g = 0.7"
+  },
+  "fog": {
+    "type": "exponential height fog",
+    "sea_level_extinction_per_m": 0.0009,
+    "scale_height_m": 95,
+    "scatter_colour": [
+      1.0,
+      0.86,
+      0.72
+    ],
+    "anisotropy": 0.7,
+    "box_world_m": {
+      "min": [
+        -1775,
+        -1350,
+        -10
+      ],
+      "max": [
+        1775,
+        1350,
+        840
+      ]
+    },
+    "aerial_perspective": "objects beyond ~1 km should lose ~40-60 % contrast toward the horizon sky colour; the Pudong supertalls (ST07, ~1 km) and Khafre (ST06) rely on it"
+  },
+  "environment_map": "Glass (ST07), water (ST02, ST06, ST07) and the Oriental Pearl need scene.environment (a PMREM of the page sky). Without it they render as their base colour; ST02's lake carries a baked dusk-sky emissive as a stand-in, which should be removed or scaled to 0 once an environment exists.",
+  "tone_mapping": "AgX, exposure 0 EV at dusk",
+  "lit_windows": "ST07 facade emissive is tuned for dusk (strength 0.9-1.0). At night raise it ~3x; density is fixed in the texture (tenant blocks), so night will look as sparse as dusk until a night emissive map is added."
+}

@@ -24,7 +24,7 @@ def _base_phase(ix):
   elif m.get('dusk_emission') is not None:p.inputs['Emission Strength'].default_value=m['dusk_emission']*[.4,0,1,3.2,0][ix]   # ST07 tenant-block lights
   elif 'Pearl ring' in m.name:p.inputs['Emission Strength'].default_value=[.15,0,.46,2.1,0][ix]
   elif 'Headlamp enamel' in m.name:p.inputs['Emission Color'].default_value=(1,.84,.59,1);p.inputs['Emission Strength'].default_value=[3,.03,.5,4,.03][ix]
- bpy.data.materials['Atmosphere · height falloff'].node_tree.nodes['Sea level extinction'].inputs[1].default_value=[.0013,.00035,.00069,.00064,.00045][ix]
+ bpy.data.materials['Atmosphere · height falloff'].node_tree.nodes['Sea level extinction'].inputs[1].default_value=[.0013,.00035,.00069,.00064,.00022][ix]   # afternoon: clearer (round 7)
  sc.view_settings.view_transform='AgX';sc.view_settings.exposure=[.28,0,.20,.44,-.7][ix]
 
 # Dusk sun: azimuth 98.6 deg (ccw from +X), elevation 5 deg. Until round 4 the Nishita disc was
@@ -106,7 +106,7 @@ CLOUD_SKY = {
     1: ('kloofendal_48d_partly_cloudy_puresky_2k.hdr', 0.5950, 0.08, 0.0),
     2: ('kloppenheim_06_puresky_4k.hdr', 0.6119, 0.08, 0.0),
     3: ('qwantani_night_puresky_2k.hdr', 0.7830, 0.010, 0.0),
-    4: ('kloofendal_48d_partly_cloudy_puresky_2k.hdr', 0.5950, 0.08, 0.0),
+    4: ('kloofendal_48d_partly_cloudy_puresky_2k.hdr', 0.5950, 0.03, 0.0),     # afternoon: thinner photo veil (round 7)
 }
 def apply_cloud_sky(ix):
     import bpy, os

@@ -70,6 +70,43 @@ export function splatMaterial(tex) {
   });
 }
 
+/* Blender's Wave texture (Cycles svm_wave: bands along x, sine profile, fBm distortion), as the
+   ripple bump on ST02's sand (tools/build_st02_r7.py: wind azimuth, 1.08 m wavelength). */
+import { NOISE } from './glsl.js';
+const RIPPLE = { scale: 0.29, distortion: 2.2, detail: 3, detailScale: 1.2, strength: 0.6, distance: 0.08, windDeg: Math.atan2(-0.579, 0.741) * 180 / Math.PI };
+const RIPPLE_GLSL = /* glsl */`
+  float ripple(vec3 w){                                   // w: three world position → Blender object-ish coords
+    vec3 b = vec3(w.x, -w.z, w.y);
+    float a = ${(-RIPPLE.windDeg * Math.PI / 180).toFixed(6)}, c = cos(a), s = sin(a);
+    vec3 p = vec3(c * b.x - s * b.y, s * b.x + c * b.y, b.z) * ${RIPPLE.scale.toFixed(4)};
+    p = (p + 0.000001) * 0.999999;
+    float n = p.x * 20.0 + ${RIPPLE.distortion.toFixed(3)} * (bNoise3(p, ${RIPPLE.detailScale.toFixed(3)}, ${RIPPLE.detail}, 0.5) * 2.0 - 1.0);
+    return 0.5 + 0.5 * sin(n - 1.5707963);
+  }`;
+/** sand: flat colour x aerial-scan luminance, scan normal, wind ripples (ST02 terrain and the dune) */
+export function sandMaterial(m, col, nor) {
+  m.customProgramCacheKey = () => 'sand02';
+  const own = m.onBeforeCompile;
+  m.onBeforeCompile = function (sh, r) {
+    own?.call(this, sh, r);
+    Object.assign(sh.uniforms, { tSand: { value: col }, tSandN: { value: nor } });
+    WORLDPOS(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tSand, tSandN;\n' + NOISE + RIPPLE_GLSL)
+      .replace('#include <map_fragment>', `vec2 suv = vec2(vTW.x, 1.0 + vTW.z) * 0.067;
+        float sl = dot(texture(tSand, suv).rgb, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb = vec3(0.48, 0.341, 0.203) * mix(0.82, 1.18, clamp((sl - 0.25) / 0.5, 0.0, 1.0));`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 tn = texture(tSandN, suv).rgb * 2.0 - 1.0; vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) + 0.25 * vec3(tn.x, 0.0, tn.y));
+          normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
+          // ripples: bump from the screen-space gradient of the wave height (as three's bump map)
+          float rh = ripple(vTW) * ${(RIPPLE.distance * 10).toFixed(3)};
+          vec2 dh = vec2(dFdx(rh), dFdy(rh)) * ${RIPPLE.strength.toFixed(3)} * smoothstep(400.0, 60.0, length(vViewPosition));
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`);
+  };
+  return m;
+}
+
 export async function stationGround(ktx, station, base) {
   if (station === 'ST02') {
     const g = await (await fetch(new URL('ground/ground.json', base))).json();
@@ -78,18 +115,9 @@ export async function stationGround(ktx, station, base) {
     for (const t of [col, nor]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
     col.colorSpace = T.SRGBColorSpace; nor.colorSpace = T.NoColorSpace;
     const m = new T.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }); m.name = '鸣沙山 · 米色风成沙';
-    m.customProgramCacheKey = () => 'sand02';
-    return withAir(m, (sh) => {
-      Object.assign(sh.uniforms, { tSand: { value: col }, tSandN: { value: nor } });
-      WORLDPOS(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tSand, tSandN;')
-        .replace('#include <map_fragment>', `vec2 suv = vec2(vTW.x, 1.0 + vTW.z) * 0.067;
-          float sl = dot(texture(tSand, suv).rgb, vec3(0.2126, 0.7152, 0.0722));
-          diffuseColor.rgb = vec3(0.48, 0.341, 0.203) * mix(0.82, 1.18, clamp((sl - 0.25) / 0.5, 0.0, 1.0));`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { vec3 tn = texture(tSandN, suv).rgb * 2.0 - 1.0; vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) + 0.25 * vec3(tn.x, 0.0, tn.y));
-            normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }`);
-    });
+    withAir(m);
+    m.userData.sandTex = [col, nor];
+    return sandMaterial(m, col, nor);
   }
   return null;
 }

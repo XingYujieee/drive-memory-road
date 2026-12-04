@@ -343,7 +343,7 @@
     "strength": 0.1599999964237213
    },
    "fog": {
-    "extinction": 0.00044999999227002263,
+    "extinction": 0.00022000000171829015,
     "scale_height_m": 94.99999593012052,
     "albedo": [
      0.7799999713897705,
@@ -374,7 +374,7 @@
      0.0
     ]
    },
-   "hdri_level": 0.07999999821186066
+   "hdri_level": 0.029999999329447746
   }
  ],
  "emission_by_phase": {
@@ -471,6 +471,7 @@
   ]
  },
  "cloud_layer": {
+  "projection": "dir.xy / (dir.z + 0.15) * altitude (round 7)",
   "cumulus": {
    "altitude_km": 1.5,
    "scale": 0.6,
@@ -491,6 +492,7 @@
    ],
    "thickness_shade": 0.35
   },
+  "sky_fill": 0.45,
   "cirrus": {
    "altitude_km": 8.0,
    "stretch": [
@@ -519,9 +521,7 @@
   "backlit": [
    3,
    -0.6
-  ],
-  "projection": "dir.xy / (dir.z + 0.15) * altitude (round 7)",
-  "sky_fill": 0.45
+  ]
  },
  "equirect": "u = 0.5 + atan2(-y, x) / 2pi, v = 0.5 + asin(z) / pi (Blender axes), row 0 = top; RGBE in RGBA8 PNG"
 }

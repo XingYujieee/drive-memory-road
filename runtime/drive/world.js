@@ -113,7 +113,7 @@ class Carpet {
       for (const [cx, cy, first, count] of it.cells) {
         const dx = (cx + 0.5) * 16 - camLocal.x, dy = (cy + 0.5) * 16 - camLocal.y, d = Math.hypot(dx, dy) - 11;
         if (d > far) continue;
-        const k = Math.ceil(count * Math.max(floor, Math.min(1, 1 - (d - near) / (far - near))));
+        const k = Math.ceil(count * (this.opts.cap ?? 1) * Math.max(floor, Math.min(1, 1 - (d - near) / (far - near))));
         for (let j = first; j < first + k; j++) {
           const o = j * 6, b = j * 12;
           v.set(it.lo[0] + it.u16[o] / 65535 * it.span[0], it.lo[1] + it.u16[o + 1] / 65535 * it.span[1], it.lo[2] + it.u16[o + 2] / 65535 * it.span[2]);
@@ -131,8 +131,8 @@ class Carpet {
 }
 
 export class World {
-  constructor(scene, renderer, { csm, mobile, onMaterial }) {
-    this.scene = scene; this.csm = csm; this.mobile = mobile; this.onMaterial = onMaterial;
+  constructor(scene, renderer, { csm, mobile, onMaterial, cuts = {} }) {
+    this.scene = scene; this.csm = csm; this.mobile = mobile; this.onMaterial = onMaterial; this.cuts = cuts; this.cut = {};
     this.entries = []; this.errors = []; this.emissive = new Set(); this.water = new Set(); this.routeGeometries = [];
     this.ktx = new KTX2Loader().setTranscoderPath(new URL('../vendor/three/examples/jsm/libs/basis/', import.meta.url).href).detectSupport(renderer);
     this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
@@ -184,12 +184,15 @@ export class World {
     const L = this.emissionLists[m.userData.emitKey];
     m.emissiveIntensity = m.userData.emitBase * (L[this.phase] / L[2]);
   }
-  classify(model, lod) {
+  classify(model, lod, cut = {}) {
     model.traverse((o) => {
       if (!o.isMesh) return;
       o.receiveShadow = true;
       const r = o.geometry.boundingSphere?.radius ?? (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere.radius);
-      o.castShadow = lod === 0 ? r > 0.6 : r > 8;
+      // only the near tier casts: far tiers and the mountain backdrop are beyond the shadow range, and in
+      // the cascades they only cost triangles; per-station cuts (e.g. ST03's forest on phones) switch more off
+      const leafy = [].concat(o.material).some((m) => m.alphaTest > 0 || m.transparent) || /spruce|poplar|plane|palm|ginkgo|fir|tree|树/i.test(o.name);
+      o.castShadow = lod === 0 && r > 0.6 && !(leafy && cut.noFoliageShadows);
       if ([].concat(o.material).some((m) => this.procedural[m.name]) && !o.geometry.getAttribute('aH')) bladeHeight(o.geometry);
       for (const m of [].concat(o.material)) {
         if (m.userData.prepped) continue; m.userData.prepped = true;
@@ -206,11 +209,12 @@ export class World {
     });
   }
   async build(e, lod) {
+    const cut = this.cuts[e.r.id] || {};                     // per build: stations build concurrently
     const m = await this.meta(e), base = new URL(e.r.lod_assets, ROOT), g = new T.Group();
     g.position.copy(e.origin); g.rotation.y = T.MathUtils.degToRad(e.r.heading_deg); g.name = e.r.id;
     try {
       const model = await this.gltf.loadAsync(new URL(m.lods[lod], base).href);
-      this.classify(model.scene, lod); g.add(model.scene);
+      this.classify(model.scene, lod, cut); g.add(model.scene);
       // terrain
       let mat = this.splat;
       if (m.terrain_color) {
@@ -219,7 +223,11 @@ export class World {
         this.prep(mat);
       } else {
         const own = await stationGround(this.ktx, m.id, base);
-        if (own) { mat = own; this.prep(mat); }
+        if (own) {
+          mat = own; this.prep(mat);
+          // station meshes in the same material (ST02's foreground dune) take the same shader as the ground
+          model.scene.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === own.name) o.material = own; });
+        }
       }
       const addT = (geo) => { if (m.terrain_color) colourUV(geo, m.terrain_color); const o = new T.Mesh(geo, mat); o.receiveShadow = true; o.name = 'terrain'; g.add(o); };
       const detail = lod === 0 ? m.detail_height : null;
@@ -228,14 +236,17 @@ export class World {
         const { data } = await decodePNG(new URL(detail.file, base)), [w, h] = detail.shape_xy;
         { const d = new Float32Array(w * h), [lo, hi] = detail.z_range_m; for (let i = 0; i < w * h; i++) d[i] = lo + (hi - lo) * data[i] / 65535;
           hf.push({ x0: detail.xy_local[0], z0: -detail.xy_local[1] - (h - 1) * detail.step_m, step: detail.step_m, w, h, data: d }); }
-        const s = new T.PlaneGeometry((w - 1) * detail.step_m, (h - 1) * detail.step_m, w - 1, h - 1); s.rotateX(-Math.PI / 2);
+        const k = cut.detailStep ?? 1, sw = Math.floor((w - 1) / k), sh = Math.floor((h - 1) / k);   // phones: coarser grid
+        const s = new T.PlaneGeometry(sw * k * detail.step_m, sh * k * detail.step_m, sw, sh); s.rotateX(-Math.PI / 2);
         const pos = s.getAttribute('position'), [lo, hi] = detail.z_range_m;
-        for (let i = 0; i < pos.count; i++) pos.setY(i, lo + (hi - lo) * data[i] / 65535);
+        for (let iy = 0; iy <= sh; iy++) for (let ix = 0; ix <= sw; ix++) pos.setY(iy * (sw + 1) + ix, lo + (hi - lo) * data[iy * k * w + ix * k] / 65535);
+        s.translate((sw * k - (w - 1)) * detail.step_m / 2, 0, (sh * k - (h - 1)) * detail.step_m / 2);
         s.translate(detail.xy_local[0] + (w - 1) * detail.step_m / 2, 0, -detail.xy_local[1] - (h - 1) * detail.step_m / 2); s.computeVertexNormals(); addT(s);
       }
       const bd = m.mountain_backdrop;
       if (bd && lod <= bd.max_lod) {
-        const layer = (await this.gltf.loadAsync(new URL(bd.file, base).href)).scene; this.classify(layer, 2);
+        const layer = (await this.gltf.loadAsync(new URL(bd.file, base).href)).scene; this.classify(layer, 2, cut);
+        layer.traverse((o) => { o.castShadow = false; });                       // 5-12 km away: no shadow casting
         layer.position.copy(b2t(bd.observer_local)); layer.rotation.y = T.MathUtils.degToRad(bd.yaw_deg); g.add(layer);
       }
       const step = lod === 0 ? 1 : lod === 1 ? 2 : 4;
@@ -262,7 +273,7 @@ export class World {
             ...sm.prototypes.map(async (p) => (await fetchOK(new URL('scatter/' + p.file, base))).arrayBuffer())]);
           this.classify(protos.scene, 0);
           const cg = new T.Group(); cg.name = 'carpet'; g.add(cg);
-          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: 12, far: 45, floor: 0.0 } : { near: 28, far: 95, floor: 0.0 });
+          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : { near: 28, far: 95, floor: 0, cap: 1 });
         }
       }
       return g;
@@ -271,7 +282,8 @@ export class World {
   /** focus: three-space point (camera or car); returns a promise that settles when this pass is done */
   async update(focus) {
     await Promise.all(this.entries.map(async (e) => {
-      const d = Math.hypot(focus.x - e.origin.x, focus.z - e.origin.z), lod = d < 270 ? 0 : d < 660 ? 1 : d < 1650 ? 2 : -1;
+      const d = Math.hypot(focus.x - e.origin.x, focus.z - e.origin.z), r0 = this.cuts[e.r.id]?.lod0Radius ?? 270;
+      const lod = this.forceLod ?? (d < r0 ? 0 : d < 660 ? 1 : d < 1650 ? 2 : -1);
       if (e.pending === lod || (e.pending === null && e.level === lod)) return;
       const epoch = ++e.generation; e.pending = lod;
       if (lod < 0) { if (e.group) this.drop(e.group); e.group = null; e.level = -1; e.pending = null; this.onStation?.(e, null, -1); return; }

@@ -36,7 +36,8 @@ def pavilion():
         if o.library or not (o.name.startswith('泉畔木楼') or o.name.startswith('Pavilion lantern')): continue
         if 'round4_scale' not in o:
             o['round4_scale'] = list(o.scale); o['round4_z'] = o.location.z
-        o.scale = [v * PAV_SCALE for v in o['round4_scale']]
+        # a slender tower: full height, original 14.5 m footprint kept (real 鸣月阁 is slender)
+        o.scale = [o['round4_scale'][0] * 1.0, o['round4_scale'][1] * 1.0, o['round4_scale'][2] * PAV_SCALE]
         if o.type == 'LIGHT':
             pav = bpy.data.objects['泉畔木楼 · 两层攒檐']
             o.location.z = pav.location.z + (o['round4_z'] - pav['round4_z']) * PAV_SCALE

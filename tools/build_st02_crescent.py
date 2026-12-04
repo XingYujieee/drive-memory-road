@@ -43,6 +43,7 @@ W0 = 42.26                                # water level (station metres)
 LAKE_CX, LAKE_YN = -30.0, 163.0           # lake centre x, northernmost (far) shore y
 LEN, WID, SAG = 218.0, 54.0, 40.0
 PAV_XY = (-30.0, 184.0)
+COMPOUND = (-102.0, 176.0, 42.0, 230.0)    # x0, y0, x1, y1 of the walled temple compound
 # Hero ridge (round 4): a sinuous crest across the whole patch, 296 +- 40 m north. Its profile
 # has sharp peaks about every 170 m and concave saddles between (101-137 m, 60-95 m above the
 # water, the relief of the dunes that ring the real lake). The west end tapers into the old
@@ -149,9 +150,12 @@ def terrain():
     field = np.where(s < 0, bed, bank)
     wf = np.clip((70 - s) / 30, 0, 1) ** 2                     # banks fade into the dune mass
     H = T * (1 - wf) + smin(T, field, 1.2) * wf
-    r = np.hypot(x - PAV_XY[0], y - PAV_XY[1])                    # pavilion terrace on the bank
+    # temple-compound terrace at the dune foot (round 5: the whole 鸣月阁 complex, not one tower)
+    r = np.hypot(x - PAV_XY[0], y - PAV_XY[1])
     pad = float(np.median(H[r < 10]))
-    w = np.clip((30 - r) / 16, 0, 1) ** 2
+    (cx0, cy0, cx1, cy1) = COMPOUND
+    dx = np.maximum(np.maximum(cx0 - x, x - cx1), 0); dy = np.maximum(np.maximum(cy0 - y, y - cy1), 0)
+    w = np.clip((22 - np.hypot(dx, dy)) / 22, 0, 1) ** 2
     H = H * (1 - w) + pad * w
     xs, ys = np.unique(x), np.unique(y)
     edge = np.minimum.reduce([x - xs.min(), xs.max() - x, y - ys.min(), ys.max() - y])

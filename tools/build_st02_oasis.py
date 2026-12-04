@@ -135,7 +135,7 @@ def tree_spots(rng):
     keep = []
     for x, y in pts:
         if C.lake_sdf(np.array([x]), np.array([y]))[0] < 3: continue
-        if math.hypot(x - C.PAV_XY[0], y - C.PAV_XY[1]) < 13: continue
+        if C.COMPOUND[0] - 4 < x < C.COMPOUND[2] + 4 and C.COMPOUND[1] - 4 < y < C.COMPOUND[3] + 4: continue
         if any(math.hypot(x - u, y - v) < 2.5 for u, v in keep): continue
         keep.append((x, y))
     return keep

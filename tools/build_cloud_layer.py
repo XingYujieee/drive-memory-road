@@ -6,7 +6,9 @@ Run after tools/build_cloud_sky.py.
 The photo-sky HDRI only has clouds in some directions, so stations that look elsewhere (01,
 03, 08) showed a clear sky. This layer projects each camera/reflection ray onto two
 altitude planes:
-  cumulus  1.5 km, ~1 km cells, 25-30 % cover, self-shadowed away from the sun
+  cumulus  1.5 km, ~1 km cells, 25-30 % cover, self-shadowed away from the sun; round 7: two more
+           octaves, crisper edges, deeper self-shadow and darker thick cores (volume), and the layer is
+           projected by z + 0.15 so it does not stretch into streaks near the horizon
   cirrus   8 km, streaks stretched along 120 deg, 45 % opacity
 Cloud colour is derived from the clear-sky (Nishita) colour on the same ray, desaturated
 toward the key light's colour, lit by the sun direction and brightened by forward glow
@@ -38,7 +40,9 @@ def math_(op, name, x, y, a=None, b=None):
 tc = node('ShaderNodeTexCoord', 'coords', 0, 0)
 nrm = node('ShaderNodeVectorMath', 'dir', 1, 0, operation='NORMALIZE'); L.new(tc.outputs['Generated'], nrm.inputs[0])
 sep = node('ShaderNodeSeparateXYZ', 'dir xyz', 2, 0); L.new(nrm.outputs['Vector'], sep.inputs[0])
-zc = math_('MAXIMUM', 'z clamp', 3, 1, b=0.02); L.new(sep.outputs['Z'], zc.inputs[0])
+# round 7: divide by z + 0.15 instead of max(z, 0.02): near the horizon the layer no longer stretches
+# ~1/z^2 into smeared streaks (distance to the layer at the horizon ~7x the altitude instead of 50x)
+zc = math_('ADD', 'z clamp', 3, 1, b=0.15); L.new(sep.outputs['Z'], zc.inputs[0])
 
 def plane(alt_km, tag, row, stretch=None):
     """Vector on an altitude plane, in km: dir.xy / dir.z * alt."""
@@ -65,12 +69,12 @@ def noise(vec, tag, x, row, scale, detail, rough, lo, hi):
 
 # cumulus, with a second sample shifted toward the sun for self-shadowing
 cu = plane(1.5, 'cumulus', 3)
-cu_d, cu_mr = noise(cu, 'cumulus', 8, 3, 0.6, 3.0, 0.5, 0.52, 0.64)
+cu_d, cu_mr = noise(cu, 'cumulus', 8, 3, 0.6, 5.0, 0.55, 0.50, 0.60)          # round 7: 2 more octaves, crisper edges
 sun = node('ShaderNodeCombineXYZ', 'sun dir', 0, 6)                       # set by solar_clock
-sunxy = node('ShaderNodeVectorMath', 'sun offset', 6, 6, operation='SCALE'); sunxy.inputs['Scale'].default_value = 0.25
+sunxy = node('ShaderNodeVectorMath', 'sun offset', 6, 6, operation='SCALE'); sunxy.inputs['Scale'].default_value = 0.35
 L.new(sun.outputs[0], sunxy.inputs[0])
 sh_v = node('ShaderNodeVectorMath', 'shadow sample', 7, 6, operation='ADD'); L.new(cu, sh_v.inputs[0]); L.new(sunxy.outputs[0], sh_v.inputs[1])
-sh_d, _ = noise(sh_v.outputs[0], 'shadow', 8, 6, 0.6, 3.0, 0.5, 0.48, 0.66)
+sh_d, _ = noise(sh_v.outputs[0], 'shadow', 8, 6, 0.6, 5.0, 0.55, 0.46, 0.62)
 # cirrus
 ci = plane(8.0, 'cirrus', 9, stretch=(120, 0.55, 1.5))
 ci_d, _ = noise(ci, 'cirrus', 8, 9, 0.35, 3.0, 0.6, 0.55, 0.75)
@@ -91,7 +95,7 @@ grey = node('ShaderNodeMix', 'grey', 10, 14, data_type='RGBA', blend_type='MULTI
 L.new(bw.outputs['Val'], grey.inputs['A']); L.new(suncol.outputs[0], grey.inputs['B'])
 base = node('ShaderNodeMix', 'base', 11, 14, data_type='RGBA'); base.inputs['Factor'].default_value = 0.65
 L.new(sky.outputs['Color'], base.inputs['A']); L.new(grey.outputs['Result'], base.inputs['B'])
-shadow = node('ShaderNodeMapRange', 'self shadow', 11, 16); shadow.inputs['To Min'].default_value = 1.5; shadow.inputs['To Max'].default_value = 0.55
+shadow = node('ShaderNodeMapRange', 'self shadow', 11, 16); shadow.inputs['To Min'].default_value = 1.5; shadow.inputs['To Max'].default_value = 0.4
 L.new(sh_d, shadow.inputs['Value'])
 dot = node('ShaderNodeVectorMath', 'sun dot', 9, 17, operation='DOT_PRODUCT'); L.new(nrm.outputs['Vector'], dot.inputs[0]); L.new(sun.outputs[0], dot.inputs[1])
 dpos = math_('MAXIMUM', 'sun dot pos', 10, 17, b=0.0); L.new(dot.outputs['Value'], dpos.inputs[0])
@@ -102,11 +106,19 @@ lit0 = math_('MULTIPLY', 'light', 13, 16); L.new(shadow.outputs['Result'], lit0.
 p3 = math_('POWER', 'backlit pow', 11, 19, b=3.0); L.new(dpos.outputs[0], p3.inputs[0])
 bk = math_('MULTIPLY', 'backlit core', 12, 19); L.new(p3.outputs[0], bk.inputs[0]); L.new(cu_d, bk.inputs[1])
 bk2 = math_('MULTIPLY_ADD', 'backlit factor', 13, 19, b=-0.6); bk2.inputs[2].default_value = 1.0; L.new(bk.outputs[0], bk2.inputs[0])
-lit = math_('MULTIPLY', 'light backlit', 14, 17); L.new(lit0.outputs[0], lit.inputs[0]); L.new(bk2.outputs[0], lit.inputs[1])
+lit1 = math_('MULTIPLY', 'light backlit', 14, 17); L.new(lit0.outputs[0], lit1.inputs[0]); L.new(bk2.outputs[0], lit1.inputs[1])
+# round 7: thick cores darker than thin edges (1 - 0.35 d^2), so a cumulus reads as a volume, not a brush stroke
+th2 = math_('POWER', 'thickness', 12, 20, b=2.0); L.new(cu_d, th2.inputs[0])
+th3 = math_('MULTIPLY_ADD', 'thickness shade', 13, 20, b=-0.35); th3.inputs[2].default_value = 1.0; L.new(th2.outputs[0], th3.inputs[0])
+lit = math_('MULTIPLY', 'light volume', 15, 17); L.new(lit1.outputs[0], lit.inputs[0]); L.new(th3.outputs[0], lit.inputs[1])
 col = node('ShaderNodeVectorMath', 'colour', 14, 14, operation='SCALE'); L.new(base.outputs['Result'], col.inputs[0]); L.new(lit.outputs[0], col.inputs['Scale'])
 floor = node('ShaderNodeRGB', 'floor', 14, 16)                          # night: moon / city glow, set by solar_clock
 floor.outputs[0].default_value = (0, 0, 0, 1)
-fl = node('ShaderNodeVectorMath', 'with floor', 15, 15, operation='ADD'); L.new(col.outputs[0], fl.inputs[0]); L.new(floor.outputs[0], fl.inputs[1])
+# round 7: skylight fill, so shaded undersides read blue-grey (lit by the sky) instead of a darker sun colour
+fill = node('ShaderNodeVectorMath', 'sky fill', 13, 13, operation='SCALE'); fill.inputs['Scale'].default_value = 0.45
+L.new(sky.outputs['Color'], fill.inputs[0])
+colf = node('ShaderNodeVectorMath', 'colour filled', 15, 13, operation='ADD'); L.new(col.outputs[0], colf.inputs[0]); L.new(fill.outputs[0], colf.inputs[1])
+fl = node('ShaderNodeVectorMath', 'with floor', 15, 15, operation='ADD'); L.new(colf.outputs[0], fl.inputs[0]); L.new(floor.outputs[0], fl.inputs[1])
 bg = node('ShaderNodeBackground', 'shader', 16, 14); L.new(fl.outputs[0], bg.inputs['Color'])      # strength set by solar_clock
 # camera + glossy rays only, switchable
 fac = N['Cloud sky factor']

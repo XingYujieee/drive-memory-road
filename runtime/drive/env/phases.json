@@ -474,21 +474,22 @@
   "cumulus": {
    "altitude_km": 1.5,
    "scale": 0.6,
-   "detail": 3,
-   "roughness": 0.5,
+   "detail": 5,
+   "roughness": 0.55,
    "cover": [
-    0.52,
-    0.64
+    0.5,
+    0.6
    ],
-   "shadow_offset_km": 0.25,
+   "shadow_offset_km": 0.35,
    "shadow_cover": [
-    0.48,
-    0.66
+    0.46,
+    0.62
    ],
    "shadow_light": [
     1.5,
-    0.55
-   ]
+    0.4
+   ],
+   "thickness_shade": 0.35
   },
   "cirrus": {
    "altitude_km": 8.0,
@@ -518,7 +519,9 @@
   "backlit": [
    3,
    -0.6
-  ]
+  ],
+  "projection": "dir.xy / (dir.z + 0.15) * altitude (round 7)",
+  "sky_fill": 0.45
  },
  "equirect": "u = 0.5 + atan2(-y, x) / 2pi, v = 0.5 + asin(z) / pi (Blender axes), row 0 = top; RGBE in RGBA8 PNG"
 }

@@ -50,10 +50,10 @@ uniform sampler2D skyCam, skyNish;          // camera sky without the cloud laye
 uniform vec3 cSunDir, cSunCol, cFloor, sunDir, sunDiscCol; uniform float cStrength, cOn, beijing, sunDiscCos;
 ${EQ}
 vec3 cloudLayer(vec3 d, vec3 clear, out float density){
-  float zc = max(d.z, 0.02);
+  float zc = d.z + 0.15;                                      // round 7: no streaks at the horizon
   vec3 cu = vec3(d.x / zc, d.y / zc, 0.0) * 1.5;
-  float cuD = clamp((bNoise3(cu, 0.6, 3, 0.5) - 0.52) / 0.12, 0.0, 1.0);
-  float shD = clamp((bNoise3(cu + cSunDir * 0.25, 0.6, 3, 0.5) - 0.48) / 0.18, 0.0, 1.0);
+  float cuD = clamp((bNoise3(cu, 0.6, 5, 0.55) - 0.50) / 0.10, 0.0, 1.0);
+  float shD = clamp((bNoise3(cu + cSunDir * 0.35, 0.6, 5, 0.55) - 0.46) / 0.16, 0.0, 1.0);
   vec3 ci = vec3(d.x / zc, d.y / zc, 0.0) * 8.0 * vec3(0.55, 1.5, 1.0);
   float cr = cos(2.0943951), sr = sin(2.0943951);
   ci = vec3(cr * ci.x - sr * ci.y, sr * ci.x + cr * ci.y, ci.z);
@@ -63,10 +63,10 @@ vec3 cloudLayer(vec3 d, vec3 clear, out float density){
   vec3 nish = texture(skyNish, eqUV(d)).rgb;
   float luma = dot(nish, vec3(0.2126, 0.7152, 0.0722));
   vec3 base = mix(nish, luma * cSunCol, 0.65);
-  float shadow = mix(1.5, 0.55, shD);
+  float shadow = mix(1.5, 0.4, shD);
   float dp = max(dot(d, cSunDir), 0.0);
-  float lit = shadow * (pow(dp, 8.0) * 0.8 + 1.0) * (pow(dp, 3.0) * cuD * -0.6 + 1.0);
-  return (base * lit + cFloor) * cStrength;
+  float lit = shadow * (pow(dp, 8.0) * 0.8 + 1.0) * (pow(dp, 3.0) * cuD * -0.6 + 1.0) * (1.0 - 0.35 * cuD * cuD);
+  return (base * lit + nish * 0.45 + cFloor) * cStrength;           // round 7: skylight fill under the cloud
 }
 vec3 skyRadiance(vec3 d){
   vec3 clear = texture(skyCam, eqUV(d)).rgb;

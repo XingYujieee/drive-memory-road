@@ -31,6 +31,28 @@ function triangleCounts(root) {
  return {unique,placed};
 }
 req('sharp').cache(false); // the packer rewrites the same temp PNG paths
+// Coverage-preserving mip chain: each level is a Lanczos downscale whose alpha is scaled by
+// the factor that keeps the fraction of texels above the cutoff equal to level 0's (x1.6).
+async function coverageMips(sharp,file,cutoff){
+ const {data:d0,info}=await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const cover=a=>{let n=0;for(let i=3;i<a.length;i+=4)if(a[i]>cutoff*255)n++;return n/(a.length/4);};
+ const target=cover(d0),files=[];
+ for(let w=info.width,h=info.height,k=0;;k++){
+  const {data}=k===0?{data:d0}:await sharp(file).ensureAlpha().resize(w,h,{fit:'fill',kernel:'lanczos3'}).raw().toBuffer({resolveWithObject:true});
+  if(k>0&&target>0){
+   const al=[];for(let i=3;i<data.length;i+=4)al.push(data[i]);al.sort((x,y)=>y-x);
+   const tk=Math.min(1,target*1.6);   // distant leaves keep 1.6x coverage: one alpha test per pixel thins sub-pixel foliage
+   const q=al[Math.min(al.length-1,Math.max(0,Math.round(tk*al.length)-1))]||1;   // alpha of the target-th texel
+   const f=Math.min(8,(cutoff*255+1)/q);
+   for(let i=3;i<data.length;i+=4)data[i]=Math.min(255,Math.round(data[i]*f));
+  }
+  const out=file.replace(/\.png$/,`_mip${k}.png`);
+  await sharp(data,{raw:{width:w,height:h,channels:4}}).png().toFile(out);files.push(out);
+  if(w===1&&h===1)break;
+  w=Math.max(1,w>>1);h=Math.max(1,h>>1);
+ }
+ return files;
+}
 const budgets=[];
 const cache=fs.mkdtempSync(path.join(os.tmpdir(),'drive-clay-'));
 try{
@@ -40,10 +62,15 @@ try{
   if(lod===2){await farCards(doc,req('sharp'));await doc.transform(prune({keepAttributes:false}));}
   const bj04=new Set(root.listMaterials().filter(m=>m.getName().startsWith('BJ04 ·')).flatMap(m=>
    [m.getBaseColorTexture(),m.getNormalTexture(),m.getMetallicRoughnessTexture(),m.getOcclusionTexture()]).filter(Boolean));
+  // Cutout colour maps (leaf cards, masked materials): their mips are built so alpha
+  // coverage at the 0.34 cutoff matches the full-size image (round 6). Plain box-filtered
+  // mips average a leaf card's alpha toward its coverage (~0.1), so distant trees lost
+  // every leaf in the browser.
+  const cutouts=new Set(root.listMaterials().filter(m=>m.getAlphaMode()!=='OPAQUE'||m.getName().includes('Cards')).map(m=>m.getBaseColorTexture()).filter(Boolean));
   const dataMaps=new Set(root.listMaterials().flatMap(m=>
    [m.getNormalTexture(),m.getMetallicRoughnessTexture(),m.getOcclusionTexture()]).filter(Boolean));
   for(const t of root.listTextures()){
-   const bytes=t.getImage(),hash=createHash('sha256').update(bytes).digest('hex'),dst=path.join(cache,hash+'-'+lod+(dataMaps.has(t)?'-linear':'-srgb')+'.ktx2');
+   const bytes=t.getImage(),hash=createHash('sha256').update(bytes).digest('hex'),dst=path.join(cache,hash+'-'+lod+(dataMaps.has(t)?'-linear':'-srgb')+(cutouts.has(t)?'-cov':'')+'.ktx2');
    if(!fs.existsSync(dst)){
     const p=path.join(cache,hash+'.png');
     // Clay whitening is retired: every map (colour, data, emissive, far silhouettes) ships as authored.
@@ -64,7 +91,9 @@ try{
     }
     // Compact maps: ETC1S for colour/ORM, UASTC for normals (ETC1S bands normals badly).
     const enc=compact&&!normals.has(t)?['--encode','etc1s','--clevel','2','--qlevel','160']:(compact?['--encode','uastc','--uastc_quality','1','--uastc_rdo_l','1.5','--zcmp','12']:['--encode','uastc','--uastc_quality','1','--zcmp','6']);
-    execFileSync(process.env.TOKTX || 'toktx',['--t2','--assign_oetf',dataMaps.has(t)?'linear':'srgb','--assign_primaries','bt709',...enc,'--genmipmap','--threads','2',dst,p]);
+    const mips=compact&&cutouts.has(t)?await coverageMips(sharp,p,.34):null;
+    execFileSync(process.env.TOKTX || 'toktx',['--t2','--assign_oetf',dataMaps.has(t)?'linear':'srgb','--assign_primaries','bt709',...enc,
+     ...(mips?['--mipmap','--threads','2',dst,...mips]:['--genmipmap','--threads','2',dst,p])]);
    }
    t.setImage(fs.readFileSync(dst)).setMimeType('image/ktx2').setURI('');
   }

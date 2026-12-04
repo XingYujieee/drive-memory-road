@@ -73,6 +73,7 @@ def export(key,out):
   elif o.type=='SPEAKER':audio.append(dict(name=o.name,pos=p))
   elif o.type=='CAMERA':
    target=o.matrix_world@Vector((0,0,-35));cameras.append(dict(name=o.name,pos=p,target=list(target),lens=o.data.lens,sensor=o.data.sensor_width,type=o.data.type,ortho_width=o.data.ortho_scale,shift_y=o.data.shift_y))
+  if o.type=='CAMERA' and o.data.get('hero_phase') is not None:cameras[-1]['hero_phase']=int(o.data['hero_phase'])
   if o.type=='CAMERA' and o.get('representative_phase'):
    cameras[-1].update(vertical_fov_deg=math.degrees(2*math.atan(o.data.sensor_height/(2*o.data.lens))),clip_end=o.data.clip_end)
   if o.name.startswith(('PHOTO_','停车点')) or o.get('interact'):interact.append(dict(name=o.name,pos=p))

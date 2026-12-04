@@ -11,7 +11,7 @@ def sunvector(hour):
  t=(hour/24-.25)*2*pi;v=Vector((-cos(t),-.62,sin(t)*.55+.03));return v.normalized()
 def _base_phase(ix):
  nm,hour=phases[ix];v=sunvector(hour);elt=math.asin(v.z);world=sc.world;nt=world.node_tree.nodes;sky=nt['Physical sky'];sky.sun_elevation=elt;sky.sun_rotation=nishita_rotation(v);nt['Sky energy'].inputs[1].default_value=[.31,.22,.27,.024,.24][ix];nt['Ambient night'].inputs[1].default_value=[.31,.18,.18,.38,.16][ix]
- sun=bpy.data.objects['Solar key'];sun.rotation_euler=(-v).to_track_quat('-Z','Y').to_euler();sun.data.energy=[0,3.15,1.85,0,3.4][ix];sun.data.color=[(1,.61,.42),(1,.94,.82),(1,.58,.30),(1,1,1),(1,.84,.62)][ix]
+ sun=bpy.data.objects['Solar key'];sun.rotation_euler=(-v).to_track_quat('-Z','Y').to_euler();sun.data.energy=[0,3.15,1.85,0,4.0][ix];sun.data.color=[(1,.61,.42),(1,.94,.82),(1,.58,.30),(1,1,1),(1,.74,.46)][ix]
  bpy.data.objects['Moon key'].data.energy=[.075,0,0,.42,0][ix]
  for o in bpy.data.objects:
   if o.type=='LIGHT' and o.data.type!='SUN':o.data.energy=o.get('watts',0)*[.70,0,.23,1,0][ix]
@@ -25,7 +25,7 @@ def _base_phase(ix):
   elif 'Pearl ring' in m.name:p.inputs['Emission Strength'].default_value=[.15,0,.46,2.1,0][ix]
   elif 'Headlamp enamel' in m.name:p.inputs['Emission Color'].default_value=(1,.84,.59,1);p.inputs['Emission Strength'].default_value=[3,.03,.5,4,.03][ix]
  bpy.data.materials['Atmosphere · height falloff'].node_tree.nodes['Sea level extinction'].inputs[1].default_value=[.0013,.00035,.00069,.00064,.00045][ix]
- sc.view_settings.view_transform='AgX';sc.view_settings.exposure=[.28,0,.20,.44,0][ix]
+ sc.view_settings.view_transform='AgX';sc.view_settings.exposure=[.28,0,.20,.44,-.7][ix]
 
 # Dusk sun: azimuth 98.6 deg (ccw from +X), elevation 5 deg. Until round 4 the Nishita disc was
 # drawn here while the key lamp used the vector turned 90 deg, (0.985, -0.149, 0.087). Every
@@ -62,7 +62,7 @@ def set_phase(ix):
 
 
 # Procedural cumulus/cirrus (tools/build_cloud_layer.py): follows the key light of each phase.
-CLOUD_LAYER_GAIN = [4.0, 3.5, 4.0, 2.0, 3.5]          # cloud radiance vs the clear-sky gradient, per phase
+CLOUD_LAYER_GAIN = [4.0, 3.5, 4.0, 2.0, 1.5]          # cloud radiance vs the clear-sky gradient, per phase
 def apply_cloud_layer(ix):
     nodes = sc.world.node_tree.nodes
     if 'Cloud layer sun dir' not in nodes:

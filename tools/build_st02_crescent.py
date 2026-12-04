@@ -43,7 +43,7 @@ W0 = 42.26                                # water level (station metres)
 LAKE_CX, LAKE_YN = -30.0, 163.0           # lake centre x, northernmost (far) shore y
 LEN, WID, SAG = 218.0, 54.0, 40.0
 PAV_XY = (-30.0, 184.0)
-COMPOUND = (-102.0, 176.0, 42.0, 230.0)    # x0, y0, x1, y1 of the walled temple compound
+COMPOUND = (-104.0, 170.0, 40.0, 220.0)    # x0, y0, x1, y1 of the walled temple compound
 # Hero ridge (round 4): a sinuous crest across the whole patch, 296 +- 40 m north. Its profile
 # has sharp peaks about every 170 m and concave saddles between (101-137 m, 60-95 m above the
 # water, the relief of the dunes that ring the real lake). The west end tapers into the old
@@ -307,6 +307,7 @@ def camera():
     cam.location = pos
     cam.rotation_euler = (tgt - pos).to_track_quat('-Z', 'Y').to_euler()
     cam.data.lens = CAM_LENS
+    cam.data['hero_phase'] = HERO_PHASE        # solar_clock phase this camera is judged in (4 = afternoon)
     print('ST02 camera', tuple(round(c, 1) for c in pos), 'lens', CAM_LENS)
 
 
@@ -316,9 +317,15 @@ CAMEL_TRAIL = [(-58, 18), (-66, 28), (-80, 46), (-98, 68), (-118, 90)]
 # the inner shore reads concave, and the sinuous crest (+9 deg) is the skyline with the low
 # sun just behind it. The Danxia props fall behind the camera; the ST03 slopes fall just
 # outside the right edge.
-CAM_POS = (-30.0, 0.0, 78.0)
-CAM_TARGET = (-74.0, 196.0, 67.0)
-CAM_LENS = 16.0
+# Round 6: framed like References/ST02_月牙泉/R4_b - high over the south-east shore (70 m above
+# the ground, 71 m above the water), looking north-west down over the crescent to the temple
+# cluster and its three-tier tower, with the long ridge behind and sky above; afternoon sun
+# (phase 4). The two candidates standing on the ridge itself only saw their own slope, and
+# there is no dune this high on the south-east shore.
+CAM_POS = (90.0, 40.0, 113.0)
+CAM_TARGET = (-50.0, 210.0, 60.0)
+CAM_LENS = 30.0
+HERO_PHASE = 4
 
 if __name__ == '__main__':
     x, y, z0, H, xs, ys = terrain()

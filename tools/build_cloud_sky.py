@@ -33,6 +33,10 @@ fac = N.new('ShaderNodeMath'); fac.name = 'Cloud sky factor'; fac.operation = 'M
 lvl = N.new('ShaderNodeValue'); lvl.name = 'Cloud sky level'; lvl.location = (0, 250)
 bs = N.new('ShaderNodeMath'); bs.name = 'Cloud sky strength by ray'; bs.operation = 'MULTIPLY'; bs.location = (150, 350)
 cm = N.new('ShaderNodeAddShader'); cm.name = 'Cloud sky add'; cm.location = (150, 550)
+cut = N.new('ShaderNodeValue'); cut.name = 'Cloud sky gradient cut'; cut.location = (0, 150)
+cf = N.new('ShaderNodeMath'); cf.name = 'Cloud sky cut by ray'; cf.operation = 'MULTIPLY'; cf.location = (150, 200)
+blk = N.new('ShaderNodeBackground'); blk.name = 'Cloud sky black'; blk.inputs['Strength'].default_value = 0.0; blk.location = (0, 600)
+dim = N.new('ShaderNodeMixShader'); dim.name = 'Cloud sky dim'; dim.location = (0, 750)
 L.new(tc.outputs['Generated'], mp.inputs['Vector']); L.new(mp.outputs['Vector'], env.inputs['Vector'])
 L.new(env.outputs['Color'], bg.inputs['Color'])
 L.new(lp.outputs['Is Camera Ray'], mx.inputs[0]); L.new(lp.outputs['Is Glossy Ray'], mx.inputs[1])
@@ -41,7 +45,11 @@ L.new(mx.outputs[0], fac.inputs[0]); L.new(on.outputs[0], fac.inputs[1])
 for l in list(mix.inputs[1].links):
     L.remove(l)
 # camera/glossy rays see Nishita + clouds; other rays see Nishita only (strength 0)
-L.new(add.outputs['Shader'], cm.inputs[0]); L.new(bg.outputs['Background'], cm.inputs[1])
+# round 6: camera/glossy rays see the gradient dimmed by 'gradient cut' plus the clouds, so the
+# clouds replace part of the haze instead of only brightening it (they were lost at 01/08)
+L.new(fac.outputs[0], cf.inputs[0]); L.new(cut.outputs[0], cf.inputs[1]); L.new(cf.outputs[0], dim.inputs['Fac'])
+L.new(add.outputs['Shader'], dim.inputs[1]); L.new(blk.outputs['Background'], dim.inputs[2])
+L.new(dim.outputs['Shader'], cm.inputs[0]); L.new(bg.outputs['Background'], cm.inputs[1])
 L.new(fac.outputs[0], bs.inputs[0]); L.new(lvl.outputs[0], bs.inputs[1]); L.new(bs.outputs[0], bg.inputs['Strength'])
 L.new(cm.outputs['Shader'], mix.inputs[1])
 

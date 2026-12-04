@@ -18,5 +18,38 @@
     "url": "https://www.flickr.com/photos/79721788@N00/26763796808",
     "license_url": "https://creativecommons.org/licenses/by/2.0/",
     "use": "浦江西岸 · 海关钟楼与相邻立面"
+  },
+  {
+    "station": "ST07_上海",
+    "title": "Pudong skyline at dusk.jpg",
+    "file": "R4_a.jpg",
+    "author": "Lloyd Tudor",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pudong_skyline_at_dusk.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "use": "陆家嘴天际线 · 黄昏蓝调、稀疏暖色亮窗",
+    "round": 4
+  },
+  {
+    "station": "ST07_上海",
+    "title": "Incoming trouble - Flickr - Christian Gloor.jpg",
+    "file": "R4_b.jpg",
+    "author": "Christian Gloor from Wakatobi Dive Resort, Indonesia",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Incoming_trouble_-_Flickr_-_Christian_Gloor.jpg",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "use": "外滩看浦东 · 江面宽度与天际线高度",
+    "round": 4
+  },
+  {
+    "station": "ST07_上海",
+    "title": "Tourists photographing Lujiazui from the Bund, 2013.jpg",
+    "file": "R4_c.jpg",
+    "author": "Daniel Case",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Tourists_photographing_Lujiazui_from_the_Bund,_2013.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "use": "外滩栏杆前景 · 尺度",
+    "round": 4
   }
 ]

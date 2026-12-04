@@ -141,13 +141,13 @@ export async function stationGround(ktx, tex, station, base, meta, origin) {
     const g = await (await fetch(new URL('ground/ground.json', base))).json();
     const load = (k) => ktx.loadAsync(new URL('ground/' + g.maps[k].file, base).href);
     const [col, nor] = await Promise.all([load('Image Texture'), load('Image Texture.001')]);
-    for (const t of [col, nor]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
+    for (const t of [col, nor]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.userData.shared = true; }
     col.colorSpace = T.SRGBColorSpace; nor.colorSpace = T.NoColorSpace;
     return groundMaterial(tex, { name: '鸣沙山 · 米色风成沙', sand: { col, nor, centre: [origin[0] - 30, origin[1] + 150], r0: 420, r1: 650 } });
   }
   if (meta.terrain_color) {
     const map = await new T.TextureLoader().loadAsync(new URL(meta.terrain_color.file, base).href);
-    map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+    map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.userData.shared = true;
     const L = meta.terrain_color;
     return groundMaterial(tex, { name: 'Färlev · 牧草和碎石路', overlay: { map, rect: [origin[0] + L.xy_min[0], origin[1] + L.xy_min[1], L.xy_size[0], L.xy_size[1]], fade: 60 } });
   }

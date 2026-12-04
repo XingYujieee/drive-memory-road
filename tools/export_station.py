@@ -46,6 +46,21 @@ def gltf_principled_output(objs):
    if m.library:m=m.make_local();nt=m.node_tree;out=next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL' and n.is_active_output);p=nt.nodes['Principled BSDF']
    for l in list(out.inputs['Surface'].links):nt.links.remove(l)
    nt.links.new(p.outputs['BSDF'],out.inputs['Surface'])
+def gltf_object_materials(objs):
+ """Session-only: the glTF exporter writes a mesh's data materials and ignores object-linked
+ slots, so objects that override their material per object (round 6: ST07's cool glass, washes,
+ LED facades and landmark facades) were exported with the old mesh material. Give each such object
+ its own copy of the mesh carrying the materials it renders with."""
+ n=0
+ for o in objs:
+  if o.type!='MESH' or not any(s.link=='OBJECT' and s.material for s in o.material_slots):continue
+  mats=[s.material for s in o.material_slots]
+  o.data=o.data.copy()
+  for i,s in enumerate(o.material_slots):
+   if s.link=='OBJECT':s.link='DATA'
+   if mats[i] is not None:o.data.materials[i]=mats[i]
+  n+=1
+ if n:print('export: object-linked materials baked into',n,'mesh copies')
 def gltf_runtime_emissive(objs):
  """Session-only: a material may carry 'gltf_emissive_image' (an image name) and
  'gltf_emissive_strength'. That image is wired to Emission with the same UV transform as the
@@ -66,6 +81,7 @@ def export(key,out):
  from mathutils import Vector
  r=getstation(key);s=bpy.context.scene
  root=bpy.data.collections[r['collection']];obs=list(root.all_objects);items=[];lights=[];interact=[];audio=[];cameras=[]
+ gltf_object_materials(obs)
  tiers={};dist=[]
  for o in obs:
   p=list(o.matrix_world.translation)

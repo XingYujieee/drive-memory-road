@@ -18,5 +18,38 @@
     "url": "https://commons.wikimedia.org/wiki/File:Mingyue_Pavilion_(41182203394).jpg",
     "license_url": "https://creativecommons.org/licenses/by/2.0",
     "use": "鸣月阁 · 沙脊从屋后掠过"
+  },
+  {
+    "station": "ST02_月牙泉",
+    "title": "Crescent Lake from the Singing Sand Dunes (20230918101214).jpg",
+    "file": "R4_a.jpg",
+    "author": "N509FZ",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Crescent_Lake_from_the_Singing_Sand_Dunes_(20230918101214).jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "use": "沙脊俯瞰 · 新月湖形与两角",
+    "round": 4
+  },
+  {
+    "station": "ST02_月牙泉",
+    "title": "China-Crescent-Lake.jpg",
+    "file": "R4_b.jpg",
+    "author": "Alex Kwok",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:China-Crescent-Lake.jpg",
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "use": "湖岸芦苇与鸣月阁",
+    "round": 4
+  },
+  {
+    "station": "ST02_月牙泉",
+    "title": "Crescent Moon Lake (23343965964).jpg",
+    "file": "R4_c.jpg",
+    "author": "Laika ac from UK",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Crescent_Moon_Lake_(23343965964).jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "use": "湖与身后沙山",
+    "round": 4
   }
 ]

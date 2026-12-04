@@ -35,6 +35,7 @@ import numpy as np
 from mathutils import Vector
 
 D = Path(__file__).resolve().parents[1]
+Z_RANGE = next(s for s in __import__('json').loads((D / 'world_manifest.json').read_text())['stations'] if s['id'] == 'ST02')['detail_height']['z_range_m']
 DETAIL = '鸣沙山 · 蜿蜒沙脊与月牙湖盆'
 LAKE = '月牙泉 · 真实湖盆水面'
 PAVILION = '泉畔木楼 · 两层攒檐'
@@ -42,11 +43,13 @@ W0 = 42.26                                # water level (station metres)
 LAKE_CX, LAKE_YN = -30.0, 163.0           # lake centre x, northernmost (far) shore y
 LEN, WID, SAG = 218.0, 54.0, 40.0
 PAV_XY = (-30.0, 184.0)
-# Hero ridge: climbs from just behind the pavilion away from the camera to a 102 m peak
-# (60 m above the water), then turns east along the patch's north side. Windward
-# (12.5 deg) on its west/north side, slip face (32 deg) on its east/south side.
-CREST = [(-62, 198, 49), (-53, 218, 59), (-42, 237, 71), (-30, 253, 83), (-15, 268, 94),
-         (4, 280, 102), (38, 286, 97), (88, 284, 85), (148, 280, 71), (190, 278, 62)]
+# Hero ridge (round 4): a sinuous crest across the whole patch, 296 +- 40 m north. Its profile
+# has sharp peaks about every 170 m and concave saddles between (101-137 m, 60-95 m above the
+# water, the relief of the dunes that ring the real lake). The west end tapers into the old
+# dunes; the east end stays high, which keeps ST03's slopes behind it from camera 02. The
+# 32 deg slip face falls south toward the lake and reaches the pavilion's bank; the
+# 12.5 deg windward face is behind. The crest line is the skyline of camera 02.
+CREST = [(-262, 296.4, 48.0), (-247, 284.2, 51.4), (-232, 275.3, 62.0), (-216, 270.7, 80.0), (-201, 270.2, 94.8), (-186, 272.6, 103.7), (-171, 275.5, 108.4), (-156, 277.1, 108.7), (-140, 276.2, 105.9), (-125, 273.1, 103.8), (-110, 269.2, 102.4), (-95, 266.7, 102.6), (-80, 267.7, 105.7), (-64, 273.2, 112.3), (-49, 283.1, 122.5), (-34, 295.8, 126.5), (-19, 308.6, 119.2), (-4, 319.1, 114.5), (12, 325.3, 112.1), (27, 326.8, 111.3), (42, 324.5, 110.8), (57, 320.3, 109.9), (72, 316.4, 109.1), (88, 314.6, 109.5), (103, 315.2, 112.4), (118, 317.6, 118.5), (133, 319.9, 127.1), (148, 319.9, 116.4), (164, 316.0, 109.1), (179, 307.7, 105.6), (194, 296.0, 105.0)]
 SLIP, WIND = math.tan(math.radians(32.0)), math.tan(math.radians(12.5))
 FEATHER = 30.0
 
@@ -155,7 +158,7 @@ def terrain():
     we = np.clip(edge / FEATHER, 0, 1) ** 1.5
     we = we * np.clip((y - 20) / 12, 0, 1)                         # keep the through-road ground
     H = z0 * (1 - we) + H * we
-    H = np.clip(H, 35.6, 103.9)                                   # runtime heightmap z_range
+    H = np.clip(H, Z_RANGE[0] + 0.1, Z_RANGE[1] - 0.1)             # runtime heightmap z_range
     # Trodden tracks: the camel trail to the west horn and the climbers' path along the
     # crest (one metre to the windward side). 'trail' (0..1) darkens the sand material.
     tr = np.zeros_like(H)
@@ -304,9 +307,14 @@ def camera():
 
 
 CAMEL_TRAIL = [(-58, 18), (-66, 28), (-80, 46), (-98, 68), (-118, 90)]
-CAM_POS = (-30.0, -20.0, 85.0)
-CAM_TARGET = (-27.0, 220.0, 25.2)          # 14 degrees down: the through-road stays below frame
-CAM_LENS = 18.0
+# Round 4: 36 m above the water (round 3: 42 m), over the through-road so the road lies
+# below the frame, looking north 5 deg down with a 16 mm lens: both horns (96 m away) fit,
+# the inner shore reads concave, and the sinuous crest (+9 deg) is the skyline with the low
+# sun just behind it. The Danxia props fall behind the camera; the ST03 slopes fall just
+# outside the right edge.
+CAM_POS = (-30.0, 0.0, 78.0)
+CAM_TARGET = (-74.0, 196.0, 67.0)
+CAM_LENS = 16.0
 
 if __name__ == '__main__':
     x, y, z0, H, xs, ys = terrain()

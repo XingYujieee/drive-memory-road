@@ -46,6 +46,21 @@ def gltf_principled_output(objs):
    if m.library:m=m.make_local();nt=m.node_tree;out=next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL' and n.is_active_output);p=nt.nodes['Principled BSDF']
    for l in list(out.inputs['Surface'].links):nt.links.remove(l)
    nt.links.new(p.outputs['BSDF'],out.inputs['Surface'])
+def gltf_runtime_emissive(objs):
+ """Session-only: a material may carry 'gltf_emissive_image' (an image name) and
+ 'gltf_emissive_strength'. That image is wired to Emission with the same UV transform as the
+ base colour, so the web build shows a baked effect (e.g. a lake's sky reflection) that the
+ Blender render gets physically."""
+ import bpy
+ mats={s.material for o in objs for s in o.material_slots if s.material and s.material.get('gltf_emissive_image')}
+ for m in mats:
+  if m.library:m=m.make_local()
+  nt=m.node_tree;b=nt.nodes.get('Principled BSDF');img=bpy.data.images.get(m['gltf_emissive_image'])
+  base=b.inputs['Base Color'].links[0].from_node if b and b.inputs['Base Color'].is_linked else None
+  if not(img and base and base.type=='TEX_IMAGE'):continue
+  t=nt.nodes.new('ShaderNodeTexImage');t.image=img;t.extension=base.extension
+  if base.inputs['Vector'].is_linked:nt.links.new(base.inputs['Vector'].links[0].from_socket,t.inputs['Vector'])
+  nt.links.new(t.outputs['Color'],b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=float(m.get('gltf_emissive_strength',1.0))
 def export(key,out):
  import bpy
  from mathutils import Vector
@@ -77,6 +92,7 @@ def export(key,out):
    js=json.dumps({'asset':{'version':'2.0'},'scene':0,'scenes':[{'name':key}]}).encode();js+=b' '*(-len(js)%4);(out/name).write_bytes(struct.pack('<4sIIII',b'glTF',2,20+len(js),len(js),0x4e4f534a)+js)
  gltf_safe_materials(tiers)
  gltf_principled_output(tiers)
+ gltf_runtime_emissive(tiers)
  gl('near.raw.glb')
  prototypes=json.loads((D/'shared/prototypes.json').read_text());trees=[o for o in tiers if o.get('species')]
  if trees:

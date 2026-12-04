@@ -117,7 +117,28 @@ def reeds():
     o.modifiers.new('芦苇带', 'NODES').node_group = g
 
 
-TREES = [(-22, 7), (-15, 13), (-7, 17), (11, 15), (19, 9), (27, 3), (-31, -1), (34, -6), (-44, -9)]
+def tree_spots(rng):
+    """Organic groves: 7 clusters of 3-7 poplars along the shore, spaced 2-9 m within a cluster,
+    kept off wet ground and 13 m clear of the pavilion; a few strays on the near shore."""
+    pts = []
+    for t in (0.06, 0.18, 0.33, 0.48, 0.60, 0.78, 0.93):
+        th = C.TW + t * (C.TE - C.TW); half = C.width(t) / 2
+        out = rng.uniform(9, 22)
+        c = C.CC + (C.RC + half + out) * np.array([math.cos(th), math.sin(th)])
+        for _ in range(rng.randint(3, 7)):
+            a = rng.uniform(0, 2 * math.pi); r = rng.uniform(2, 9)
+            pts.append((c[0] + r * math.cos(a), c[1] + r * math.sin(a)))
+    for _ in range(5):
+        t = rng.uniform(0.15, 0.85); th = C.TW + t * (C.TE - C.TW); half = C.width(t) / 2
+        c = C.CC + (C.RC - half - rng.uniform(6, 14)) * np.array([math.cos(th), math.sin(th)])
+        pts.append(tuple(c))
+    keep = []
+    for x, y in pts:
+        if C.lake_sdf(np.array([x]), np.array([y]))[0] < 3: continue
+        if math.hypot(x - C.PAV_XY[0], y - C.PAV_XY[1]) < 13: continue
+        if any(math.hypot(x - u, y - v) < 2.5 for u, v in keep): continue
+        keep.append((x, y))
+    return keep
 
 
 def trees():
@@ -130,17 +151,16 @@ def trees():
     bm = __import__('bmesh').new(); bm.from_mesh(terrain.data); bm.transform(terrain.matrix_world)
     bvh = BVHTree.FromBMesh(bm); bm.free()
     rng = random.Random(77); veg = bpy.data.collections['veg']
-    for k, (dx, dy) in enumerate(TREES):
-        x, y = C.PAV_XY[0] + dx, C.PAV_XY[1] + dy
-        assert C.lake_sdf(np.array([x]), np.array([y]))[0] > 3, (x, y)
+    spots = tree_spots(rng)
+    for k, (x, y) in enumerate(spots):
         hit = bvh.ray_cast(Vector((x, y, 500)), Vector((0, 0, -1)), 1000)
-        v = k % 3
+        v = rng.randrange(3)
         o = bpy.data.objects.new(f'poplar / oasis {k:02d}', meshes[f'poplar__v{v}'])
         o.location = (x, y, hit[0].z - 0.2); o.rotation_euler.z = rng.uniform(0, 6.283)
-        s = rng.uniform(0.82, 1.05); o.scale = (s, s, s)
+        s = rng.uniform(0.7, 1.15); o.scale = (s, s, s * rng.uniform(0.9, 1.1))
         o['species'] = 'poplar'; o['variant'] = v
         veg.objects.link(o)
-    print('ST02 oasis trees', len(TREES))
+    print('ST02 oasis trees', len(spots))
 
 
 SAND = (0.48, 0.341, 0.203, 1.0)          # stage-1 鸣沙山 colour, kept as the base

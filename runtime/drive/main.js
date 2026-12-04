@@ -14,6 +14,8 @@ import { b2t } from './util.js';
 import { SkyOcclusion, patchOcclusion, OCC } from './occlusion.js';
 import { createPhysics } from './physics.js';
 import { Driver } from './drive.js';
+import { Roadside } from './land.js';
+import { Memories } from './memories.js';
 
 const qs = new URLSearchParams(location.search);
 const mobile = qs.get('q') ? qs.get('q') === 'low' : matchMedia('(pointer: coarse)').matches;
@@ -42,7 +44,10 @@ const CUTS = mobile ? { ST01: { carpetNear: 8, carpetFar: 30, carpetCap: 0.3, de
 const world = await new World(scene, renderer, { csm, mobile, cuts: CUTS }).init(sky.meta.emission_by_phase);
 const water = new Water(scene, renderer, world, { scale: Q.reflect });
 world.camera = camera;
-window.__drive = { ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+const roadside = new Roadside(scene, world.land, world, world.scrubProtos, { mobile });
+let paused = false;
+const memories = await new Memories().init(world.routes, (p) => { paused = p; });
+window.__drive = { get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
     const tex = new Set(), geo = new Set(); let t = 0, g = 0;
@@ -174,7 +179,7 @@ renderer.setAnimationLoop(async (t) => {
   if (driving) {
     // hold the car until the ground under it has colliders
     const p = physics.car.pose(1).p;
-    if (!carReady) {
+    if (!carReady && !driver.frozen) {
       // hold the car until the station it stands in has its colliders (route ribbons run under station terrain)
       const near = world.nearest(p).entry?.r.id;
       if (physics.stations.has(near) && (spawn || qs.has('auto'))) {
@@ -184,10 +189,12 @@ renderer.setAnimationLoop(async (t) => {
         if (g !== null) { physics.car.place(at.x, g + 1.2, at.z, yaw); carReady = true; }
       }
     }
-    if (carReady) driver.update(dt, { auto: qs.has('auto') });
+    if ((carReady || driver.frozen) && !paused) driver.update(dt, { auto: qs.has('auto') });
+    { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
   }
   if (controls.enabled) controls.update();
   world.tick(camera);
+  if (!(hero?.type === 'ORTHO')) roadside.update(driving ? physics.car.pose(1).p : camera.position);
   csm.update();
   if (!(hero?.type === 'ORTHO')) occ.update(camera.position);
   water.update(view, scene);

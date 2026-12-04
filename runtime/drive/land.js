@@ -92,7 +92,10 @@ export class Land {
     const free = this.free(x, y), out = this.outside(x, y); if (free < 0.002 && out < 0.002) return h;
     const r = this.road(x, y); if (free < 0.002 && r.d > 18) return h;
     let z = h + (free > 0.002 ? this.relief(x, y, this.aridity(x, y)) * free * sm(12, 60, r.d) : 0);
-    const bed = (1 - sm(4, 18, r.d)) * out;              // the road bed: also under kept trees beside the road, not in cores
+    // the road bed: also under kept trees beside the road, not in cores. Its width grows with the cut or fill
+    // depth so the bank is at most ~1:2.5 (a fixed 14 m blend left 40 deg faceted walls where the route
+    // runs through a hill)
+    const dz = Math.abs(r.z - 0.15 - z), bed = (1 - sm(4, 4 + Math.max(14, 2.5 * dz), r.d)) * out;
     return z + (r.z - 0.15 - z) * bed;
   }
 }

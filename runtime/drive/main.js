@@ -6,7 +6,9 @@
    Round 9: driving, the look follows the room the car is in (rooms.js: phase, palette, haze); ?nohaze
    and ?nobanks switch off the room haze and the pass fog banks.
    Round 10: the drive opens with the intro (intro.js, 'The Drop'), which is also the loading screen:
-   ?intro=full|short|off. */
+   ?intro=full|short|off.
+   Round 11: on a road the light changes along the whole road between two stations (rooms.js), through dusk where the
+   step is large; ?view=x,y,z,tx,ty,tz[,fov] holds a free camera (Blender metres) for range and aerial checks. */
 import * as T from 'three';
 import { CSM } from 'three/addons/csm/CSM.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -18,7 +20,7 @@ import { b2t, json } from './util.js';
 import { SkyOcclusion, patchOcclusion, OCC } from './occlusion.js';
 import { createPhysics } from './physics.js';
 import { Driver } from './drive.js';
-import { Roadside } from './land.js';
+import { Roadside, RangeVeg } from './land.js';
 import { Memories } from './memories.js';
 import { Rooms, REGION, setSkyTable } from './rooms.js';
 import { Intro, patchIntro, introMode } from './intro.js';
@@ -56,6 +58,9 @@ await world.warmGrounds(camera);
 // rest of the page starts (their first hitches land on the black screen, not in the sky shot)
 if (!qs.has('cam') && introMode(qs) !== 'off') world.update(b2t((await json(new URL('./intro/timeline.json', import.meta.url))).land.at));
 const roadside = new Roadside(scene, world.land, world, world.scrubProtos, { mobile });
+const rangeVeg = new RangeVeg(scene, world.land, world, { mobile });                // round 11: the ranges' regional cover
+// their shaders now (with the scene's lights), not on the frame a first tree or rock appears (a phone stalled ~60-180 ms)
+try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
 window.__drive = { get look() { return look; }, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
@@ -93,29 +98,51 @@ const lerp = (a, b, t) => a + (b - a) * t, lerp3 = (a, b, t) => a.map((v, k) => 
 /* The light, sky, haze and grade. Hero cameras (?cam): the camera's hero phase, no regional palette.
    Driving (round 9): the region of the room the car is in, blended with the next room over ±45 m at the
    pass (inside the fog bank), so each place keeps its own time of day and palette. */
-let destAt = null, dest = null;
+let destAt = null, dest = null, rampKey = null, rampT = 0, frameDt = 0;
+const PROF = qs.has('prof');                                        // ?prof: per-part times of frames over 30 ms of CPU (window.__prof)
+const PHASE_VIA = { '4>5': 2, '5>4': 2 };                         // afternoon ↔ blue hour through dusk
+/** the light (sun colour x energy, ambient) of the region blend A → B at t, for the veils (rooms.js) */
+function regionLight(a, b, t) {
+  const A = REGION[a], B = REGION[b]; let pa = A.phase, pb = B.phase, tp = t; const mid = PHASE_VIA[pa + '>' + pb];
+  if (mid !== undefined) { if (t < 0.5) { pb = mid; tp = t * 2; } else { pa = mid; tp = (t - 0.5) * 2; } }
+  const L = sky.lightOf(pa, pb, tp), f = lerp3(A.fogTint, B.fogTint, t);
+  return L ? { sun: L.sun.map((v, k) => v * f[k]), amb: L.amb.map((v, k) => v * f[k]) } : { sun: [0, 0, 0], amb: [0, 0, 0] };
+}
 async function applyPhase(ix, at, { region = false, air = true } = {}) {
   const b = [at.x, -at.z];
   if (region && physics && (!destAt || Math.hypot(destAt[0] - b[0], destAt[1] - b[1]) > 5)) {      // the station the road ahead leads to
     const f = physics.car.forward(); dest = rooms.destination(b[0], b[1], f[0], -f[2]); destAt = b;
   }
   // the intro's overview sees every station from above: no room haze, no pass banks (air = false)
-  const r = rooms.update(b[0], b[1], at.y, { haze: air && region && !qs.has('nohaze'), banks: air && region && !qs.has('nobanks'), dest: region ? dest : null });
+  const r = rooms.update(b[0], b[1], at.y, { haze: air && region && !qs.has('nohaze'), banks: air && region && !qs.has('nobanks'), dest: region ? dest : null, light: regionLight });
   let A = { phase: ix, wb: [1, 1, 1], sat: 1, ev: 0, fogTint: [1, 1, 1], fogExt: 1, clouds: 1 }, B = A, t = 0;
-  if (region) { A = REGION[r.A]; B = REGION[r.B]; t = r.t; if (qs.has('phase')) A = B = { ...A, phase: ix }; }
-  const pa = A.phase, pb = B.phase, P = sky.meta.phases;
+  if (region) {
+    // round 11: on a road, the change runs along the whole road between the two stations (eased over ~1.5 s
+    // when the road or direction changes); off the roads, across the boundary as in round 9
+    let ra = r.A, rb = r.B, rt = r.t;
+    if (r.road) { ra = r.road.A; rb = r.road.B; rt = r.road.t; }
+    if (ra > rb) { [ra, rb] = [rb, ra]; rt = 1 - rt; }               // a fixed order, so the easing never jumps when the sides swap
+    if (rampKey !== ra + rb) { rampKey = ra + rb; rampT = rt; } else rampT += (rt - rampT) * Math.min(1, frameDt * 2.5);
+    A = REGION[ra]; B = REGION[rb]; t = rampT;
+    if (qs.has('phase')) A = B = { ...A, phase: ix };
+    look = { A: ra, B: rb, t };
+  }
+  let pa = A.phase, pb = B.phase, tp = t; const P = sky.meta.phases;
+  // a large step in the day goes through the phase between (afternoon → dusk → blue hour: the sun sets on the way)
+  const mid = PHASE_VIA[pa + '>' + pb];
+  if (mid !== undefined) { if (t < 0.5) { pb = mid; tp = t * 2; } else { pa = mid; tp = (t - 0.5) * 2; } }
   // Blender's ST04 dusk: within 100-310 m of the Beijing point the sky is replaced and the fog thinned
-  const dB = at.distanceTo(ST04), dusk = (pa === 2 ? 1 - t : 0) + (pb === 2 ? t : 0), bj = T.MathUtils.clamp((310 - dB) / 210, 0, 1) * dusk;
-  await sky.setBlend(pa, pb, t, { beijing: bj, fogScale: qs.has('nofog') ? 0 : 1 - 0.85 * bj,
+  const dB = at.distanceTo(ST04), dusk = (pa === 2 ? 1 - tp : 0) + (pb === 2 ? tp : 0), bj = T.MathUtils.clamp((310 - dB) / 210, 0, 1) * dusk;
+  await sky.setBlend(pa, pb, tp, { beijing: bj, fogScale: qs.has('nofog') ? 0 : 1 - 0.85 * bj,
     fogTint: lerp3(A.fogTint, B.fogTint, t), fogExt: lerp(A.fogExt, B.fogExt, t), clouds: lerp(A.clouds, B.clouds, t) });
   const sd = sky.threeSunDir();
   csm.lightDirection.copy(sd).negate();
   for (const l of csm.lights) { l.color.copy(sky.sun.col); l.intensity = sky.sun.energy; }
-  world.setPhase(pa, pb, t);
-  phase = t < 0.5 ? pa : pb;
-  look = { A: r.A, B: r.B, t: +t.toFixed(2), phases: [pa, pb], dest };
+  world.setPhase(pa, pb, tp);
+  phase = tp < 0.5 ? pa : pb;
+  look = { A: region ? look.A : r.A, B: region ? look.B : r.B, t: +t.toFixed(2), phases: [pa, pb, +tp.toFixed(2)], dest, road: r.road?.route ?? null };
   // phases.json exposures already include the global grade offset
-  R.setGrade(lerp(P[pa].grade.exposure, P[pb].grade.exposure, t) + lerp(A.ev, B.ev, t), 'global', lerp3(A.wb, B.wb, t), lerp(A.sat, B.sat, t));
+  R.setGrade(lerp(P[pa].grade.exposure, P[pb].grade.exposure, tp) + lerp(A.ev, B.ev, t), 'global', lerp3(A.wb, B.wb, t), lerp(A.sat, B.sat, t));
 }
 
 function resize() {
@@ -180,7 +207,11 @@ if (hero?.type === 'ORTHO') {
 }
 if (driving) for (const ix of new Set([...Object.values(REGION).map((g) => g.phase), ...(qs.has('phase') ? [Number(qs.get('phase'))] : [])]))   // every region's sky, behind the title
   await setSkyTable(ix, (await sky.prepare(ix)).tab);
-const mode = driving ? introMode(qs) : 'off';
+// ?view=x,y,z,tx,ty,tz[,fov] (Blender world m): a free still camera over the drive (range and aerial checks); the
+// world streams and the region's look follow the camera
+const view11 = driving && qs.get('view') ? (() => { const v = qs.get('view').split(',').map(Number); return { at: b2t(v.slice(0, 3)), look: b2t(v.slice(3, 6)), fov: v[6] || 50 }; })() : null;
+if (view11) { focus = () => view11.at; driver.frozen = true; if (qs.has('viewlod')) world.forceLod = Number(qs.get('viewlod')); }
+const mode = driving && !view11 ? introMode(qs) : 'off';
 const intro = mode === 'off' ? null : new Intro({ R, scene, camera, renderer, world, driver, physics, sky, csm, water, memories, mobile, qs, mode });
 window.__drive.intro = intro;
 if (intro) { await intro.load(); focus = () => (intro.done ? physics.car.pose(1).p : intro.focus()); hud.style.visibility = qs.has('stats') ? '' : 'hidden'; }
@@ -192,7 +223,8 @@ if (!intro) overlay?.classList.add('is-plain');
 let lastSig = '', lastStream = 0, frames = 0, tAcc = 0, cpuAcc = 0, fps = 0, settled = 0;
 const clock = new T.Timer();
 renderer.setAnimationLoop(async (t) => {
-  clock.update(t); let dt = clock.getDelta(); const c0 = performance.now();
+  clock.update(t); let dt = clock.getDelta(); const c0 = performance.now(); frameDt = dt;
+  const PT = PROF ? { t0: c0 } : null, mark = PROF ? (k) => { const n = performance.now(); PT[k] = +(n - (PT.last ?? c0)).toFixed(1); PT.last = n; } : () => {};
   if (intro?.manual && !intro.done) dt = intro.takeStep();            // frame-exact capture
   if (t - lastStream > 400) {
     lastStream = t;
@@ -223,17 +255,24 @@ renderer.setAnimationLoop(async (t) => {
     }
     const introHolds = intro && !intro.done && !intro.handed;          // the intro moves the car until touchdown
     if (!introHolds && (carReady || driver.frozen) && !paused && (window.__drive.ready || driver.frozen || intro?.handed)) driver.update(dt, { auto: qs.has('auto') });
-    if (!intro || intro.done) { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
+    if ((!intro || intro.done) && !view11) { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
   }
-  if (driving) await applyPhase(Number(qs.get('phase') ?? 2), intro && !intro.done ? intro.focus() : physics.car.pose(1).p, { region: true, air: !intro || intro.done });   // the room the car is in
+  mark('stream+drive');
+  if (driving) await applyPhase(Number(qs.get('phase') ?? 2), view11 ? view11.at : intro && !intro.done ? intro.focus() : physics.car.pose(1).p, { region: true, air: !intro || intro.done });   // the room the car is in
+  if (view11) { camera.position.copy(view11.at); camera.lookAt(view11.look); camera.fov = view11.fov; camera.updateProjectionMatrix(); }
   if (intro && !intro.done) intro.update(dt, true);
+  mark('phase+intro');
   if (controls.enabled) controls.update();
-  world.tick(camera);
+  world.tick(camera); mark('carpets');
   if (!(hero?.type === 'ORTHO')) roadside.update(driving ? focus() : camera.position);
+  mark('roadside');
+  if (!(hero?.type === 'ORTHO')) rangeVeg.update(driving ? focus() : camera.position); mark('rangeveg');
   csm.update();
-  if (!(hero?.type === 'ORTHO')) occ.update(camera.position);
+  if (!(hero?.type === 'ORTHO') && !qs.has('noocc')) occ.update(camera.position);
   water.update(view, scene);
-  R.render(scene, qs.has('reflview') ? water.cam : view);
+  mark('csm+occ+water');
+  R.render(scene, qs.has('reflview') ? water.cam : view); mark('render');
+  if (PROF && performance.now() - c0 > 30) (window.__prof ??= []).push({ at: Math.round(c0), total: +(performance.now() - c0).toFixed(1), ...PT, t0: undefined, last: undefined });
   frames++; tAcc += dt; cpuAcc += performance.now() - c0;
   if (tAcc > 1) {
     fps = frames / tAcc;

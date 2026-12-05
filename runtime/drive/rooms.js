@@ -2,8 +2,9 @@
    the roads leave it through a gorge. Baked by the round-9 terrain tools into terrain/:
      rooms.png       8 m: R nearest room (index x 36), G the room across the nearest boundary, B distance
                      to that boundary (2 m units)
-     roomatlas.png   16 m, three tiles: how far a point lies outside each room (8 m units; rooms 1-4,
-                     rooms 5-7) and the region's ground tint (x 0.5, A red-rock share of the cliffs);
+     roomatlas.png   16 m, four tiles: how far a point lies outside each room (8 m units; rooms 1-4,
+                     rooms 5-7), the region's ground tint (x 0.5, A red-rock share of the cliffs) and (round 11) the
+                     ranges' long shadows for the noon / dusk / afternoon suns;
                      one texture so the ground shaders stay within 16 texture units
      region.png      the region tile alone, for the roadside scatter (CPU)
    At load 16 rows are appended to the atlas: per phase, the sky as drawn (48 azimuths x 16 elevations,
@@ -14,7 +15,11 @@
        the light, the sky and the grade: each region keeps its own phase of the sun clock and palette
      · drives the room haze (glsl.js roomHaze): what the ranges cannot hide fades out beyond the room and
        the room the road leads to (fallback where terrain cannot block: the 400-630 m Pudong towers)
-     · places a fog bank where each road crosses a boundary; the two nearest are drawn */
+     · places a fog bank where each road crosses a boundary; the two nearest are drawn
+   Round 11: on a road the change from one station's light to the next runs along the whole road between the two
+   station cores (not ±45 m at the pass), through an intermediate phase where the step is large (afternoon → dusk →
+   blue hour into Shanghai: dusk falls as you drive); the veils are short along the road and wide across it, each
+   half lit by the light on its side (glsl.js banks) */
 import * as T from 'three';
 import { decodePNG, json } from './util.js';
 import { AIRU } from './sky.js';
@@ -34,9 +39,12 @@ export const REGION = {
   ST06: { phase: 2, wb: [1.10, 0.98, 0.80], sat: 1.08, ev: 0.05, fogTint: [1.12, 0.94, 0.74], fogExt: 1.4, clouds: 0.6 },   // Egypt: hot amber
   ST07: { phase: 5, wb: [0.94, 0.98, 1.08], sat: 1.00, ev: 0.00, fogTint: [0.90, 0.96, 1.10], fogExt: 1.2, clouds: 1.0 },   // Shanghai: blue hour
 };
-export const BLEND_M = 45;              // half-width of the change at a pass
+export const BLEND_M = 45;              // half-width of the change at a pass (off the roads)
 const HAZE = { k: 0.011, m: 120 };       // room haze: extinction per metre (growing with distance) beyond 120 m outside the room
-const BANK = { rho: 0.0075, s: [48, 48, 11], lift: 2, near: 650, far: 950 };   // a ground-hugging veil: straight through ~0.4 transmittance, 20 m inside ~0.86
+// round 11: a short veil across the pass: 20 m along the road, 60 m across, 9 m deep (straight through ~0.55 transmittance)
+const BANK = { rho: 0.012, s: [20, 60, 9], lift: 2, near: 650, far: 950 };
+/** the region change along a road: smoothstep over the road between its two station cores (s0 → s1 m) */
+const RAMP = { s0: 40, s1: 60 };
 
 function dataTexture(img) {
   const t = new T.DataTexture(new Uint8Array(img.data.buffer, img.data.byteOffset, img.data.length), img.w, img.h, T.RGBAFormat, T.UnsignedByteType);
@@ -79,11 +87,18 @@ export class Rooms {
     AIRU.bankS.value.set(...BANK.s);
     // fog banks: where a road crosses from one room into the next
     this.banks = [];
-    for (const r of routes) {
-      let last = null;
-      for (const p of r.points) {
-        const q = this.cell(p[0], p[1]);
-        if (last !== null && q.i !== last && !this.banks.some((b) => Math.hypot(b.x - p[0], b.y - p[1]) < 150)) this.banks.push({ x: p[0], y: p[1], z: p[2] + BANK.lift, route: r.id, from: this.ids[last], to: this.ids[q.i] });
+    // per route: arc length at each point, its length, and where it crosses into the next room
+    this.R = routes.map((r) => { const acc = [0]; for (let i = 1; i < r.points.length; i++) acc.push(acc[i - 1] + Math.hypot(r.points[i][0] - r.points[i - 1][0], r.points[i][1] - r.points[i - 1][1]));
+      const [A, B] = r.id.split('_'); return { r, acc, L: acc.at(-1), A, B, cross: null }; });
+    for (const R of this.R) {
+      const r = R.r; let last = null;
+      for (let i = 0; i < r.points.length; i++) {
+        const p = r.points[i], q = this.cell(p[0], p[1]);
+        if (last !== null && q.i !== last && !this.banks.some((b) => Math.hypot(b.x - p[0], b.y - p[1]) < 150)) {
+          const a = r.points[Math.max(0, i - 3)], b = r.points[Math.min(r.points.length - 1, i + 3)];
+          this.banks.push({ x: p[0], y: p[1], z: p[2] + BANK.lift, route: r.id, from: this.ids[last], to: this.ids[q.i], heading: Math.atan2(b[1] - a[1], b[0] - a[0]), R });
+          R.cross ??= R.acc[i];
+        }
         last = q.i;
       }
     }
@@ -98,6 +113,20 @@ export class Rooms {
     const b = (B(0, 0) * (1 - u) * (1 - v) + B(1, 0) * u * (1 - v) + B(0, 1) * (1 - u) * v + B(1, 1) * u * v) * 2;
     return { i: Math.round(d[k] / 36), j: Math.round(d[k + 1] / 36), b };
   }
+  /** the road under (x, y): {R (route record), s (arc length m), d (distance m)} or null beyond 80 m */
+  locate(x, y) {
+    let best = null, bd = 80 * 80;
+    for (const R of this.R) { const P = R.r.points;
+      for (let i = 0; i < P.length - 1; i++) {
+        const [ax, ay] = P[i], [bx, by] = P[i + 1], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+        if (Math.abs(x - ax) > 90 && Math.abs(x - bx) > 90) continue;
+        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / L2)), d = (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2;
+        if (d < bd) { bd = d; best = { R, s: R.acc[i] + (R.acc[i + 1] - R.acc[i]) * t, d: Math.sqrt(d) }; }
+      } }
+    return best;
+  }
+  /** on a road: the region change runs over the whole road (A at its start, B at its end) */
+  rampAt(R, s) { return sm(RAMP.s0, R.L - RAMP.s1, s); }
   /** the camera's room a, the neighbour b and how far the change has gone (t, 0..0.5 on a's side) */
   at(x, y) {
     const c = this.cell(x, y), t = 0.5 - 0.5 * sm(0, BLEND_M, c.b);
@@ -120,8 +149,10 @@ export class Rooms {
     return (q[0] - p[0]) * hx + (q[1] - p[1]) * hy >= 0 ? B : A;
   }
   /** per frame: room-haze weights for the camera (and for the room its road leads to), the two nearest fog banks */
-  update(x, y, z, { haze = true, banks = true, dest = null } = {}) {
+  update(x, y, z, { haze = true, banks = true, dest = null, light = null } = {}) {
     const r = this.at(x, y), w = new Float32Array(8); w[r.a] += 1 - r.t; w[r.b] += r.t;
+    const on = this.locate(x, y);
+    if (on && on.d < 60) { r.road = { A: on.R.A, B: on.R.B, t: this.rampAt(on.R, on.s), s: on.s, route: on.R.r.id }; }
     AIRU.roomWA.value.set(w[0], w[1], w[2], w[3]); AIRU.roomWB.value.set(w[4], w[5], w[6], 0);
     const di = dest ? this.ids.indexOf(dest) : -1, v = di >= 0 ? new Float32Array(8) : w; if (di >= 0) v[di] = 1;
     AIRU.roomWC.value.set(v[0], v[1], v[2], v[3]); AIRU.roomWD.value.set(v[4], v[5], v[6], 0);
@@ -130,7 +161,11 @@ export class Rooms {
     const set = (u, i) => {
       const n = near[i];
       if (!n || !banks) { AIRU.bankRho.value.setComponent(i, 0); return; }
-      u.value.set(n.b.x, n.b.y, n.b.z, 1); AIRU.bankRho.value.setComponent(i, BANK.rho * sm(BANK.far, BANK.near, n.d));
+      u.value.set(n.b.x, n.b.y, n.b.z, n.b.heading); AIRU.bankRho.value.setComponent(i, BANK.rho * sm(BANK.far, BANK.near, n.d));
+      // each half of the veil in the light of its side of the pass (the light 150 m before and after the crest)
+      if (light) { const R = n.b.R, c = R.cross ?? R.L / 2;
+        const la = light(R.A, R.B, this.rampAt(R, c - 150)), lb = light(R.A, R.B, this.rampAt(R, c + 150));
+        AIRU.bankSun.value[2 * i].set(...la.sun); AIRU.bankAmb.value[2 * i].set(...la.amb); AIRU.bankSun.value[2 * i + 1].set(...lb.sun); AIRU.bankAmb.value[2 * i + 1].set(...lb.amb); }
     };
     set(AIRU.bankA, 0); set(AIRU.bankB, 1);
     return r;

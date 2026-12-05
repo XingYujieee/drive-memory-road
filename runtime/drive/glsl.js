@@ -141,10 +141,10 @@ vec3 skyBehind(vec3 cam, vec3 p){
 }
 vec4 roomAtlas(vec2 b, float tile){                                  // b: Blender x, y
   vec2 uv = vec2((b.x + 1792.0) / 3584.0, (b.y + 1280.0) / 2560.0);
-  uv = clamp(uv, vec2(0.5 / 224.0, 0.5 / 160.0), vec2(1.0 - 0.5 / 224.0, 1.0 - 0.5 / 160.0));
-  return texture(tRoom, vec2((uv.x + tile) / 3.0, uv.y * (160.0 / 176.0)));     // rows 160-175: the sky tables
+  uv = clamp(uv, vec2(0.75 / 224.0, 0.5 / 160.0), vec2(1.0 - 0.75 / 224.0, 1.0 - 0.5 / 160.0));
+  return texture(tRoom, vec2((uv.x + tile) / 4.0, uv.y * (160.0 / 176.0)));     // rows 160-175: the sky tables; tile 3 (round 11): the ranges' long shadows
 }
-uniform vec4 bankA, bankB; uniform vec3 bankS; uniform vec2 bankRho;
+uniform vec4 bankA, bankB; uniform vec3 bankS; uniform vec2 bankRho; uniform vec3 bankSun[4], bankAmb[4];
 float roomHaze(vec3 p){
   if (abs(p.x) > 1900.0 || abs(p.y) > 1400.0) return 1.0;          // beyond the world (ST03's far peaks, ST04's corner-tower card)
   vec4 a = roomAtlas(p.xy, 0.0), b = roomAtlas(p.xy, 1.0);
@@ -154,15 +154,63 @@ float roomHaze(vec3 p){
   return exp(-roomK * e * (1.0 + e / 300.0));                     // thickens with distance: the far room fades, its edge barely
 }
 float erfA(float x){ float x2 = x * x; return sign(x) * sqrt(1.0 - exp(-x2 * (1.2732395 + 0.147 * x2) / (1.0 + 0.147 * x2))); }
-// optical depth of a bank (centre c.xyz, density rho; radii bankS (horizontal, horizontal, vertical)) along cam → p
-float bankTau(vec3 cam, vec3 p, vec4 c, float rho){
-  if (rho <= 0.0) return 0.0;
-  vec3 a = (cam - c.xyz) / bankS, b = (p - c.xyz) / bankS, d = b - a; float ls = length(d);
+// optical depth of a bank (centre c.xyz, heading c.w: its x axis along the road; density rho; radii bankS (along,
+// across, vertical)) along cam → p; side: where the ray passes closest to the centre, -1 (before the crest) .. 1 (after)
+float bankTau(vec3 cam, vec3 p, vec4 c, float rho, out float side){
+  side = 0.0; if (rho <= 0.0) return 0.0;
+  float ch = cos(c.w), sh = sin(c.w);
+  vec3 ca = cam - c.xyz, cp = p - c.xyz;
+  ca = vec3(ch * ca.x + sh * ca.y, -sh * ca.x + ch * ca.y, ca.z); cp = vec3(ch * cp.x + sh * cp.y, -sh * cp.x + ch * cp.y, cp.z);
+  vec3 a = ca / bankS, b = cp / bankS, d = b - a; float ls = length(d);
   if (ls < 1e-4) return 0.0;
   vec3 u = d / ls; float tc = -dot(a, u); float q2 = max(dot(a, a) - tc * tc, 0.0);
   float s = 0.70710678;
   float I = 1.2533141 * exp(-0.5 * q2) * (erfA((ls - tc) * s) - erfA(-tc * s));      // ∫ exp(-|q|²/2) in scaled units
+  side = clamp((a + u * clamp(tc, 0.0, ls)).x, -1.5, 1.5) / 1.5;
   return rho * I * length(p - cam) / ls;
 }
-float banks(vec3 cam, vec3 p){ return exp(-bankTau(cam, p, bankA, bankRho.x) - bankTau(cam, p, bankB, bankRho.y)); }
+// the veils' transmittance along cam → p and what they scatter in: each half in the light on its side of the pass
+// (forward scattering toward the sun, so a veil against the low sun glows)
+float banksLit(vec3 cam, vec3 p, out vec3 col){
+  float sa, sb, ta = bankTau(cam, p, bankA, bankRho.x, sa), tb = bankTau(cam, p, bankB, bankRho.y, sb);
+  vec3 d = normalize(p - cam); float ct = dot(d, fSunDir), g = 0.55;
+  float hg = (1.0 - g * g) / (12.5663706 * pow(max(1.0 + g * g - 2.0 * g * ct, 1e-4), 1.5));
+  float ka = smoothstep(-0.8, 0.8, sa), kb = smoothstep(-0.8, 0.8, sb);
+  vec3 ca = mix(bankSun[0], bankSun[1], ka) * hg * fSunK * 0.8 + mix(bankAmb[0], bankAmb[1], ka) * fAmbK * 1.15;
+  vec3 cb = mix(bankSun[2], bankSun[3], kb) * hg * fSunK * 0.8 + mix(bankAmb[2], bankAmb[3], kb) * fAmbK * 1.15;
+  float w = ta + tb; col = w > 1e-5 ? (ca * ta + cb * tb) / w * fTint : gAirSat;
+  return exp(-w);
+}
+float banks(vec3 cam, vec3 p){ float s0, s1; return exp(-bankTau(cam, p, bankA, bankRho.x, s0) - bankTau(cam, p, bankB, bankRho.y, s1)); }
 `;
+
+// Round 11 · the land beyond the world (farland.js) and the world's last 250 m before its edge share one colour, so
+// from the air the world runs on into the far land with no line. b: Blender x, y; z: height; scan: a scanned surface's
+// luminance there (detail at the same texel scale as the ground). Needs roomAtlas (the region tint at the edge).
+export const FAR_GLSL = /* glsl */`
+float fh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1, 0)), f.x), mix(fh(i + vec2(0, 1)), fh(i + vec2(1, 1)), f.x), f.y); }
+float ffbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += fn(p) * a; p = p * 2.03 + 1.7; a *= 0.5; } return s / 0.9375; }
+vec3 farPal(float a){                                        // azimuth (rad, 0 east, ccw) → the land's colour that way
+  vec3 c[8]; c[0] = vec3(0.15, 0.22, 0.08); c[1] = vec3(0.34, 0.22, 0.09); c[2] = vec3(0.13, 0.21, 0.09); c[3] = vec3(0.46, 0.33, 0.17);
+  c[4] = vec3(0.55, 0.41, 0.24); c[5] = vec3(0.27, 0.24, 0.11); c[6] = vec3(0.16, 0.20, 0.12); c[7] = c[0];
+  float f = fract(a / 6.2831853 + 1.0) * 7.0; int i = int(floor(f)); float t = smoothstep(0.0, 1.0, fract(f));
+  vec3 A = c[0], B = c[1];
+  for (int k = 0; k < 7; k++) if (k == i) { A = c[k]; B = c[k + 1]; }
+  return mix(A, B, t);
+}
+vec3 farColor(vec2 b, float z, float scan){
+  vec2 e = clamp(b, vec2(-1792.0, -1280.0), vec2(1792.0, 1280.0)); float d = length(b - e);
+  vec3 near = roomAtlas(e, 2.0).rgb * 2.0 * vec3(0.27, 0.27, 0.13);        // the region's ground at the edge (as bright as the splat's)
+  vec3 c = mix(near, farPal(atan(b.y, b.x)), smoothstep(200.0, 3500.0, d));
+  // patchwork: fields in cells of ~90-180 m (crisp edges, each its own shade), clumps of wood, all softening with distance
+  vec2 q = b / mix(110.0, 260.0, fn(b / 1500.0)) + vec2(ffbm(b / 600.0), ffbm(b / 600.0 + 3.0)) * 0.8;
+  float field = fh(floor(q)), edgeF = smoothstep(0.0, 0.06, min(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y), 1.0 - fract(q.y))));
+  float woods = smoothstep(0.5, 0.66, ffbm(b / 700.0 + 7.0)) + step(0.86, fh(floor(b / 24.0))) * 0.6;
+  float arid = smoothstep(0.25, 0.4, c.r - c.g);
+  c *= mix(0.72 + 0.56 * field, 1.0, arid * 0.7) * mix(0.85, 1.0, edgeF);
+  c = mix(c, vec3(0.04, 0.07, 0.035), clamp(woods, 0.0, 1.0) * 0.65 * (1.0 - arid));
+  c *= mix(1.0, clamp(scan, 0.7, 1.35), 0.6);
+  c = mix(c, vec3(0.7, 0.7, 0.72), smoothstep(850.0, 1150.0, z + (ffbm(b / 220.0) - 0.5) * 220.0) * smoothstep(1.2, 1.9, atan(b.y, b.x)) * (1.0 - smoothstep(1.9, 2.4, atan(b.y, b.x))));   // snow on the far northern ranges
+  return c;
+}`;

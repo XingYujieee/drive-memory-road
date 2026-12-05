@@ -97,8 +97,8 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     vec2 qa = vec2(b.y, z), qb = vec2(b.x, z), q = pw > 0.5 ? qa : qb;
     float gz = z + b.x * 0.021 - b.y * 0.017 + (tfbm(b * 0.008) - 0.5) * 9.0 + (tn(b * 0.04 + 3.0) - 0.5) * 1.6;
     float gb = gz / 2.4; gb += 0.33 * sin(gb * 1.7 + 2.0 * tn(vec2(gb * 0.1, 1.3)));                  // beds of uneven thickness (monotonic)
-    float gi = floor(gb), gf = fract(gb), aaG = (1.0 - smoothstep(0.25, 0.7, fwidth(gb))) * (1.0 - smoothstep(140.0, 420.0, dist));      // beds fade before they alias into dashes
-    float seam = (1.0 - smoothstep(0.0, 0.07, gf)) * aaG * (0.25 + 0.75 * th(vec2(gi, 8.8))), topG = smoothstep(0.74, 0.97, gf) * aaG;
+    float gi = floor(gb), gf = fract(gb), aaG = (1.0 - smoothstep(0.15, 0.45, fwidth(gb))) * (1.0 - smoothstep(140.0, 420.0, dist));      // beds fade before they alias into dashes
+    float seam = (1.0 - smoothstep(0.0, 0.12, gf)) * aaG * (0.25 + 0.75 * th(vec2(gi, 8.8))), topG = smoothstep(0.74, 0.97, gf) * aaG;
     // joints: sparse, jagged, in some beds only, each projection its own and blended
     float sp = mix(4.0, 9.0, th(vec2(gi, 4.2))), jon = step(0.55, th(vec2(gi, 2.7)));
     float ja = qa.x / sp + th(vec2(gi, 9.1)) * 7.0 + (tn(vec2(z * 0.45, gi)) - 0.5) * 0.18, jb = qb.x / sp + th(vec2(gi, 9.1)) * 7.0 + (tn(vec2(z * 0.45, gi)) - 0.5) * 0.18;
@@ -117,7 +117,12 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     vec3 grey = cliffR * mix(vec3(1.0), vec3(0.9, 0.96, 1.06), w3 / max(w1 + w3 + w5 + w7 + 1e-3, 1e-3));   // Yunnan's granite cooler
     vec3 lime = cliffR * vec3(1.06, 1.02, 0.96);
     vec3 rock = strata * w2 + bench * w6 + grey * (w1 + w3 + 0.6 * w7 + 0.5 * w5) + lime * (w4 + 0.4 * w7 + 0.5 * w5);
-    float wGrey = w1 + w3 + w4 + w5 + w7, ledge = smoothstep(0.62, 0.95, gf) * aaG * smoothstep(0.06, 0.32, abs(wn.y)) * smoothstep(0.3, 0.6, tn(q * 0.35 + 7.0)) * wGrey;
+    float wGrey = w1 + w3 + w4 + w5 + w7;
+    // the ledges' shrubs and moss: clumps (cells of ~2 m) along the top of each bed where the face eases, in the
+    // region's vegetation colour (dark green; autumn red-brown in Beijing), fading out with distance
+    float lc = cellD(q * vec2(0.45, 0.8) + vec2(gi * 3.7, 0.0)), clumpL = smoothstep(0.62, 0.3, lc);
+    float ledge = smoothstep(0.6, 0.92, gf) * aaG * smoothstep(0.18, 0.42, abs(wn.y)) * clumpL * smoothstep(0.25, 0.55, tn(q * 0.12 + 7.0)) * wGrey * (1.0 - smoothstep(180.0, 380.0, dist));
+    vec3 ledgeC = mix(mix(vec3(0.045, 0.075, 0.03), vec3(0.1, 0.12, 0.045), tn(q * 0.7)), vec3(0.3, 0.12, 0.05), w4 / max(wGrey, 1e-3) * 0.8);
     // cover
     float cl = cellD(b * 0.2), clump = smoothstep(0.66, 0.2, cl), near = smoothstep(25.0, 70.0, dist);
     float stand = smoothstep(0.44, 0.58, n1 + gully * 0.3 - crest * 0.35 + (1.0 - steep) * 0.05);
@@ -130,13 +135,13 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float arid = w2 + w6;
     float bare = clamp(max(steep, crest * 0.85) + arid * smoothstep(0.1, 0.3, slope), 0.0, 1.0);
     bare = clamp(bare - stand * w3 * 0.6 - scree * 0.3, 0.0, 1.0);
-    rock = mix(rock, cover * 0.8, ledge);                     // grass and moss on the ledges where the face eases
+    rock = mix(rock, ledgeC, ledge);                          // shrubs and moss on the ledges where the face eases
     vec3 col = mix(cover, rock, bare);
     col = mix(col, rock * vec3(1.0, 0.95, 0.88) * (0.8 + 0.3 * tn(b * 1.4)), scree * (1.0 - 0.6 * arid) * 0.45 * bare + scree * 0.15);      // scree, talus
     col = mix(col, sand * 1.05, scree * arid * 0.8);                                                   // sand fans in the deserts
     col *= (1.0 - 0.4 * gully * (1.0 - 0.4 * arid)) * (0.85 + 0.3 * crest);
     float fine = 1.0 - smoothstep(250.0, 1200.0, dist);
-    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + wGrey * ((1.0 - seam) * 0.55 + topG * 0.35 - joint * 0.3)) * bare * fine
+    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + wGrey * (ledge * 0.8 - joint * 0.2)) * bare * fine      // (grey rock: no seams in the bump, thin ones alias into dotted lines)
         + (w3 * stand + w4 * clump + w5 * (1.0 - cl)) * (1.0 - bare) * 0.35 * fine * near;
     gRB *= onR;
     return mix(c, col, onR);

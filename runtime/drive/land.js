@@ -310,13 +310,6 @@ function mergeShade(parts) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
-/** round 12: a low cushion of shrub for the cliff ledges (20 triangles) */
-function ledgeGeometry() { const g = new T.IcosahedronGeometry(0.5, 0); g.scale(1, 0.55, 1); g.translate(0, 0.18, 0); return mergeShade([[g, 0.85]]); }
-const LEDGE = {   // per region: shrub colours on the cliffs (linear)
-  ST01: [[0.12, 0.15, 0.05], [0.18, 0.17, 0.07]], ST03: [[0.05, 0.10, 0.04], [0.08, 0.13, 0.05], [0.12, 0.14, 0.06]],
-  ST04: [[0.36, 0.10, 0.04], [0.42, 0.24, 0.06], [0.22, 0.16, 0.07]], ST05: [[0.05, 0.12, 0.03], [0.09, 0.16, 0.05], [0.13, 0.17, 0.06]],
-  ST07: [[0.05, 0.11, 0.04], [0.08, 0.14, 0.05], [0.11, 0.15, 0.07]],
-};
 const VEG = {   // per region: [kind, density per candidate, colours (linear), height range m]
   ST01: [['broad', 0.03, [[0.10, 0.15, 0.05], [0.16, 0.17, 0.06]], [6, 10]], ['scrub', 0.05, [[0.20, 0.18, 0.08]], [1.5, 2.5]]],
   ST02: [['scrub', 0.02, [[0.22, 0.20, 0.10]], [1, 1.8]]],
@@ -336,9 +329,7 @@ export class RangeVeg {
       const im = new T.InstancedMesh(geo, m, Math.round(n * cap)); im.count = 0; im.frustumCulled = false; im.castShadow = !mobile; im.receiveShadow = true;
       im.name = 'range ' + name; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(im.count * 3 || Math.round(n * cap) * 3), 3); scene.add(im); return im;
     };
-    this.kinds = { spruce: mk(spruceGeometry(), 9000, 'spruce'), broad: mk(broadleafGeometry(3), 9000, 'broadleaf'), scrub: mk(scrubGeometry(), 7000, 'scrub'),
-      ledge: mk(ledgeGeometry(), mobile ? 3500 : 6000, 'ledge') };
-    this.RL = mobile ? 220 : 380;           // round 12: the ledge shrubs only this near (beyond, the ground shader's ledge greens)
+    this.kinds = { spruce: mk(spruceGeometry(), 9000, 'spruce'), broad: mk(broadleafGeometry(3), 9000, 'broadleaf'), scrub: mk(scrubGeometry(), 7000, 'scrub') };
   }
   cell(cx, cy) {
     const out = [], L = this.land, rooms = this.world.rooms, rd = this.world.terrainTex?.rangeData; if (!rooms || !rd) return out;
@@ -359,17 +350,6 @@ export class RangeVeg {
         acc += d;
       }
     }
-    // round 12: shrubs clinging to the steep faces and ledges of the grey-rock ranges (gorge walls): clusters where
-    // the face is steeper than ~40 deg, none on the deserts' sandstone
-    for (let k = 0; k < 90; k++) {
-      const x = (cx + th(cx * 5 + k * 3, cy * 11 - k)) * 64, y = (cy + th(cx * 19 - k, cy * 2 + k * 7)) * 64;
-      if (L.range(x, y) < 5 || L.sample(L.rd, x, y) < 9) continue;
-      const LC = LEDGE[rooms.ids[rooms.cell(x, y).i]]; if (!LC) continue;
-      const g = Math.hypot(L.range(x + 2, y) - L.range(x - 2, y), L.range(x, y + 2) - L.range(x, y - 2)) / 4;
-      if (g < 0.8 || tfbm(x * 0.045 + 3, y * 0.045) < 0.47) continue;
-      const c = LC[Math.floor(th(x * 3, y) * LC.length)];
-      out.push({ kind: 'ledge', x, y, s: 0.7 + 1.6 * Math.pow(th(x * 1.7, y), 2), yaw: th(y, k) * 6.283, col: new T.Color().setRGB(c[0] * (0.8 + 0.4 * th(x, 5)), c[1] * (0.8 + 0.4 * th(y, 5)), c[2]) });
-    }
     return out;
   }
   update(focus) {
@@ -377,7 +357,7 @@ export class RangeVeg {
     const fx = focus.x, fy = -focus.z;
     if (this.last && Math.hypot(fx - this.last[0], fy - this.last[1]) < 30) return;
     this.last = [fx, fy];
-    const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0), n = { spruce: 0, broad: 0, scrub: 0, ledge: 0 };
+    const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0), n = { spruce: 0, broad: 0, scrub: 0 };
     let budget = 6; const R = this.R;
     for (let cx = Math.floor((fx - R) / 64); cx <= Math.floor((fx + R) / 64); cx++) for (let cy = Math.floor((fy - R) / 64); cy <= Math.floor((fy + R) / 64); cy++) {
       if (Math.hypot((cx + 0.5) * 64 - fx, (cy + 0.5) * 64 - fy) > R + 46) continue;
@@ -390,9 +370,8 @@ export class RangeVeg {
       items.pending = items.some((it) => it.z === null);
       for (const it of items) {
         if (it.z === null) continue; const im = this.kinds[it.kind]; if (n[it.kind] >= im.instanceMatrix.count) continue;
-        if (it.kind === 'ledge' && Math.hypot(it.x - fx, it.y - fy) > this.RL) continue;
-        const wide = it.kind === 'scrub' ? 1.3 : it.kind === 'ledge' ? 1.5 : 0.62;
-        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - (it.kind === 'ledge' ? 0.15 : 0.3), -it.y); s.set(it.s * wide, it.s, it.s * wide);
+        const wide = it.kind === 'scrub' ? 1.3 : 0.62;
+        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - 0.3, -it.y); s.set(it.s * wide, it.s, it.s * wide);
         m.compose(p, q, s); im.setMatrixAt(n[it.kind], m); im.setColorAt(n[it.kind], it.col); n[it.kind]++;
       }
     }

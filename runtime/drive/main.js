@@ -272,7 +272,7 @@ renderer.setAnimationLoop(async (t) => {
   water.update(view, scene);
   mark('csm+occ+water');
   R.render(scene, qs.has('reflview') ? water.cam : view); mark('render');
-  if (PROF && performance.now() - c0 > 30) (window.__prof ??= []).push({ at: Math.round(c0), total: +(performance.now() - c0).toFixed(1), ...PT, t0: undefined, last: undefined });
+  if (PROF && performance.now() - c0 > 30) (window.__prof ??= []).push({ at: Math.round(c0), total: +(performance.now() - c0).toFixed(1), ...PT, t0: undefined, last: undefined, progs: renderer.info.programs?.length, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries });
   frames++; tAcc += dt; cpuAcc += performance.now() - c0;
   if (tAcc > 1) {
     fps = frames / tAcc;

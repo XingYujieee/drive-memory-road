@@ -1,0 +1,139 @@
+{
+ "note": "round 11: local room weights placing each pass where its reveal works (tools/ranges/passes.mjs)",
+ "target": {
+  "ST01_ST02": {
+   "s": 405,
+   "sees": "丹霞 hogbacks and yardangs"
+  },
+  "ST01_ST03": {
+   "s": 478,
+   "sees": "the white stupa in the meadow valley"
+  },
+  "ST01_ST04": {
+   "s": 688,
+   "sees": "the ginkgo avenue and the vermilion wall"
+  },
+  "ST01_ST05": {
+   "s": 572,
+   "sees": "Zifeng tower"
+  },
+  "ST01_ST06": {
+   "s": 352,
+   "sees": "the pyramids"
+  },
+  "ST01_ST07": {
+   "s": 255,
+   "sees": "the Bund and the Lujiazui skyline"
+  },
+  "ST02_ST03": {
+   "s": 1128,
+   "sees": "the white stupa in the meadow valley"
+  },
+  "ST02_ST06": {
+   "s": 222,
+   "sees": "the pyramids"
+  },
+  "ST03_ST04": {
+   "s": 92,
+   "sees": "the ginkgo avenue and the vermilion wall"
+  },
+  "ST04_ST05": {
+   "s": 150,
+   "sees": "Zifeng tower"
+  },
+  "ST05_ST07": {
+   "s": 100,
+   "sees": "the Lujiazui skyline across the river"
+  }
+ },
+ "shift": [
+  {
+   "route": "ST01_ST02",
+   "id": "ST01",
+   "x": -510,
+   "y": -40,
+   "w": 225,
+   "r": 200
+  },
+  {
+   "route": "ST01_ST03",
+   "id": "ST03",
+   "x": 126,
+   "y": 448,
+   "w": 162,
+   "r": 200
+  },
+  {
+   "route": "ST01_ST04",
+   "id": "ST01",
+   "x": 728,
+   "y": 305,
+   "w": 328,
+   "r": 200
+  },
+  {
+   "route": "ST01_ST05",
+   "id": "ST05",
+   "x": 595,
+   "y": 43,
+   "w": 213,
+   "r": 200
+  },
+  {
+   "route": "ST01_ST06",
+   "id": "ST06",
+   "x": -375,
+   "y": -247,
+   "w": 64,
+   "r": 200
+  },
+  {
+   "route": "ST01_ST07",
+   "id": "ST07",
+   "x": 176,
+   "y": -301,
+   "w": 268,
+   "r": 200
+  },
+  {
+   "route": "ST02_ST03",
+   "id": "ST03",
+   "x": -413,
+   "y": 848,
+   "w": 378,
+   "r": 200
+  },
+  {
+   "route": "ST02_ST06",
+   "id": "ST06",
+   "x": -1050,
+   "y": -197,
+   "w": 234,
+   "r": 200
+  },
+  {
+   "route": "ST03_ST04",
+   "id": "ST04",
+   "x": 249,
+   "y": 782,
+   "w": 260,
+   "r": 200
+  },
+  {
+   "route": "ST04_ST05",
+   "id": "ST05",
+   "x": 998,
+   "y": 609,
+   "w": 206,
+   "r": 200
+  },
+  {
+   "route": "ST05_ST07",
+   "id": "ST07",
+   "x": 923,
+   "y": 6,
+   "w": 460,
+   "r": 200
+  }
+ ]
+}

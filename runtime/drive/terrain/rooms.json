@@ -26,7 +26,8 @@
   "tiles": [
    "distance outside rooms 1-4 (8 m units)",
    "rooms 5-7",
-   "region tint x 0.5, A red-rock share"
+   "region tint x 0.5, A red-rock share",
+   "sun reaching the ground: noon, dusk, afternoon (round 11)"
   ],
   "unit_m": 8
  },

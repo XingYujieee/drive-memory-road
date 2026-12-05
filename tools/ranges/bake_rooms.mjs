@@ -37,7 +37,11 @@ async function save(name, w, h, px) { await sharp(Buffer.from(px), { raw: { widt
   // region.png kept for the CPU (roadside tint)
   await save('region.png', w, h, g);
   // one atlas for the shaders (one texture unit): [rooms 1-4 | rooms 5-7 | region], 16 m cells
-  const at = new Uint8Array(3 * w * h * 4);
-  for (let r = 0; r < h; r++) for (const [t, src] of [[0, a], [1, b], [2, g]]) at.set(src.subarray(r * w * 4, (r + 1) * w * 4), (r * 3 * w + t * w) * 4);
-  await save('roomatlas.png', 3 * w, h, at); }
-fs.writeFileSync(out + '/rooms.json', JSON.stringify({ note: 'round 9: rooms baked by .work tools bake_rooms.mjs; index = manifest order', ids: ST.map((s) => s.id), rooms: { cell_m: 8, x0: X0, y0: Y0, w: 448, h: 320, index_scale: 36, b_unit_m: 2 }, atlas: { file: 'roomatlas.png', cell_m: 16, tile_w: 224, h: 160, tiles: ['distance outside rooms 1-4 (8 m units)', 'rooms 5-7', 'region tint x 0.5, A red-rock share'], unit_m: 8 }, region: REGION }, null, 1));
+  // round 11: a fourth tile, the ranges' long shadows for the noon / dusk / afternoon suns (bake_far.mjs sunshade.png, 8 m → 16 m)
+  const sh = new Uint8Array(w * h * 4).fill(255);
+  if (fs.existsSync(WORK + '/sunshade.png')) { const { data, info } = await sharp(WORK + '/sunshade.png').resize(w, h, { kernel: 'linear' }).raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) sh[i * 4 + c] = data[i * info.channels + c]; }
+  const at = new Uint8Array(4 * w * h * 4);
+  for (let r = 0; r < h; r++) for (const [t, src] of [[0, a], [1, b], [2, g], [3, sh]]) at.set(src.subarray(r * w * 4, (r + 1) * w * 4), (r * 4 * w + t * w) * 4);
+  await save('roomatlas.png', 4 * w, h, at); }
+fs.writeFileSync(out + '/rooms.json', JSON.stringify({ note: 'round 9: rooms baked by .work tools bake_rooms.mjs; index = manifest order', ids: ST.map((s) => s.id), rooms: { cell_m: 8, x0: X0, y0: Y0, w: 448, h: 320, index_scale: 36, b_unit_m: 2 }, atlas: { file: 'roomatlas.png', cell_m: 16, tile_w: 224, h: 160, tiles: ['distance outside rooms 1-4 (8 m units)', 'rooms 5-7', 'region tint x 0.5, A red-rock share', 'sun reaching the ground: noon, dusk, afternoon (round 11)'], unit_m: 8 }, region: REGION }, null, 1));

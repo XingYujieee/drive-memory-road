@@ -19,17 +19,21 @@ export async function createRenderer(canvas, { mobile }) {
     luts[name] = { tex: t, offset: l.exposure_offset };
   }
   const [lo, hi] = meta.shaper_log2;
-  const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: mobile ? 0 : 4, depthBuffer: true });
+  let target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: mobile ? 0 : 4, depthBuffer: true });
+  // round 11: a pass between the scene and the grade (the intro's volumetric clouds): post(renderer, target) draws
+  // into its own half-resolution target, composited here as scene x transmittance + in-scattered light
   const U = { src: { value: target.texture }, lut: { value: luts.global.tex }, exposure: { value: 0 }, lutN: { value: meta.size },
-              dither: { value: 1 }, wb: { value: new T.Vector3(1, 1, 1) }, sat: { value: 1 } };
+              dither: { value: 1 }, wb: { value: new T.Vector3(1, 1, 1) }, sat: { value: 1 }, tPost: { value: null }, postOn: { value: 0 } };
   const grade = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     uniforms: U, depthTest: false, depthWrite: false, glslVersion: T.GLSL3,
     vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */`
       precision highp float; precision highp sampler3D;
-      uniform sampler2D src; uniform sampler3D lut; uniform float exposure, lutN, dither, sat; uniform vec3 wb; in vec2 vUv; out vec4 outColor;
+      uniform sampler2D src, tPost; uniform sampler3D lut; uniform float exposure, lutN, dither, sat, postOn; uniform vec3 wb; in vec2 vUv; out vec4 outColor;
       void main(){
-        vec3 c = max(texture(src, vUv).rgb, 0.0) * exp2(exposure) * wb;
+        vec3 c = max(texture(src, vUv).rgb, 0.0);
+        if (postOn > 0.5) { vec4 p = texture(tPost, vUv); c = c * p.a + p.rgb; }
+        c *= exp2(exposure) * wb;
         // the region's palette (round 9): white balance and saturation in scene-linear, before the view transform
         c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat), 0.0);
         vec3 x = clamp((log2(max(c, vec3(exp2(${lo.toFixed(5)})))) - ${lo.toFixed(5)}) / ${(hi - lo).toFixed(5)}, 0.0, 1.0);
@@ -57,7 +61,14 @@ export async function createRenderer(canvas, { mobile }) {
     ms() { return this.samples.length ? this.samples.reduce((a, b) => a + b, 0) / this.samples.length : null; },
   };
   const api = {
-    renderer, target, luts, U,
+    renderer, target, luts, U, post: null,
+    /** a depth texture on the scene target (the intro's clouds read it); off again frees it */
+    setDepthTexture(on) {
+      if (!!target.depthTexture === on) return;
+      const w = target.width, h = target.height; target.dispose();
+      target = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: mobile ? 0 : 4, depthBuffer: true, depthTexture: on ? new T.DepthTexture(w, h, T.UnsignedIntType) : null });
+      api.target = target; U.src.value = target.texture;
+    },
     setSize(w, h, ratio) {
       renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
       const s = renderer.getDrawingBufferSize(new T.Vector2());
@@ -69,6 +80,7 @@ export async function createRenderer(canvas, { mobile }) {
     render(scene, camera) {
       timer.begin();
       renderer.setRenderTarget(target); renderer.render(scene, camera);
+      if (api.post) { api.post(renderer, target, camera); U.postOn.value = 1; } else U.postOn.value = 0;
       renderer.setRenderTarget(null); renderer.render(gradeScene, gradeCam);
       timer.end();
     },

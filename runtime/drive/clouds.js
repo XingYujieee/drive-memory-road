@@ -9,6 +9,9 @@
                 from a tiling noise, with holes where the sprites are
    · mist       inside a cloud the view is a lit whiteout: a screen quad whose strength the intro sets
    · dust       the same sprites, warm and short-lived, kicked up by the landing
+   Round 11: desktop ray-marches the clouds (cloudvol.js) and keeps only the mist here; on phones the sprites stay, the
+   ring round the world became a broken low layer (CLOUD_LOW, the far land shows past the world's edge), and from under
+   the deck its puffs give way to its even underside (no circular bases).
    Positions are Blender world metres in the layout, three space on the GPU. */
 import * as T from 'three';
 import { AIR } from './glsl.js';
@@ -84,7 +87,7 @@ const LIGHT = /* glsl */`
 
 class Puffs {
   /** items: [{p: [x, y, z] Blender, r: radius m, k: shape 0-3}] */
-  constructor(items, { ring = 0, dust = false } = {}) {
+  constructor(items, { ring = 0, dust = false, base = 700, top = 980 } = {}) {
     const n = items.length; this.n = n; this.items = items;
     const g = new T.InstancedBufferGeometry(); const q = new T.PlaneGeometry(2, 2);
     g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('uv', q.getAttribute('uv'));
@@ -94,10 +97,10 @@ class Puffs {
     this.order = new Uint32Array(n); for (let i = 0; i < n; i++) this.order[i] = i;
     this.tp = items.map((it) => b2t(it.p)); this.key = new Float32Array(n);
     this.mat = new T.ShaderMaterial({
-      uniforms: { ...AIRU, ...CLOUDU, uDust: { value: dust ? 1 : 0 }, uRing: { value: ring }, uAge: { value: 0 } },
+      uniforms: { ...AIRU, ...CLOUDU, uDust: { value: dust ? 1 : 0 }, uRing: { value: ring }, uAge: { value: 0 }, uLowBase: { value: base }, uLowTop: { value: top } },
       transparent: true, depthWrite: false, depthTest: true, glslVersion: T.GLSL3, fog: false,
       vertexShader: `precision highp float;\n${AIR}\n${LIGHT}
-        uniform float cBase, cTop, cTime, uDust, uAge, uRing, cRing, cOpacity;
+        uniform float cBase, cTop, cTime, uDust, uAge, uRing, cRing, cOpacity, uLowBase, uLowTop;
         in vec4 aP; in vec4 aK; out vec2 vUv; out vec3 vLit; out vec3 vShade; out vec3 vSil; out float vA; out vec3 vSunV; out float vBelow; flat out float vK;
         void main(){
           vec3 c = aP.xyz; float r = aP.w;
@@ -109,7 +112,7 @@ class Puffs {
           vUv = uv; vK = aK.x;
           vec3 cb = vec3(c.x, -c.z, c.y), cam = vec3(cameraPosition.x, -cameraPosition.z, cameraPosition.y);
           float base = mix(cBase, cBase, uRing), top = cTop;
-          if (uRing > 0.5) { base = 150.0; top = 430.0; }
+          if (uRing > 0.5) { base = uLowBase; top = uLowTop; }
           vec3 lit, shade; float sil; puffLight(cb, cam, aK.z, base, top, lit, shade, sil);
           if (uDust > 0.5) { lit = (fSunCol * 0.10 + fAmb * 2.0) * vec3(1.0, 0.86, 0.68); shade = fAmb * 2.0 * vec3(0.95, 0.85, 0.72); sil = 0.0; }
           float d = length(cv);
@@ -121,6 +124,8 @@ class Puffs {
           vSil = fSunCol * 0.28 * sil * (1.0 - far);
           vBelow = smoothstep(0.2, 1.0, (cb.z - cam.z) / max(1.0, d));        // seen from underneath: the base, evenly shaded
           vA = smoothstep(0.35 * r, 1.4 * r, d) * cOpacity * mix(1.0, cRing, uRing) * (uDust > 0.5 ? (1.0 - smoothstep(0.6, 3.2, uAge)) * 0.75 : 1.0);
+          // round 11: seen from under the deck its puffs give way to the deck's even underside (no circular bases)
+          if (uRing < 0.5 && uDust < 0.5) vA *= smoothstep(cBase - 60.0, cBase + 10.0, cam.z);
           // a view-space sun direction for the shape's normal
           vec3 s = (viewMatrix * vec4(fSunDir.x, fSunDir.z, -fSunDir.y, 0.0)).xyz; vSunV = normalize(s);
         }`,
@@ -196,9 +201,11 @@ function carpet(z, inner, { far = 40000, rectHole = null, circleHole = null, rin
 
 export class Clouds {
   /** features: timeline.json clouds; mobile: fewer, larger puffs */
-  constructor(scene, features, { mobile = false } = {}) {
+  constructor(scene, features, { mobile = false, sprites = true } = {}) {
     this.group = new T.Group(); this.group.name = 'intro clouds'; scene.add(this.group);
     CLOUDU.tPuff.value = puffAtlas(); CLOUDU.tSea.value = seaNoise();
+    this.sprites = sprites;
+    if (!sprites) { this.mistOnly(); return; }               // round 11: desktop draws the cloud volumes (cloudvol.js); only the hold's whiteout here
     const F = Object.fromEntries(features.map((f) => [f.name, f])), deck = F.CLOUD_DECK, ringF = F.CLOUD_RING;
     CLOUDU.cBase.value = deck.base; CLOUDU.cTop.value = deck.top;
     const k = mobile ? 0.36 : 1, items = [];
@@ -227,20 +234,24 @@ export class Clouds {
       }
     }
     this.deck = new Puffs(items); this.group.add(this.deck.mesh);
-    // the low sea round the world: a band of puffs outside its rectangle
-    const ring = [];
-    for (let i = 0; i < 640 * k; i++) {
-      const a = hash(i, 77) * 6.283, ex = ringF.inner_x, ey = ringF.inner_y;
-      const t = Math.min(ex / Math.abs(Math.cos(a) || 1e-6), ey / Math.abs(Math.sin(a) || 1e-6));
-      const out = t + 60 + Math.pow(hash(i, 78), 1.6) * 1400;
-      ring.push({ p: [Math.cos(a) * out, Math.sin(a) * out, ringF.base + (ringF.top - ringF.base) * hash(i, 79)], r: (mobile ? 170 : 120) * (0.7 + 0.7 * hash(i, 80)), k: i % 4 });
+    // round 11: a broken low layer over the world and the land beyond (the far land shows the world has no edge;
+    // the world is glimpsed through its gaps), clumped by a coverage noise
+    const lowF = F.CLOUD_LOW ?? { base: 700, top: 980, cover: 0.42, radius: 9000 }, ring = [];
+    for (let i = 0; ring.length < 900 * k && i < 20000; i++) {
+      const a = hash(i, 77) * 6.283, rr = Math.sqrt(hash(i, 78)) * lowF.radius * 0.6, x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      if (fbm(x / 2600 + 7, y / 2600, 256, 4) < 1 - lowF.cover - 0.08) continue;
+      ring.push({ p: [x, y, lowF.base + (lowF.top - lowF.base) * hash(i, 79) * 0.7], r: (mobile ? 210 : 150) * (0.7 + 0.7 * hash(i, 80)), k: i % 4 });
     }
-    this.ring = new Puffs(ring, { ring: 1 }); this.group.add(this.ring.mesh);
+    this.ring = new Puffs(ring, { ring: 1, base: lowF.base, top: lowF.top }); this.group.add(this.ring.mesh);
     this.deckSea = carpet(deck.top - 15, 0, { circleHole: [deck.at[0], deck.at[1] + span * 0.15, span * 0.8, span * 1.05] });
-    this.ringSea = carpet((ringF.base + ringF.top) / 2, 0, { rectHole: [ringF.inner_x - 40, ringF.inner_y - 40, 300, 0], ring: 1 });
     // the deck seen from below is one ceiling: an even underside under the puffs
     this.deckBase = carpet(deck.base + 25, 0, { circleHole: [deck.at[0], deck.at[1] + span * 0.15, 0, 1], under: 1 });
-    this.group.add(this.deckSea, this.ringSea, this.deckBase);
+    this.group.add(this.deckSea, this.deckBase);
+    this.mistOnly(true);
+    this.count = items.length + ring.length;
+  }
+  /** whiteout inside a cloud (a screen quad the intro sets) */
+  mistOnly(more = false) {
     // whiteout inside a cloud
     this.mist = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
       uniforms: { ...CLOUDU }, transparent: true, depthTest: false, depthWrite: false, glslVersion: T.GLSL3,
@@ -251,11 +262,11 @@ export class Clouds {
     }));
     this.mist.frustumCulled = false; this.mist.renderOrder = 50; this.mist.userData.noOcclude = true; this.mist.userData.noReflect = true; this.mist.name = 'cloud mist';
     this.group.add(this.mist);
-    this.count = items.length + ring.length;
+    if (!more) this.count = 0;
   }
   update(camera, t) {
     CLOUDU.cTime.value = t;
-    this.deck.sort(camera.position); this.ring.sort(camera.position);
+    if (this.sprites) { this.deck.sort(camera.position); this.ring.sort(camera.position); }
     // the mist colour: what a cloud's inside looks like in this light
     const s = AIRU.fSunCol.value, a = AIRU.fAmb.value;
     CLOUDU.mistCol.value.set(s.x * 0.09 + a.x * 2.6, s.y * 0.09 + a.y * 2.6, s.z * 0.09 + a.z * 2.6);

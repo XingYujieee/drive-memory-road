@@ -17,6 +17,9 @@ export const AIRU = {
   tRoom: { value: null }, roomWA: { value: new T.Vector4() }, roomWB: { value: new T.Vector4() }, roomWC: { value: new T.Vector4() }, roomWD: { value: new T.Vector4() },
   roomK: { value: 0 }, roomM: { value: 150 }, skyPhT: { value: new T.Vector3() },
   bankA: { value: new T.Vector4(0, 0, -1e4, 1) }, bankB: { value: new T.Vector4(0, 0, -1e4, 1) }, bankS: { value: new T.Vector3(55, 55, 22) }, bankRho: { value: new T.Vector2() },
+  // round 11: per bank, the sun-scatter and ambient colour of its near (A) and far (B) half: [bank A near, bank A far, bank B near, bank B far]
+  sunShadeW: { value: new T.Vector4(0, 1, 0, 0) },              // round 11: long-shadow map weights (noon, dusk, afternoon) and strength (terrain.js)
+  bankSun: { value: [0, 1, 2, 3].map(() => new T.Vector3()) }, bankAmb: { value: [0, 1, 2, 3].map(() => new T.Vector3()) },
 };
 export const SKYU = {
   skyCam: { value: null }, skyNish: { value: null }, skyCamB: { value: null }, skyNishB: { value: null }, skyMix: { value: 0 }, cSunDir: { value: new T.Vector3(0, 0, 1) }, cSunCol: { value: new T.Vector3(1, 1, 1) },
@@ -38,9 +41,10 @@ export function patchAir() {
       vec3 aC = vec3(cameraPosition.x, -cameraPosition.z, cameraPosition.y), aP = vec3(vAirW.x, -vAirW.z, vAirW.y);
       airSegmentV(aC, aP, sv, aT, aL);
       gl_FragColor.rgb = gl_FragColor.rgb * aT + aL;
-      vec3 haze = gAirSat; float rh = roomHaze(aP);
+      float rh = roomHaze(aP);
       if (rh < 0.999) gl_FragColor.rgb = mix(skyBehind(aC, aP), gl_FragColor.rgb, rh);
-      gl_FragColor.rgb = mix(haze, gl_FragColor.rgb, banks(aC, aP)); }
+      vec3 bankC; float bT = banksLit(aC, aP, bankC);
+      gl_FragColor.rgb = mix(bankC, gl_FragColor.rgb, bT); }
   #endif`;
   T.Material.prototype.onBeforeCompile = function (sh, r) { if (this.fog !== false) Object.assign(sh.uniforms, AIRU); };
 }
@@ -64,7 +68,8 @@ export async function createSky(renderer, scene) {
         vec3 c = skyRadiance(d);
         vec3 cam = vec3(cameraPosition.x, -cameraPosition.z, cameraPosition.y);
         vec3 aT, aL; airSegment(cam, cam + d * 30000.0, aT, aL);
-        outColor = vec4(mix(gAirSat, c * aT + aL, banks(cam, cam + d * 2000.0)), 1.0);
+        vec3 bankC; float bT = banksLit(cam, cam + d * 2000.0, bankC);
+        outColor = vec4(mix(bankC, c * aT + aL, bT), 1.0);
       }`,
   }));
   dome.frustumCulled = false; dome.renderOrder = -10; dome.name = 'sky dome';
@@ -95,7 +100,7 @@ export async function createSky(renderer, scene) {
 
   /* One phase, prepared once and kept: its sky panoramas on the GPU, the SH of its lighting sky, the
      fog's ambient term and its reflection environment (round 9: the drive blends two of them across a pass). */
-  const cache = new Map();
+  const cache = new Map(), ready = new Map();
   function prepare(ix) {
     if (cache.has(ix)) return cache.get(ix);
     const job = (async () => {
@@ -161,7 +166,7 @@ export async function createSky(renderer, scene) {
       if (last) setUniforms(...last);                                 // put the current look back
       return P;
     })();
-    cache.set(ix, job);
+    cache.set(ix, job); job.then((P) => ready.set(ix, P));
     return job;
   }
   const lerp = (a, b, t) => a + (b - a) * t, lerp3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
@@ -198,5 +203,11 @@ export async function createSky(renderer, scene) {
     return A.p;
   }
   const setPhase = (ix, opts) => setBlend(ix, ix, 0, opts);
-  return { meta, dome, sun, setPhase, setBlend, prepare, threeSunDir: () => b2t(sun.dir.toArray()).normalize() };
+  /** round 11: sun colour x energy and ambient of phases a, b mixed by t (both prepared already), for the veils */
+  function lightOf(a, b, t) {
+    const A = ready.get(a), B = ready.get(b); if (!A || !B) return null;
+    const ka = keyOf(A.p), kb = keyOf(B.p);
+    return { sun: lerp3(ka.colour.map((c) => c * ka.energy), kb.colour.map((c) => c * kb.energy), t), amb: lerp3(A.amb, B.amb, t) };
+  }
+  return { meta, dome, sun, setPhase, setBlend, prepare, lightOf, threeSunDir: () => b2t(sun.dir.toArray()).normalize() };
 }

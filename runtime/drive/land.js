@@ -15,7 +15,10 @@
      edge lines, dashed centre line) drawn where the stations' own road meshes are not (keep < 0.6)
    · roadside scatter: rocks (three weathered shapes, triplanar scan texture, tinted by aridity) and
      scrub (ST01's tall grass clumps, greener in pasture, straw in steppe) within 160 m of the road,
-     outside the station cores, generated per 64 m cell around the car */
+     outside the station cores, generated per 64 m cell around the car
+   · round 11: relief.png carries a 30 m bias (the stage-1 hills are carved by the erosion too); the ranges' own
+     vegetation (RangeVeg): spruce in Yunnan, autumn trees and scrub in Beijing, green broadleaf toward Nanjing and
+     Shanghai, a few lone trees on the pasture's hills */
 import * as T from 'three';
 import { decodePNG } from './util.js';
 import { withAir } from './sky.js';
@@ -40,7 +43,7 @@ export class Land {
     this.cores = stations.map((s) => [s.origin[0], s.origin[1], ROAD_CORE[s.id] ?? 150]);
     const [img, rel] = await Promise.all([decodePNG(new URL('./terrain/land.png', import.meta.url)), decodePNG(new URL('./terrain/relief.png', import.meta.url))]);
     this.rel = new Float32Array(RNX * RNY);
-    for (let r = 0; r < RNY; r++) for (let x = 0; x < RNX; x++) this.rel[(RNY - 1 - r) * RNX + x] = rel.data[r * RNX + x] / 100;
+    for (let r = 0; r < RNY; r++) for (let x = 0; x < RNX; x++) this.rel[(RNY - 1 - r) * RNX + x] = rel.data[r * RNX + x] / 100 - 30;   // round 11: +30 m bias (carved hills)
     this.ar = new Float32Array(NX * NY); this.keep = new Float32Array(NX * NY);
     for (let r = 0; r < NY; r++) for (let x = 0; x < NX; x++) {                // PNG row 0 = north
       const s = (r * NX + x) * img.ch, o = (NY - 1 - r) * NX + x;
@@ -270,5 +273,107 @@ export class Roadside {
     if (this.cells.size > 600) this.cells.clear();
     this.rocks.forEach((im, i) => { im.count = n.rock[i]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
     this.scrub.forEach((parts, i) => { for (const im of parts) { im.count = n.scrub[i]; im.instanceColor = parts[0].instanceColor; } parts[0].instanceMatrix.needsUpdate = true; if (parts[0].instanceColor) parts[0].instanceColor.needsUpdate = true; });
+  }
+}
+
+/* ---------- round 11: the ranges' own vegetation ---------- */
+// Regional cover on the range slopes (not near the road, not on bare crests or cliffs): spruce stands in Yunnan
+// (where the ground shader darkens its stands), autumn trees and scrub in Beijing (smoke tree red, oak orange,
+// birch gold), green broadleaf in Nanjing and around Shanghai, a few lone trees on the pasture's hills, almost
+// nothing toward the deserts. Low-poly instanced shapes built here, streamed per 64 m cell around the focus.
+function th(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }      // = the ground shader's th()
+function tn(x, y) { const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = th(ix, iy), b = th(ix + 1, iy), c = th(ix, iy + 1), d = th(ix + 1, iy + 1); return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy; }
+function tfbm(x, y) { let s = 0, a = 0.5; for (let i = 0; i < 5; i++) { s += tn(x, y) * a; x *= 2; y *= 2; a *= 0.6; } return s / 0.92; }
+function spruceGeometry() {
+  const parts = [];
+  const trunk = new T.CylinderGeometry(0.05, 0.08, 0.3, 5, 1, true); trunk.translate(0, 0.15, 0); parts.push([trunk, 0.25]);
+  for (const [y, r, h] of [[0.12, 0.36, 0.42], [0.36, 0.28, 0.38], [0.58, 0.2, 0.3], [0.78, 0.11, 0.24]]) { const c = new T.ConeGeometry(r, h, 7, 1, true); c.translate(0, y + h / 2, 0); parts.push([c, 0.55 + y * 0.5]); }
+  return mergeShade(parts);
+}
+function broadleafGeometry(seed) {
+  const parts = []; const trunk = new T.CylinderGeometry(0.03, 0.05, 0.45, 5, 1, true); trunk.translate(0, 0.22, 0); parts.push([trunk, 0.25]);
+  for (let i = 0; i < 4; i++) { const g = new T.IcosahedronGeometry(0.22 + 0.1 * hash2(seed, i), 0); const a = i * 2.1 + seed;
+    g.scale(1, 0.8, 1); g.translate(Math.cos(a) * 0.16 * (i > 0), 0.55 + 0.12 * hash2(i, seed) + (i === 0) * 0.12, Math.sin(a) * 0.16 * (i > 0)); parts.push([g, 0.7 + 0.15 * i]); }
+  return mergeShade(parts);
+}
+function scrubGeometry() { const g = new T.IcosahedronGeometry(0.5, 1); g.scale(1, 0.6, 1); g.translate(0, 0.22, 0); return mergeShade([[g, 0.8]]); }
+/** merge parts; a per-vertex shade (darker low in the crown) in the colour attribute */
+function mergeShade(parts) {
+  const pos = [], nor = [], col = [], idx = []; let base = 0;
+  for (const [g0, k] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0; g.computeVertexNormals();
+    const p = g.getAttribute('position'), n = g.getAttribute('normal');
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); const s = k * (0.75 + 0.35 * Math.min(1, p.getY(i))); col.push(s, s, s); idx.push(base + i); }
+    base += p.count;
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
+}
+const VEG = {   // per region: [kind, density per candidate, colours (linear), height range m]
+  ST01: [['broad', 0.03, [[0.10, 0.15, 0.05], [0.16, 0.17, 0.06]], [6, 10]], ['scrub', 0.05, [[0.20, 0.18, 0.08]], [1.5, 2.5]]],
+  ST02: [['scrub', 0.02, [[0.22, 0.20, 0.10]], [1, 1.8]]],
+  ST03: [['spruce', 0.62, [[0.025, 0.05, 0.03], [0.035, 0.065, 0.035], [0.045, 0.07, 0.04]], [11, 24]], ['scrub', 0.08, [[0.10, 0.15, 0.06]], [1.2, 2.2]]],
+  ST04: [['broad', 0.34, [[0.42, 0.07, 0.03], [0.55, 0.22, 0.04], [0.60, 0.42, 0.06], [0.25, 0.14, 0.05], [0.18, 0.16, 0.06]], [4, 9]], ['scrub', 0.3, [[0.38, 0.10, 0.04], [0.45, 0.25, 0.06], [0.24, 0.16, 0.07]], [1.5, 3]]],
+  ST05: [['broad', 0.5, [[0.05, 0.12, 0.03], [0.08, 0.16, 0.04], [0.11, 0.18, 0.05]], [8, 15]], ['scrub', 0.15, [[0.08, 0.14, 0.04]], [1.5, 2.5]]],
+  ST06: [['scrub', 0.015, [[0.20, 0.17, 0.08]], [1, 1.8]]],
+  ST07: [['broad', 0.3, [[0.05, 0.11, 0.04], [0.08, 0.14, 0.05]], [7, 13]]],
+};
+export class RangeVeg {
+  constructor(scene, land, world, { mobile }) {
+    Object.assign(this, { scene, land, world, mobile });
+    this.R = mobile ? 420 : 760; this.cells = new Map(); this.last = null;
+    const cap = mobile ? 0.4 : 1, mk = (geo, n, name) => {
+      const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }); m.name = 'RANGE VEG · ' + name; m.customProgramCacheKey = () => 'rangeveg';
+      withAir(m); world.prep(m);
+      const im = new T.InstancedMesh(geo, m, Math.round(n * cap)); im.count = 0; im.frustumCulled = false; im.castShadow = !mobile; im.receiveShadow = true;
+      im.name = 'range ' + name; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(im.count * 3 || Math.round(n * cap) * 3), 3); scene.add(im); return im;
+    };
+    this.kinds = { spruce: mk(spruceGeometry(), 9000, 'spruce'), broad: mk(broadleafGeometry(3), 9000, 'broadleaf'), scrub: mk(scrubGeometry(), 7000, 'scrub') };
+  }
+  cell(cx, cy) {
+    const out = [], L = this.land, rooms = this.world.rooms, rd = this.world.terrainTex?.rangeData; if (!rooms || !rd) return out;
+    for (let k = 0; k < 70; k++) {
+      const x = (cx + th(cx * 13 + k, cy * 7 - k)) * 64, y = (cy + th(cx * 3 - k * 5, cy * 17 + k)) * 64;
+      const rh = L.range(x, y); if (rh < 3) continue;                      // on the ranges only
+      if (L.sample(L.rd, x, y) < 16) continue;
+      const gx = Math.round((x + 1792) / 4), gy = Math.round((y + 1280) / 4); if (gx < 1 || gy < 1 || gx >= rd.w - 1 || gy >= rd.h - 1) continue;
+      const o = (gy * rd.w + gx) * 4, gully = rd.data[o + 1] / 255, crest = rd.data[o + 3] / 255;
+      const id = rooms.ids[rooms.cell(x, y).i], list = VEG[id]; if (!list) continue;
+      const stand = tfbm(x * 0.028, y * 0.028) + gully * 0.3 - Math.max(0, crest - 0.56) * 1.4;
+      const r = th(x * 0.37, y * 0.71);
+      let acc = 0;
+      for (const [kind, dens, cols, [h0, h1]] of list) {
+        let d = dens; if (kind === 'spruce') d *= Math.min(1, Math.max(0, (stand - 0.42) / 0.12)) * 1.0 + 0.08;
+        if (kind !== 'scrub' && crest > 0.75) d *= 0.3;
+        if (r >= acc && r < acc + d) { const c = cols[Math.floor(th(y, x) * cols.length)]; out.push({ kind, x, y, s: h0 + (h1 - h0) * Math.pow(th(x, y * 1.3), 1.5), yaw: th(k, x) * 6.283, col: new T.Color().setRGB(c[0] * (0.85 + 0.3 * th(x, 9)), c[1] * (0.85 + 0.3 * th(y, 9)), c[2]) }); break; }
+        acc += d;
+      }
+    }
+    return out;
+  }
+  update(focus) {
+    if (!this.world.rooms || !this.world.terrainTex?.rangeData) return;
+    const fx = focus.x, fy = -focus.z;
+    if (this.last && Math.hypot(fx - this.last[0], fy - this.last[1]) < 30) return;
+    this.last = [fx, fy];
+    const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0), n = { spruce: 0, broad: 0, scrub: 0 };
+    let budget = 6; const R = this.R;
+    for (let cx = Math.floor((fx - R) / 64); cx <= Math.floor((fx + R) / 64); cx++) for (let cy = Math.floor((fy - R) / 64); cy <= Math.floor((fy + R) / 64); cy++) {
+      if (Math.hypot((cx + 0.5) * 64 - fx, (cy + 0.5) * 64 - fy) > R + 46) continue;
+      const key = cx + ',' + cy; let items = this.cells.get(key);
+      if (!items) {
+        if (budget-- <= 0) { this.last = null; continue; }
+        items = this.cell(cx, cy); for (const it of items) it.z = this.world.heightAt(it.x, it.y);
+        if (items.every((it) => it.z !== null)) this.cells.set(key, items);
+      }
+      for (const it of items) {
+        if (it.z === null) continue; const im = this.kinds[it.kind]; if (n[it.kind] >= im.instanceMatrix.count) continue;
+        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - 0.3, -it.y); s.set(it.s * (it.kind === 'scrub' ? 1.3 : 0.62), it.s, it.s * (it.kind === 'scrub' ? 1.3 : 0.62));
+        m.compose(p, q, s); im.setMatrixAt(n[it.kind], m); im.setColorAt(n[it.kind], it.col); n[it.kind]++;
+      }
+    }
+    if (this.cells.size > 900) this.cells.clear();
+    for (const [k, im] of Object.entries(this.kinds)) { im.count = n[k]; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   }
 }

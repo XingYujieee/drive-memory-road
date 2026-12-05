@@ -295,11 +295,23 @@ export class World {
         { const d = new Float32Array(w * h), [lo, hi] = detail.z_range_m; for (let i = 0; i < w * h; i++) d[i] = lo + (hi - lo) * data[i] / 65535;
           hf.push({ x0: detail.xy_local[0], z0: -detail.xy_local[1] - (h - 1) * detail.step_m, step: detail.step_m, w, h, data: d }); }
         const k = cut.detailStep ?? 1, sw = Math.floor((w - 1) / k), sh = Math.floor((h - 1) / k);   // phones: coarser grid
-        const s = new T.PlaneGeometry(sw * k * detail.step_m, sh * k * detail.step_m, sw, sh); s.rotateX(-Math.PI / 2);
-        const pos = s.getAttribute('position'), [lo, hi] = detail.z_range_m;
-        for (let iy = 0; iy <= sh; iy++) for (let ix = 0; ix <= sw; ix++) pos.setY(iy * (sw + 1) + ix, lo + (hi - lo) * data[iy * k * w + ix * k] / 65535);
-        s.translate((sw * k - (w - 1)) * detail.step_m / 2, 0, (sh * k - (h - 1)) * detail.step_m / 2);
-        s.translate(detail.xy_local[0] + (w - 1) * detail.step_m / 2, 0, -detail.xy_local[1] - (h - 1) * detail.step_m / 2); s.computeVertexNormals(); addT(s);
+        // round 11: built straight into typed arrays (positions, normals from the heights, index), in slices of ~4 ms;
+        // the generic plane + rotate + translate + computeVertexNormals took 50-80 ms in one task (ST01's 0.25 m patch)
+        const [lo, hi] = detail.z_range_m, st = k * detail.step_m, x0 = detail.xy_local[0], z0 = -detail.xy_local[1] - (h - 1) * detail.step_m;
+        const nv = (sw + 1) * (sh + 1), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(sw * sh * 6);
+        const Hd = (ix, iy) => lo + (hi - lo) * data[Math.min(sh, Math.max(0, iy)) * k * w + Math.min(sw, Math.max(0, ix)) * k] / 65535;
+        let t0 = performance.now();
+        for (let iy = 0; iy <= sh; iy++) {
+          for (let ix = 0; ix <= sw; ix++) {
+            const v = iy * (sw + 1) + ix, gx = (Hd(ix + 1, iy) - Hd(ix - 1, iy)) / (2 * st), gz = (Hd(ix, iy + 1) - Hd(ix, iy - 1)) / (2 * st), l = Math.hypot(gx, 1, gz);
+            P[v * 3] = x0 + ix * st; P[v * 3 + 1] = Hd(ix, iy); P[v * 3 + 2] = z0 + iy * st;
+            N[v * 3] = -gx / l; N[v * 3 + 1] = 1 / l; N[v * 3 + 2] = -gz / l;
+            if (ix < sw && iy < sh) { const a = v, b = v + sw + 1, q = (iy * sw + ix) * 6; I[q] = a; I[q + 1] = b; I[q + 2] = a + 1; I[q + 3] = b; I[q + 4] = b + 1; I[q + 5] = a + 1; }
+          }
+          if (performance.now() - t0 > 4) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); }
+        }
+        const s = new T.BufferGeometry(); s.setAttribute('position', new T.BufferAttribute(P, 3)); s.setAttribute('normal', new T.BufferAttribute(N, 3)); s.setIndex(new T.BufferAttribute(I, 1));
+        s.computeBoundingSphere(); addT(s);
       }
       const bd = m.mountain_backdrop;
       if (bd && lod <= bd.max_lod && !this.noBackdrop) {   // the overview has no backdrop plate (Blender shows the open map)
@@ -372,7 +384,8 @@ export class World {
   async update(focus) {
     await Promise.all(this.entries.map(async (e) => {
       const d = Math.hypot(focus.x - e.origin.x, focus.z - e.origin.z), r0 = this.cuts[e.r.id]?.lod0Radius ?? 270;
-      const lod = this.forceLod ?? (d < r0 ? 0 : d < 660 ? 1 : d < 1650 ? 2 : -1);
+      let lod = this.forceLod ?? (d < r0 ? 0 : d < 660 ? 1 : d < 1650 ? 2 : -1);
+      if (this.lodCap?.[e.r.id] !== undefined && lod > this.lodCap[e.r.id]) lod = this.lodCap[e.r.id];      // round 11: the intro's overview
       if (e.pending === lod || (e.pending === null && e.level === lod)) return;
       const epoch = ++e.generation; e.pending = lod;
       if (lod < 0) { if (e.group) this.drop(e.group); e.group = null; e.level = -1; e.pending = null; this.onStation?.(e, null, -1); return; }

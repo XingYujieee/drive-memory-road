@@ -10,10 +10,16 @@
    ?intro=full|short|off forces a version (default: full on the first visit, short after; off with ?auto/?cam/
    ?tour). Any key or a tap skips. prefers-reduced-motion: the *_SWAY tracks (tumble, sway, roll, shake) are
    dropped. ?intro047 crossfades the ground into memory photo 047 just before the chutes. Cues are emitted as
-   'intro-cue' events on window (detail {name, t}) for the sound pass. */
+   'intro-cue' events on window (detail {name, t}) for the sound pass.
+   Round 11: volumetric clouds on desktop (cloudvol.js), the land beyond the world and the air over it for the overview
+   (farland.js), the ranges' long dusk shadows from the air, Shanghai at its medium tier from the air; the hold dark,
+   lit by two small jump lamps by the ramp, then the sunset pouring in with dust in it; panel lines and grime on the
+   airframe; a blinking beacon. */
 import * as T from 'three';
 import { Clouds, CLOUDU, makeDust, disposeAtlas } from './clouds.js';
-import { AIRU } from './sky.js';
+import { AIRU, SKYU } from './sky.js';
+import { buildFarLand } from './farland.js';
+import { VolumeClouds } from './cloudvol.js';
 import { b2t } from './util.js';
 
 const BASE = new URL('./intro/', import.meta.url);
@@ -24,19 +30,21 @@ const ROT_Y90 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math
 /* the hold's lamps reach every lit material (one uniform branch when off): red, then green */
 export const HOLDU = {
   hlPos: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] }, hlCol: { value: new T.Vector3() }, hlOn: { value: 0 }, hlAmb: { value: 0 },
+  hlCols: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] }, hlReach: { value: new T.Vector3(1, 1, 1) },   // round 11: per lamp colour and reach (m)
   hlDoor: { value: new T.Vector4() }, hlDoorCol: { value: new T.Vector3() },                 // the open ramp's dusk light
 };
 export function patchIntro() {
   const C = T.ShaderChunk;
   C.lights_pars_begin += `
 #ifdef USE_FOG
-uniform vec4 hlPos[3], hlDoor; uniform vec3 hlCol, hlDoorCol; uniform float hlOn, hlAmb;
+uniform vec4 hlPos[3], hlDoor; uniform vec3 hlCol, hlDoorCol, hlCols[3], hlReach; uniform float hlOn, hlAmb;
 vec3 holdLight(vec3 w, vec3 nW){
   vec3 acc = vec3(0.0);
-  for (int i = 0; i < 3; i++) { vec3 L = hlPos[i].xyz - w; float d2 = dot(L, L); acc += (max(dot(nW, L * inversesqrt(d2 + 1e-4)), 0.0) * 0.85 + 0.15) * hlPos[i].w / (1.0 + d2); }
+  for (int i = 0; i < 3; i++) { vec3 L = hlPos[i].xyz - w; float d2 = dot(L, L), r = hlReach[i];
+    acc += hlCols[i] * (max(dot(nW, L * inversesqrt(d2 + 1e-4)), 0.0) * 0.85 + 0.15) * hlPos[i].w / (1.0 + d2 / (r * r * 0.15)) * smoothstep(r, r * 0.4, sqrt(d2)); }
   vec3 Ld = hlDoor.xyz - w; float dd = dot(Ld, Ld);
-  vec3 door = hlDoorCol * (max(dot(nW, Ld * inversesqrt(dd + 1e-4)), 0.0) * 0.8 + 0.2) * hlDoor.w / (1.0 + dd / 9.0);
-  return hlCol * (acc + hlAmb * smoothstep(16.0, 7.0, distance(w, hlPos[1].xyz))) + door;
+  vec3 door = hlDoorCol * (max(dot(nW, Ld * inversesqrt(dd + 1e-4)), 0.0) * 0.8 + 0.2) * hlDoor.w / (1.0 + dd / 30.0);
+  return acc + hlCol * hlAmb + door;
 }
 #endif
 `;
@@ -96,6 +104,7 @@ export class Intro {
       for (const m of [].concat(o.material)) this.material(m, o);
     });
     this.root.getObjectByName('CLOUD_DECK')?.removeFromParent();
+    this.buildBeam();
     // stations that stream in while the intro plays are drawn a few meshes a frame into a 4 px target (same
     // lights, so the same shader programs): their geometry and textures reach the GPU during the sky and hold
     // shots instead of all in the first frame of the overview (154 buffers, 120 textures: 100-530 ms on the
@@ -109,17 +118,26 @@ export class Intro {
     // the landing's dust, made (and compiled) now; it waits invisible until touchdown
     this.dustFx = makeDust(this.scene, this.land.at); this.dustFx.mat.uniforms.uAge.value = 99; this.water.noReflect.add(this.dustFx.mesh);
     this.scene.add(this.root); this.root.visible = false; this.water.noReflect.add(this.root);
-    if (this.mode === 'full') { this.clouds = new Clouds(this.scene, tl.clouds, { mobile: this.mobile }); this.water.noReflect.add(this.clouds.group); }
+    if (this.mode === 'full') {
+      // round 11: desktop ray-marches the cloud layers (cloudvol.js); phones keep the sprites
+      this.clouds = new Clouds(this.scene, tl.clouds, { mobile: this.mobile, sprites: this.mobile }); this.water.noReflect.add(this.clouds.group);
+      if (!this.mobile) this.vol = new VolumeClouds(this.R, tl.clouds, { scale: 0.5, steps: this.qs.get('csteps') ? +this.qs.get('csteps') : 56 });
+      // the overview sees Shanghai at its medium tier (its far tier is cards, made to be seen from the ground)
+      if (!this.mobile) this.world.lodCap = { ST07: 1 };
+      // round 11: the land beyond the world for the overview (never an edge from the air)
+      this.far = await buildFarLand(this.scene, this.world, { mobile: this.mobile }); this.water.noReflect.add(this.far); }
     await this.driver.loaded;
     this.driver.model.traverse((o) => { if (o.isMesh) this.carBody(o); });
     if (this.qs.has('intro047')) { this.photo = new Image(); this.photo.src = new URL('m047.webp', BASE).href; this.photo.className = 'intro-photo'; document.body.append(this.photo); }
     // compile everything now, behind the title
     this.root.visible = true; this.sample(this.mode === 'short' ? tl.short : 3.2);
+    if (this.far) { this.far.visible = true; this.warmQ.push(this.far); }        // the far land's program and buffers too (its first frame stalled a phone ~50 ms)
     try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { /* compiled on first draw */ }
-    this.root.visible = false;
+    this.root.visible = false; if (this.far) this.far.visible = false;
     return this;
   }
   material(m, o) {
+    if (m.userData.introPrepped) return; m.userData.introPrepped = true;          // shared by several meshes: patch once
     m.side = T.DoubleSide; m.shadowSide = T.DoubleSide;
     const n = m.name;
     if (/fuselage|underside/.test(n)) chain(m, 'rim', (sh) => {
@@ -143,7 +161,48 @@ export class Intro {
          vec3 irradiance = ( 0.62 * saturate( dNLt ) + 0.42 * saturate( -dNLt ) ) * directLight.color;`));
     });
     if (/hold lamp/.test(n)) { m.emissive.set(0, 0, 0); this.lampMat = m; }
+    if (/jump lamp/.test(n)) this.jumpMat = m;
+    if (/beacon/.test(n)) this.beaconMat = m;
+    // round 11: panel lines and a little grime on the airframe (object space; the skin mesh is the fuselage, wing, tail and pods)
+    if (/fuselage|underside/.test(n)) chain(m, 'panels', (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObjP; varying vec3 vObjN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vObjP = position; vObjN = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObjP; varying vec3 vObjN;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          { vec3 p = vObjP, an = abs(normalize(vObjN));
+            float ring = abs(fract(p.z / 1.3) - 0.5), lon = abs(fract((p.y + 0.35) / 0.95) - 0.5), span = abs(fract(p.x / 1.7) - 0.5);
+            float wr = fwidth(p.z / 1.3) * 1.2 + 0.006, wl = fwidth(p.y / 0.95) * 1.2 + 0.008, ws = fwidth(p.x / 1.7) * 1.2 + 0.006;
+            float fus = 1.0 - smoothstep(0.55, 0.8, an.y);                     // fuselage sides: rings and longitudinal seams; wings: span and chord lines
+            float line = max(fus * max(smoothstep(wr, 0.0, 0.5 - ring), smoothstep(wl, 0.0, 0.5 - lon) * 0.7), (1.0 - fus) * max(smoothstep(ws, 0.0, 0.5 - span), smoothstep(wr, 0.0, 0.5 - ring) * 0.8));
+            vec2 cell = floor(vec2(p.z / 1.3, (p.y + 0.35) / 0.95 + p.x / 1.7));
+            float tone = 0.94 + 0.12 * fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+            float streak = fract(sin(floor(p.x * 3.0 + p.y * 2.0) * 91.7) * 4375.85);
+            float grime = (1.0 - smoothstep(-0.2, 1.6, p.y)) * 0.25 + smoothstep(0.75, 1.0, streak) * 0.12 * smoothstep(0.0, 6.0, p.z);
+            float near = 1.0 - smoothstep(0.03, 0.12, max(fwidth(p.z / 1.3), fwidth(p.x / 1.7)));      // lines only where a panel is several px wide
+            diffuseColor.rgb *= mix(1.0, tone, near) * (1.0 - 0.32 * line * near) * (1.0 - grime); }`);
+    });
     this.world.prep(m);
+  }
+  /** round 11: the sunset pouring in through the open ramp, with dust turning in it: a soft shaft along the hold (an
+      additive volume, brightest low and aft, broken by slow noise) and motes that glint only inside it */
+  buildBeam() {
+    const plane = this.root.getObjectByName('PLANE'); if (!plane) return;
+    this.beamU = { uOpen: { value: 0 }, uSun: { value: new T.Vector3() }, uTime: { value: 0 } };
+    const g = new T.BoxGeometry(3.3, 3.1, 17, 1, 1, 1); g.translate(0, 1.6, 3.5);                     // plane-local (three): aft is +z
+    const m = new T.ShaderMaterial({ uniforms: this.beamU, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.BackSide, fog: false,
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uOpen, uTime; uniform vec3 uSun; varying vec3 vP;
+        float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        void main(){
+          float aft = smoothstep(-5.0, 12.0, vP.z), low = 1.0 - smoothstep(0.2, 3.1, vP.y), side = 1.0 - smoothstep(1.1, 1.65, abs(vP.x));
+          float rays = 0.7 + 0.3 * sin(vP.x * 5.0 + vP.y * 3.0 + uTime * 0.3);
+          float dust = step(0.997, h(floor(vec3(vP.x * 40.0, vP.y * 40.0 + uTime * 0.6, vP.z * 12.0))));
+          float a = uOpen * aft * low * side * rays;
+          gl_FragColor = vec4(uSun * (a * 0.012 + dust * a * 0.6), 1.0);
+        }` });
+    this.beam = new T.Mesh(g, m); this.beam.name = 'hold sun shaft'; this.beam.renderOrder = 40; this.beam.visible = false; this.beam.frustumCulled = false;
+    this.beam.userData.noOcclude = true; this.beam.userData.noReflect = true;
+    plane.add(this.beam);
   }
   /** the car body settles on its wheels at touchdown: everything but the tyres moves with uSquash */
   carBody(o) {
@@ -198,10 +257,10 @@ export class Intro {
     r.shadowMap.autoUpdate = false; r.setRenderTarget(this.warmRT);
     while (this.warmQ.length && performance.now() - t0 < budget) {
       const batch = this.warmQ.splice(0, 24).filter((o) => o.parent);
-      const fc = batch.map((o) => o.frustumCulled);
-      for (const o of batch) { o.layers.enable(5); o.frustumCulled = false; }
+      const fc = batch.map((o) => o.frustumCulled), vis = batch.map((o) => o.visible);
+      for (const o of batch) { o.layers.enable(5); o.frustumCulled = false; o.visible = true; }
       r.render(this.scene, this.warmCam);
-      batch.forEach((o, i) => { o.layers.disable(5); o.frustumCulled = fc[i]; });
+      batch.forEach((o, i) => { o.layers.disable(5); o.frustumCulled = fc[i]; o.visible = vis[i]; });
     }
     r.setRenderTarget(prev); r.shadowMap.autoUpdate = auto;
   }
@@ -256,7 +315,7 @@ export class Intro {
     if (s.u > 0.4 && !s.placed) {
       if (!this.st01Ready()) return this.draw(), true;              // landed only where there is ground
       this.t = this.tl.end - 0.01; this.sample(this.t); this.handOver(true); s.placed = true; this.finishAt = performance.now();
-      this.root.visible = false; this.clouds?.dispose(); this.clouds = null;
+      this.root.visible = false; this.clouds?.dispose(); this.clouds = null; this.vol?.dispose(); this.vol = null;
       this.overlay?.classList.remove('is-black'); this.overlay?.classList.add('is-clear');
       return this.end();
     }
@@ -285,12 +344,19 @@ export class Intro {
     const green = t >= (this.cue.light_green ?? 9.6);
     HOLDU.hlOn.value = inHold ? 1 : 0;
     // dim: pools of red under the lamps, a little spill; green is a cue light, it does not light the hold much
-    HOLDU.hlCol.value.set(...(green ? [0.1, 1.0, 0.28] : [1.0, 0.09, 0.04])).multiplyScalar(green ? 0.5 * (1 - 0.6 * open) : 0.55);
-    HOLDU.hlAmb.value = 0.02;
-    this.lamps.forEach((l, i) => { const p = l.getWorldPosition(new T.Vector3()); HOLDU.hlPos.value[i].set(p.x, p.y, p.z, 3); });
+    // round 11: the hold stays dark and readable: two small jump lamps by the ramp light their own corners (red, then
+    // green), one dim cool work light up front; when the ramp opens the key light is the sunset pouring in
+    const jc = green ? [0.08, 1.0, 0.25] : [1.0, 0.07, 0.03];
+    HOLDU.hlCols.value[0].set(...jc); HOLDU.hlCols.value[1].set(...jc); HOLDU.hlCols.value[2].set(0.55, 0.62, 0.75);
+    HOLDU.hlReach.value.set(3.2, 3.2, 7.5);
+    HOLDU.hlCol.value.set(0.5, 0.56, 0.7); HOLDU.hlAmb.value = 0.012 * (1 - open);
+    this.lamps.forEach((l, i) => { const p = l.getWorldPosition(new T.Vector3()); HOLDU.hlPos.value[i].set(p.x, p.y, p.z, i < 2 ? 1.6 * (green ? 0.8 : 1) : 0.35); });
     { const p = this.door.getWorldPosition(new T.Vector3()), s = AIRU.fSunCol.value;   // gold pouring in through the ramp as it opens
-      HOLDU.hlDoor.value.set(p.x, p.y, p.z, 0.7 * open * open); HOLDU.hlDoorCol.value.set(s.x * 0.16, s.y * 0.15, s.z * 0.15); }
-    if (this.lampMat) { this.lampMat.emissive.set(...(green ? [0.1, 1, 0.3] : [1, 0.08, 0.04])); this.lampMat.emissiveIntensity = inHold ? 6 : 0.5; }
+      HOLDU.hlDoor.value.set(p.x, p.y, p.z, 1.3 * open * open); HOLDU.hlDoorCol.value.set(s.x * 0.2, s.y * 0.17, s.z * 0.13); }
+    if (this.lampMat) { this.lampMat.emissive.set(0.6, 0.68, 0.8); this.lampMat.emissiveIntensity = inHold ? 0.22 : 0.15; }
+    if (this.jumpMat) { this.jumpMat.emissive.set(...jc); this.jumpMat.emissiveIntensity = inHold ? 9 : 1; }
+    if (this.beaconMat) this.beaconMat.emissiveIntensity = (INTROU.uTime.value % 1.3) < 0.1 ? 40 : 0;
+    if (this.beam) { this.beam.visible = inHold && open > 0.01; this.beamU.uOpen.value = open; this.beamU.uSun.value.copy(AIRU.fSunCol.value); this.beamU.uTime.value = INTROU.uTime.value; }
     const probe = this.scene.children.find((o) => o.isLightProbe);
     if (probe) probe.intensity = inHold ? 0.03 + 0.12 * open : 1;
     this.scene.environmentIntensity = inHold ? 0.04 + 0.25 * open : 1;
@@ -298,20 +364,23 @@ export class Intro {
     INTROU.uFlutter.value = sm(10.6, 12.0, t) * (1 - sm(22.3, 23, t));
     // exposure per shot on top of ST01's dusk grade: into the low sun the sky and the cloud tops are far
     // brighter than the ground the grade was set for; the hold is darker
-    { const EV = { 2: -0.6, 3: 0.2, 4: -0.9, 5: -0.1, 6: -0.45, 7: 0, 8: 0 }, e = EV[shot.n] ?? 0;
+    { const EV = { 2: -0.55, 3: 0.35, 4: -0.7, 5: 0.25, 6: -0.45, 7: 0, 8: 0 }, e = EV[shot.n] ?? 0;
       this.R.U.exposure.value += e * (shot.n === 8 ? 0 : 1); }
     // touchdown: the body settles on its wheels
     const u = t - tl.land.touch;
     INTROU.uSquash.value = u > 0 ? 0.09 * Math.exp(-u / 0.22) * Math.cos(u * 13) : 0;
     this.dustFx.mat.uniforms.uAge.value = u > 0 ? u : 99; if (u > 0) this.dustFx.sort(this.camera.position);
     if (t > (this.cue.chute_release ?? 27.35) && this.harness?.parent) this.harness.visible = false;
-    // clouds: the deck and the low sea fade away before the player takes over
+    // clouds: the deck and the low layer fade away before the player takes over
+    if (this.vol) { this.vol.enable(t < 23.2 && !this.done); this.vol.set(INTROU.uTime.value, 1 - sm(22.8, 23.0, t), 1 - sm(22.8, 23.0, t)); }
+    // phones: the far tiers' clay cards (made to face the ground cameras) read as planks from the air
+    if (this.mobile) { const air = shot.n === 5 || shot.n === 6; if (air !== this.cardsHidden) { this.cardsHidden = air; this.world.entries.forEach((e) => e.group?.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === 'Distant clay cards') o.visible = !air; })); } }
     if (this.clouds) {
       this.clouds.update(this.camera, t);
       CLOUDU.cOpacity.value = 1 - sm(22.8, 23.0, t);
       CLOUDU.cRing.value = 1 - sm(23.0, 27.0, t);
       const z = this.camera.position.y, b = CLOUDU.cBase.value, top = CLOUDU.cTop.value;
-      let mist = sm(b - 15, b + 35, z) * (1 - sm(top - 45, top - 5, z)) * 0.8 * (shot.n === 5 ? 1 : 0);
+      let mist = this.vol ? 0 : sm(b - 15, b + 35, z) * (1 - sm(top - 45, top - 5, z)) * 0.8 * (shot.n === 5 ? 1 : 0);
       if (this.holding || (this.t > tl.hold - 0.6 && this.rate < 0.9 && shot.n === 5)) mist = Math.max(mist, 0.94 * (1 - this.rate));
       CLOUDU.mist.value = mist;
       this.clouds.group.visible = t < 28.5;
@@ -320,6 +389,13 @@ export class Intro {
     if (this.photo) { const a = sm(20.9, 21.35, t) * (1 - sm(21.55, 22.0, t)) * 0.85; this.photo.style.opacity = a; }
     // the water reflects nothing until the ground shots (its extra pass costs the overview)
     this.water.enabled = shot.n >= 7;
+    // round 11 · from the air: the land beyond the world, the air over all of it (the fog box otherwise ends at the
+    // world's edge and 840 m up), the ranges' long dusk shadows; above the deck the sky is clear (no cloud layer)
+    const air = shot.n === 5 || shot.n === 6 || (shot.n === 4 && t > 15.6);
+    if (this.far) this.far.visible = air && !this.skip;
+    if (air) { AIRU.fBoxMin.value.set(-60000, -60000, -10); AIRU.fBoxMax.value.set(60000, 60000, 4000); }
+    AIRU.sunShadeW.value.set(0, 1, 0, air ? 0.92 : 0);
+    SKYU.cOn.value = shot.n <= 4 ? 0 : shot.n === 5 ? sm(19.0, 21.5, t) * 0.6 : 1;
     if (t >= tl.end - 1e-3 && !this.blend?.running) return this.end();
     return true;
   }
@@ -368,11 +444,13 @@ export class Intro {
     this.done = true; this.active = false; this.say('end');
     this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.csm.updateFrustums();
     HOLDU.hlOn.value = 0; for (const l of this.csm.lights) l.shadow.normalBias = 0.6;
+    AIRU.sunShadeW.value.w = 0; SKYU.cOn.value = 1; if (this.far) { this.far.geometry.dispose(); this.far.material.dispose(); this.far.removeFromParent(); this.far = null; }
     const probe = this.scene.children.find((o) => o.isLightProbe); if (probe) probe.intensity = 1; this.scene.environmentIntensity = 1;
     INTROU.uSquash.value = 0; this.water.enabled = true;
     removeEventListener('keydown', this.onSkip, true); removeEventListener('pointerdown', this.onSkip, true);
     this.overlay?.classList.add('is-done'); this.photo?.remove();
-    this.clouds?.dispose(); this.clouds = null;
+    this.clouds?.dispose(); this.clouds = null; this.vol?.dispose(); this.vol = null; this.world.lodCap = null;
+    if (this.cardsHidden) { this.cardsHidden = false; this.world.entries.forEach((e) => e.group?.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === 'Distant clay cards') o.visible = true; })); }
     if (this.dustFx) { this.dustFx.mesh.geometry.dispose(); this.dustFx.mat.dispose(); this.dustFx.mesh.removeFromParent(); }
     disposeAtlas(); this.warmRT.dispose(); this.warmQ.length = 0; this.world.onStation = this.world.onStation;
     // the drop's props go; the chutes stay on the grass where they fell (until ST01 streams out)

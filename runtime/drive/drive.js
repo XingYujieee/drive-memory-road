@@ -17,7 +17,7 @@ export class Driver {
     this.orbit = { yaw: 0, pitch: 0.16, dist: 10, drag: false, idle: 0 };
     this.camPos = new T.Vector3(); this.camLook = new T.Vector3(); this.first = true;
     this.model = new T.Group(); scene.add(this.model);
-    world.gltf.loadAsync(new URL('./car.glb', import.meta.url).href).then((g) => {
+    this.loaded = world.gltf.loadAsync(new URL('./car.glb', import.meta.url).href).then((g) => {
       g.scene.rotation.y = -Math.PI / 2;                               // mesh length runs along -z; physics forward is +x
       g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; for (const m of [].concat(o.material)) world.prep(m); } });
       this.model.add(g.scene);

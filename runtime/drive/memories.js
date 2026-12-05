@@ -53,6 +53,8 @@ export class Memories {
     this.current = near;
     if (near) this.arrive(near); else this.card.classList.remove('is-on', 'is-new');
   }
+  /** show a station's card now (the intro's last shot) */
+  present(id) { const s = this.data[id]; if (!s || this.current === s) return; this.current = s; this.arrive(s); }
   arrive(s) {
     const p = s.photos;
     this.card.querySelector('.mem-meta').textContent = `${s.id.slice(2)} · ${s.lat !== '—' ? `${s.lat} ${s.lon}` : 'on the road'} · ${p.length} frames`;

@@ -139,6 +139,9 @@ M = {
     'red': mat('INTRO · 灭火器 extinguisher', (0.45, 0.04, 0.03), 0.45, 0.1),
     'panel': mat('INTRO · 电气盒 panels', (0.2, 0.21, 0.2), 0.6, 0.3),
     'yellow': mat('INTRO · 警示黄 caution yellow', (0.55, 0.42, 0.04), 0.6),
+    # round 12
+    'blanket': mat('INTRO · 隔热毯 insulation blanket', (0.52, 0.53, 0.49), 0.88),
+    'liner': mat('INTRO · 侧壁衬板 wall liner', (0.27, 0.285, 0.26), 0.8),
 }
 
 
@@ -258,15 +261,16 @@ for x in np.linspace(-20, 20, 17):
     f = abs(x) / 20; chord = 4.7 - 2.6 * f; le = 4.8 - 1.4 * f; z = 4.05 - 1.0 * f ** 1.2
     wing.append(airfoil(x, le, chord, 0.62 - 0.32 * f, z))
 pb.loft(wing, 0, cap0=True, cap1=True)
-# engines under the wing
-for sx in (-1, 1):
-    x = sx * 6.8; rings = []
+# engines under the wing (round 12: four, a heavy lifter's; the outer pair at 12 m, under the thinner, higher wing)
+ENG = [(sx * xe, dy, dz) for sx in (-1, 1) for xe, dy, dz in ((6.8, 0.0, 0.0), (12.0, -0.45, -0.25))]
+for x, dy, dz in ENG:
+    rings = []
     for y, r in ((6.6, 0.78), (6.4, 0.86), (5.6, 0.92), (3.6, 0.85), (2.2, 0.62), (1.6, 0.4)):
-        rings.append([Vector((x + r * math.cos(t_), y, 2.75 + r * math.sin(t_))) for t_ in np.linspace(0, 2 * math.pi, 18, endpoint=False)])
+        rings.append([Vector((x + r * math.cos(t_), y + dy, 2.75 + dz + r * math.sin(t_))) for t_ in np.linspace(0, 2 * math.pi, 18, endpoint=False)])
     pb.loft(rings, 0, cap1=True)
-    pb.cyl((x, 6.3, 2.75), (x, 6.25, 2.75), 0.72, 18, 3)            # fan face
-    pb.cyl((x, 1.55, 2.75), (x, 1.2, 2.75), 0.3, 10, 3, 0.15)       # exhaust cone
-    pb.box((x, 3.6, 3.45), (0.25, 3.0, 0.9), 0)                      # pylon
+    pb.cyl((x, 6.3 + dy, 2.75 + dz), (x, 6.25 + dy, 2.75 + dz), 0.72, 18, 3)            # fan face
+    pb.cyl((x, 1.55 + dy, 2.75 + dz), (x, 1.2 + dy, 2.75 + dz), 0.3, 10, 3, 0.15)       # exhaust cone
+    pb.box((x, 3.6 + dy, 3.45 + dz), (0.25, 3.0, 0.9), 0)                               # pylon
 # fin and T-tail
 fin = []
 for z, le, chord in ((3.9, -11.2, 5.0), (7.5, -13.2, 3.9), (11.0, -14.9, 3.0)):
@@ -299,15 +303,14 @@ for sx in (-1, 1):
         tip.append([Vector((sx * (20.05 + (z_ - 3.05) * 0.18), le - u * ch, z_)) for u in (0, 0.3, 1.0, 0.3)])
     pb.loft(tip, 0, cap1=True)
 # engines: long pods with an intake lip, a spinner, a nozzle with a plug, a swept pylon
-for sx in (-1, 1):
-    x = sx * 6.8
-    lip = [[Vector((x + r * math.cos(t), y, 2.75 + r * math.sin(t))) for t in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
+for x, dy, dz in ENG:
+    lip = [[Vector((x + r * math.cos(t), y + dy, 2.75 + dz + r * math.sin(t))) for t in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
            for y, r in ((7.35, 0.70), (7.45, 0.80), (7.35, 0.90), (7.0, 0.95), (5.6, 0.97), (3.4, 0.9), (2.2, 0.72), (1.7, 0.6))]
     pb.loft(lip, 0)
-    pb.cyl((x, 6.95, 2.75), (x, 6.9, 2.75), 0.7, 24, 3)                       # fan face, set back in the intake
-    pb.cyl((x, 7.2, 2.75), (x, 6.9, 2.75), 0.02, 12, 3, 0.24)                  # spinner
-    pb.cyl((x, 1.7, 2.75), (x, 0.9, 2.75), 0.36, 12, 3, 0.08)                  # exhaust plug
-    pyl = [[Vector((x + 0.14 * c_, y, z_)) for c_, z_ in ((-1, zb), (1, zb), (1, zt), (-1, zt))] for y, zb, zt in ((6.0, 3.5, 3.75), (3.0, 3.55, 3.95), (0.6, 3.25, 3.95))]
+    pb.cyl((x, 6.95 + dy, 2.75 + dz), (x, 6.9 + dy, 2.75 + dz), 0.7, 24, 3)                       # fan face, set back in the intake
+    pb.cyl((x, 7.2 + dy, 2.75 + dz), (x, 6.9 + dy, 2.75 + dz), 0.02, 12, 3, 0.24)                  # spinner
+    pb.cyl((x, 1.7 + dy, 2.75 + dz), (x, 0.9 + dy, 2.75 + dz), 0.36, 12, 3, 0.08)                  # exhaust plug
+    pyl = [[Vector((x + 0.14 * c_, y + dy, z_ + dz)) for c_, z_ in ((-1, zb), (1, zb), (1, zt), (-1, zt))] for y, zb, zt in ((6.0, 3.5, 3.75), (3.0, 3.55, 3.95), (0.6, 3.25, 3.95))]
     pb.loft(pyl, 0, cap0=True, cap1=True)
 # dorsal fin fillet in front of the fin
 dor = [[Vector((sx_ * w_, y, z_)) for sx_, w_, z_ in ((-1, 0.05, zb), (1, 0.05, zb), (1, 0.02, zt), (-1, 0.02, zt))] for y, zb, zt in ((-6.5, 4.05, 4.1), (-9.0, 4.1, 4.6), (-11.0, 4.15, 5.4))]
@@ -352,15 +355,30 @@ for y in hy:
     rings.append(r)
 # inner skin, normals inward: reverse each ring; rings differ in point count where the opening starts
 fwd = [r for y, r in zip(hy, rings) if y >= -6]; aft = [r for y, r in zip(hy, rings) if y <= -6]
-hb.loft([r[::-1] for r in fwd], 0, closed=False)
+hs = Builder([M['wall']])                         # round 12: the inner skin smooth-shaded on its own (flat, its 0.5 m facets read as rings)
+hs.loft([r[::-1] for r in fwd], 0, closed=False)
 aft[0] = ring(-6.0, 40, 0.16, OPEN)
-hb.loft([r[::-1] for r in aft], 0, closed=False)
-# frames (ribs) every 0.55 m and stringers
-for y in np.arange(8.3, -10.5, -0.55):
-    sk = (lambda th: OPEN(th)) if y < -6 else ABOVE_FLOOR
-    outer = ring(y, 40, 0.15, sk); inner = ring(y, 40, 0.27, sk)
-    fr = [[p + Vector((0, 0.05, 0)) for p in outer], [p + Vector((0, 0.05, 0)) for p in inner], [p - Vector((0, 0.05, 0)) for p in inner], [p - Vector((0, 0.05, 0)) for p in outer]]
-    hb.loft(fr, 1, closed=False)
+hs.loft([r[::-1] for r in aft], 0, closed=False)
+# round 12: the frames at an uneven pitch (0.45-0.8 m); forward of the ramp only the heavy ones stand out of the quilted
+# insulation blankets (below); aft, over the ramp, the bare structure (a hold is not a tunnel of identical rings)
+_rf = np.random.default_rng(12); FRAMES = [8.3]
+while FRAMES[-1] > -10.3: FRAMES.append(FRAMES[-1] - 0.45 - 0.35 * _rf.random())
+HEAVY = [y for i, y in enumerate(FRAMES) if y > -6.0 and (i % 4 == 0 or _rf.random() < 0.12)]
+UNDER_BLANKET = lambda th: ABOVE_FLOOR(th) or 0.24 < th < math.pi - 0.24        # forward: the frames show below the blankets only
+FULL = set()                                                                         # (none spans the ceiling: no rings)
+AFT = [y for y in FRAMES if y <= -6.0][::3]                                         # over the ramp: one frame in three (~1.8 m)
+for y in FRAMES:
+    if -6.0 < y and y not in HEAVY: continue
+    if y <= -6.0 and y not in AFT: continue
+    sk = (lambda th: OPEN(th)) if y < -6 else (ABOVE_FLOOR if y in FULL else UNDER_BLANKET)
+    dep = 0.27 if y <= -6 else 0.3 + 0.12 * _rf.random()
+    outer = ring(y, 40, 0.15, sk); inner = ring(y, 40, dep, sk)
+    # one strip per side where the ring is cut under the blankets (a single loft would bridge the gap across the ceiling)
+    parts = [(outer, inner)] if sk is not UNDER_BLANKET else [([p for p in outer if p.x * sx_ > 0], [p for p in inner if p.x * sx_ > 0]) for sx_ in (1, -1)]
+    for o_, i_ in parts:
+        if len(o_) < 2: continue
+        fr = [[p + Vector((0, 0.05, 0)) for p in o_], [p + Vector((0, 0.05, 0)) for p in i_], [p - Vector((0, 0.05, 0)) for p in i_], [p - Vector((0, 0.05, 0)) for p in o_]]
+        hb.loft(fr, 1, closed=False)
 for th in (0.15, 0.55, 0.95, 1.3):
     for sx in (-1, 1):
         pts = []
@@ -381,11 +399,11 @@ for sx in (-1, 1):
     for y in np.arange(7.0, -5.0, -0.5):
         hb.box((sx * 1.93, y, 0.85), (0.05, 0.44, 0.62), 5)
     hb.cyl((sx * 1.9, 7.4, 1.2), (sx * 1.9, -5.4, 1.2), 0.03, 6, 6)
-# ceiling ducts and lamp strips
+# ceiling ducts and lamp strips (round 12: few, staggered, most of them off: the hold is dark until the ramp opens)
 hb.cyl((0, 8.4, 3.62), (0, -6.0, 3.62), 0.16, 10, 6)
 for sx in (-1.05, 1.05):
     hb.cyl((sx, 8.4, 3.45), (sx, -6.0, 3.45), 0.06, 6, 6)
-    for y in np.arange(7.2, -5.5, -2.2):
+    for y in (np.arange(6.4, -5.5, -4.4) if sx < 0 else np.arange(4.2, -5.5, -4.4)):
         hb.box((sx * 0.8, y, 3.38), (0.18, 0.9, 0.04), 4)
 # front bulkhead with a door
 zc, a, b = section(8.6)
@@ -397,7 +415,7 @@ hx = Builder([M['net'], M['crate'], M['bag'], M['olive'], M['red'], M['panel'], 
 rng = np.random.default_rng(11)
 # heavier frames every fourth bay, intercostals between frames at uneven heights
 for i, y in enumerate(np.arange(8.3, -6.0, -0.55)):
-    if i % 4 == 0:
+    if False:                                   # round 12: the heavy frames are the hold's own (above), cut under the blankets
         sk = ABOVE_FLOOR; outer = ring(y, 40, 0.14, sk); inner = ring(y, 40, 0.38, sk)
         hx.loft([[p + Vector((0, 0.09, 0)) for p in outer], [p + Vector((0, 0.09, 0)) for p in inner], [p - Vector((0, 0.09, 0)) for p in inner], [p - Vector((0, 0.09, 0)) for p in outer]], 10, closed=False)
     for sx in (-1, 1):
@@ -442,7 +460,56 @@ for sx in (-1, 1):
 for sx in (-1, 1):
     hx.box((sx * 1.72, -5.55, 2.05), (0.12, 0.22, 0.34), 7)
     hx.box((sx * 1.65, -5.55, 2.13), (0.04, 0.14, 0.1), 8)
+# ---- round 12: quilted insulation blankets between the heavy frames (upper walls and ceiling), wall liners low down,
+# more gear along the walls; each pillow its own fullness, so the bays no longer read as rings ----
+def hullpt(y, th, inset):
+    zc, a, b = section(y); a -= inset; b -= inset; e = 2 / 2.6; c_, s_ = math.cos(th), math.sin(th)
+    return Vector((a * math.copysign(abs(c_) ** e, c_), y, zc + b * math.copysign(abs(s_) ** e, s_)))
+hq = Builder([M['blanket'], M['liner'], M['crate'], M['yellow'], M['red'], M['panel'], M['olive'], M['seam']])
+_rq = np.random.default_rng(1205)
+bays = [y for y in HEAVY] + [-6.0] + [y for y in AFT if y < -6.0]                 # (the blankets run on over the ramp, above its opening)
+# the blankets: strips round the hull, each cut along its length at its own places (staggered like brickwork, so the
+# seams never line up into rings), every pillow its own fullness
+edges = [0.22] + list(np.linspace(0.22, math.pi - 0.22, 7)[1:-1] + _rq.uniform(-0.07, 0.07, 5)) + [math.pi - 0.22]
+Y_END = bays[-1]
+for t0, t1 in zip(edges, edges[1:]):
+    y0 = 8.25 - 1.3 * _rq.random()
+    if t0 < 0.3 or t1 > math.pi - 0.3: y0 = 8.25
+    while y0 > Y_END + 0.3:
+        y1 = max(Y_END, y0 - 1.1 - 1.6 * _rq.random()); puff = 0.06 + 0.1 * _rq.random(); vs = []
+        for i in range(5):
+            for j in range(5):
+                u, v = i / 4, j / 4; y = y0 - 0.03 - (y0 - y1 - 0.06) * u; th = t0 + 0.012 + (t1 - t0 - 0.024) * v
+                vs.append(hullpt(y, th, 0.17 + puff * math.sin(math.pi * u) ** 0.6 * math.sin(math.pi * v) ** 0.6))
+        hq.add(vs, [[i * 5 + j, i * 5 + j + 1, (i + 1) * 5 + j + 1, (i + 1) * 5 + j] for i in range(4) for j in range(4)], 0)
+        y0 = y1
+for y0, y1 in zip(bays, bays[1:]):
+    for t0, t1 in ((-0.36, 0.2), (math.pi - 0.2, math.pi + 0.36)):                 # liners on the lower walls
+        if _rq.random() < 0.2: continue                                                # a panel off here and there: the structure behind
+        vs = [hullpt(y0 - 0.04 - (y0 - y1 - 0.08) * u, t0 + (t1 - t0) * v, 0.19) for u in (0, 1) for v in (0, 0.5, 1)]
+        hq.add(vs, [[0, 1, 4, 3], [1, 2, 5, 4]], 1)
+# the ramp's actuators: a long jack each side from the floor edge up to the frame over the ramp, and their hoses
+for sx in (-1, 1):
+    hq.cyl((sx * 1.55, -6.3, 0.35), (sx * 1.25, -9.4, 2.95), 0.085, 8, 5); hq.cyl((sx * 1.53, -6.4, 0.38), (sx * 1.36, -8.2, 1.8), 0.13, 8, 5)
+    for k in range(5):
+        a_ = Vector((sx * (1.75 - 0.02 * k), -6.3 - 0.75 * k, 0.6 + 0.6 * k)); b_ = Vector((sx * (1.74 - 0.02 * k), -7.05 - 0.75 * k, 1.2 + 0.6 * k - 0.12 * math.sin(math.pi * 0.5)))
+        hq.cyl(a_, b_, 0.022, 4, 7, cap=False)
+# gear: a life-raft bundle and survival kits (yellow), a rack of boxes, a spare-wheel pallet strapped at the bulkhead
+for sx, y, z_, w_, L_, h_, k in ((1, -1.3, 0.35, 0.55, 1.4, 0.55, 3), (-1, -0.2, 0.32, 0.5, 0.9, 0.5, 3), (-1, 1.4, 1.9, 0.35, 0.8, 0.9, 5),
+                                  (1, 3.1, 2.1, 0.3, 0.5, 0.6, 5), (-1, -4.3, 0.3, 0.45, 0.7, 0.45, 2), (1, -4.8, 1.2, 0.18, 0.3, 0.5, 4)):
+    zc, a, b = section(y); hq.box((sx * (a - 0.18 - w_ / 2 - 0.25 * (z_ > 1)), y, z_), (w_, L_, h_), k)
+# cable bundles sagging between the heavy frames, strap loops hanging from the ceiling rails
+for (y0, y1), sx in zip(zip(bays, bays[1:]), (1, -1, 1, -1, 1, -1, 1, -1, 1)):
+    for k in range(6):
+        u0, u1 = k / 6, (k + 1) / 6; sag = lambda u: 0.22 * math.sin(math.pi * u)
+        a_ = Vector((sx * 0.95, y0 - (y0 - y1) * u0, 3.48 - sag(u0))); b_ = Vector((sx * 0.95, y0 - (y0 - y1) * u1, 3.48 - sag(u1)))
+        hq.cyl(a_, b_, 0.045, 5, 7, cap=False)
+for y in (6.9, 3.7, 1.9, -1.6, -3.9):
+    sx = 1 if _rq.random() < 0.5 else -1; L_ = 0.5 + 0.6 * _rq.random()
+    ribbon(hq, (sx * 0.55, y, 3.5), (sx * 0.58, y - 0.05, 3.5 - L_), 0.05, 3, 3, Vector((1, 0, 0)))
 hold = obj('PLANE · 货舱 hold', hb.mesh('PLANE · 货舱 hold'), PLANE)
+obj('PLANE · 货舱内蒙皮 hold skin', hs.mesh('PLANE · hold skin', smooth=True), PLANE)
+obj('PLANE · 货舱隔热毯 hold blankets', hq.mesh('PLANE · hold blankets', smooth=True), PLANE)
 obj('PLANE · 货舱设备 hold fittings', hx.mesh('PLANE · hold fittings'), PLANE)
 
 # ---- ramp (hinged at the floor's aft edge) and upper door (hinged at its aft end) ----
@@ -806,10 +873,16 @@ for f in range(NF):
     # shot 2: long lens, south of the plane, the plane glides out of a cloud tower toward us, the sun behind it
     # east of the path, above the cloud tops, looking west-north-west: the sun (north) rakes the plane from
     # behind its far side, so its edges catch gold; it glides out of the tower and across toward us
-    pp = W('PLANE', f); cpos = P2_CAM; tgt = pp + Vector((0, 0, -3.0))
+    # round 12: from a camera ship flying in formation off the front-left quarter, a little above: the heavy lifter fills
+    # the frame, its high wing and four engines against the cloud sea, the low sun behind it ~15 deg off the frame's
+    # right edge (gold rims); the ship drifts aft along the wing so the T-tail and the ramp come round by the cut
+    pp = W('PLANE', f); u2 = smooth(3.0, 8.0, t)
+    Rh = Matrix.Rotation(PLANE_HEAD, 4, 'Z')
+    off = Rh @ Vector((-68 - 8 * u2, 92 - 44 * u2, 13 + 3 * u2))
+    cpos = pp + off; tgt = pp + Rh @ Vector((0, 1.5 - 3.0 * u2, 1.2))
     sh = Matrix.Rotation(0.0012 * math.sin(t * 2.1), 4, 'X') @ Matrix.Rotation(0.0010 * math.sin(t * 1.7 + 1), 4, 'Y')
     put('CAM_S2', f, look(cpos, tgt), look(cpos, tgt) @ sh)
-    LENS['CAM_S2'][f] = 175 - 45 * smooth(3, 8, t)
+    LENS['CAM_S2'][f] = 58 - 6 * u2
     # shot 3: in the hold, forward, looking aft at the car; a slow push in
     Pm = bodies['PLANE'][0][f]
     lp = Vector((0.85, 7.4 - 0.9 * smooth(8, 13, t), 1.55)); lt = Vector((-0.1, -7.0, 1.0))
@@ -824,12 +897,15 @@ for f in range(NF):
     # shot 5 (round 11): falling with the car through the deck, then out of its base the camera rises behind (north
     # of) the car and lifts its gaze from the car to the horizon: an oblique glimpse of the world to the south (the
     # pyramids to the right, Pudong to the left), front-lit by the low north sun, the far land and its haze beyond
+    # round 12: as the deck opens the camera falls back and up (to ~50 m north-east of the car, 20 m above it) and lifts
+    # its gaze to 20 deg below the horizon: the car becomes a small figure low in the right of the frame, falling into
+    # the view instead of covering it
     cp = bodies['CAR'][0][f].to_translation()
-    u5 = smooth(18.6, 21.4, t)
+    u5 = smooth(18.4, 21.2, t)
     az = math.radians(-88); fwd = Vector((math.cos(az), math.sin(az), 0))
-    off = Vector((0, 4, 18)).lerp(-fwd * 15 + Vector((0, 0, 15)), u5)
+    off = Vector((0, 4, 18)).lerp(-fwd * 46 + Vector((13, 0, 21)), u5 ** 0.8)
     pos5 = cp + off
-    pitch = math.radians(-84 + 52 * u5)                      # straight down at the car → 32 deg below the horizon
+    pitch = math.radians(-84 + 64 * u5)                      # straight down at the car → 20 deg below the horizon
     yaw5 = az + math.radians(6) * math.sin(t * 0.35)
     tgt5 = pos5 + Vector((math.cos(yaw5) * math.cos(pitch), math.sin(yaw5) * math.cos(pitch), math.sin(pitch))) * 100
     roll5 = math.radians(4) * math.sin(t * 0.6) * u5

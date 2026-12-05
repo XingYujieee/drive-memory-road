@@ -348,7 +348,7 @@ export class Intro {
     // green), one dim cool work light up front; when the ramp opens the key light is the sunset pouring in
     const jc = green ? [0.08, 1.0, 0.25] : [1.0, 0.07, 0.03];
     HOLDU.hlCols.value[0].set(...jc); HOLDU.hlCols.value[1].set(...jc); HOLDU.hlCols.value[2].set(0.55, 0.62, 0.75);
-    HOLDU.hlReach.value.set(3.2, 3.2, 7.5);
+    HOLDU.hlReach.value.set(1.5, 1.5, 7.5);                     // round 12: the jump lamps light their own corner, not a ring of frames
     HOLDU.hlCol.value.set(0.5, 0.56, 0.7); HOLDU.hlAmb.value = 0.012 * (1 - open);
     this.lamps.forEach((l, i) => { const p = l.getWorldPosition(new T.Vector3()); HOLDU.hlPos.value[i].set(p.x, p.y, p.z, i < 2 ? 1.6 * (green ? 0.8 : 1) : 0.35); });
     { const p = this.door.getWorldPosition(new T.Vector3()), s = AIRU.fSunCol.value;   // gold pouring in through the ramp as it opens
@@ -372,7 +372,7 @@ export class Intro {
     this.dustFx.mat.uniforms.uAge.value = u > 0 ? u : 99; if (u > 0) this.dustFx.sort(this.camera.position);
     if (t > (this.cue.chute_release ?? 27.35) && this.harness?.parent) this.harness.visible = false;
     // clouds: the deck and the low layer fade away before the player takes over
-    if (this.vol) { this.vol.enable(t < 23.2 && !this.done); this.vol.set(INTROU.uTime.value, 1 - sm(22.8, 23.0, t), 1 - sm(22.8, 23.0, t)); }
+    if (this.vol) { this.vol.enable(t < 23.2 && !this.done); this.vol.set(INTROU.uTime.value, 1 - sm(22.8, 23.0, t), 1 - sm(22.8, 23.0, t), 0.5 * (1 - sm(15.0, 16.6, t)), 0.85 * (1 - sm(15.0, 16.6, t))); }      // round 12: a closed deck under the plane (its gaps showed flat ground)
     // phones: the far tiers' clay cards (made to face the ground cameras) read as planks from the air
     if (this.mobile) { const air = shot.n === 5 || shot.n === 6; if (air !== this.cardsHidden) { this.cardsHidden = air; this.world.entries.forEach((e) => e.group?.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === 'Distant clay cards') o.visible = !air; })); } }
     if (this.clouds) {

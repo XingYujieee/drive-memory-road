@@ -142,13 +142,13 @@ if (driving) {
   physics = await createPhysics();
   for (const g of world.routeGeometries) physics.addRoute(g);
   world.onStation = (e, g, lod) => {
-    if (g && lod <= 1) physics.addStation(e.r.id, g, g.userData.terrain || []); else physics.removeStation(e.r.id);
     const parked = g?.getObjectByName('ESTATE_·_Touring_wagon');            // the parked wagon is the one we drive:
     if (parked) {                                                           // start where it stands, then remove it
       if (!spawn) { parked.updateWorldMatrix(true, false); const q = parked.getWorldQuaternion(new T.Quaternion());
         const fwd = new T.Vector3(0, 0, -1).applyQuaternion(q); spawn = { p: parked.getWorldPosition(new T.Vector3()), yaw: Math.atan2(-fwd.z, fwd.x) }; }
-      parked.removeFromParent();
-    }
+      parked.removeFromParent();                                            // before its colliders are made (round 10: a ghost
+    }                                                                       // trimesh of it stood where the car starts)
+    if (g && lod <= 1) physics.addStation(e.r.id, g, g.userData.terrain || []); else physics.removeStation(e.r.id);
   };
   driver = new Driver({ scene, camera, physics, world, canvas, ktx: world.ktx });
   // the whole road network once: ST01 → 02 → 06 → 01 → 07 → 05 → 04 → 03 → 01 ('-' = drive a route backwards)

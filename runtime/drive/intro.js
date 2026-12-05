@@ -372,6 +372,7 @@ export class Intro {
     this.dustFx.mat.uniforms.uAge.value = u > 0 ? u : 99; if (u > 0) this.dustFx.sort(this.camera.position);
     if (t > (this.cue.chute_release ?? 27.35) && this.harness?.parent) this.harness.visible = false;
     // clouds: the deck and the low layer fade away before the player takes over
+    this.clouds?.setFloorHole?.(t > 15.5);
     if (this.vol) { this.vol.enable(t < 23.2 && !this.done); this.vol.set(INTROU.uTime.value, 1 - sm(22.8, 23.0, t), 1 - sm(22.8, 23.0, t), 0.5 * (1 - sm(15.0, 16.6, t)), 0.85 * (1 - sm(15.0, 16.6, t))); }      // round 12: a closed deck under the plane (its gaps showed flat ground)
     // phones: the far tiers' clay cards (made to face the ground cameras) read as planks from the air
     if (this.mobile) { const air = shot.n === 5 || shot.n === 6; if (air !== this.cardsHidden) { this.cardsHidden = air; this.world.entries.forEach((e) => e.group?.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === 'Distant clay cards') o.visible = !air; })); } }

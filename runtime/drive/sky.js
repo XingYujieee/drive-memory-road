@@ -139,6 +139,8 @@ export async function createSky(renderer, scene) {
       }
       for (const c of sh.coefficients) c.multiplyScalar(4 * Math.PI / wsum);
       const P = { ix, p, tCam: floatTexture(cam), tNish: floatTexture(nish), sh, amb, groundC, env: null, tab: null };
+      // on the GPU now (behind the loading veil): a pass blends into this phase's sky without a 4 MB upload
+      renderer.initTexture(P.tCam); renderer.initTexture(P.tNish);
       // reflections: the sky a glossy ray sees (clear + cloud layer), rendered on the GPU with this phase alone
       setUniforms(P, P, 0, { fogScale: 1 });
       eqMat.uniforms.ground.value.set(...groundC);

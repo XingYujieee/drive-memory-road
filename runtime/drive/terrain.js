@@ -12,12 +12,18 @@
    · Round 9: faces steeper than ~70 deg (the ranges, gorge walls, cuttings) are bare rock: red sandstone toward
     the deserts, grey limestone elsewhere (share from the room atlas), and the ground tint is the region's
     (rooms.js), not one constant: cool green in Yunnan and Nanjing, gold toward Gansu and Egypt.
+  · Round 11: the ranges in their region's language (rangeLook, from terrain/rangemap.png: height, gullies, scree,
+    convexity): Gansu's banded red sandstone, Egypt's limestone benches, Yunnan's meadow with spruce stands and granite
+    tors, Beijing's autumn scrub on grey crags, Nanjing's green slopes; bare where steep, on crests and toward the
+    deserts; a bump for ledges, outcrops and clumps. The ranges' long shadows (room atlas tile 3) where the intro's
+    overview asks for them (sunShadeW), and the world's last 250 m fade into the far land's colour (glsl.js FAR_GLSL).
   KTX2 rows are stored top-down, so a Blender image coordinate v reads at 1 - v. */
 import * as T from 'three';
 import { withAir } from './sky.js';
-import { NOISE } from './glsl.js';
+import { NOISE, FAR_GLSL } from './glsl.js';
 import { roomAtlas } from './rooms.js';
 import { AIRU } from './sky.js';
+import { decodePNG } from './util.js';
 
 const TER = new URL('./terrain/', import.meta.url);
 let shared = null;
@@ -25,13 +31,18 @@ export async function loadTerrain(ktx) {
   if (shared) return shared;
   const load = (f) => ktx.loadAsync(new URL(f, TER).href);
   const [biome, variation, road, col, nor, orm] = await Promise.all(['biome.ktx2', 'variation.ktx2', 'road.ktx2', 'surface_color.ktx2', 'surface_normal.ktx2', 'surface_orm.ktx2'].map(load));
+  // round 11: the ranges' mask (tools/ranges/bake_rangemap.mjs): height, gullies, scree, convexity; rows flipped so v = 0 is south
+  const rm = await decodePNG(new URL('rangemap.png', TER)), rmData = new Uint8Array(rm.w * rm.h * 4);
+  for (let r = 0; r < rm.h; r++) rmData.set(rm.data.subarray(r * rm.w * 4, (r + 1) * rm.w * 4), (rm.h - 1 - r) * rm.w * 4);
+  const range = new T.DataTexture(rmData, rm.w, rm.h, T.RGBAFormat); range.colorSpace = T.NoColorSpace; range.wrapS = range.wrapT = T.ClampToEdgeWrapping;
+  range.generateMipmaps = true; range.minFilter = T.LinearMipmapLinearFilter; range.magFilter = T.LinearFilter; range.needsUpdate = true;
   for (const t of [biome, variation, road]) { t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.colorSpace = T.NoColorSpace; }
   for (const t of [col, nor, orm]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; }
   col.colorSpace = T.SRGBColorSpace; nor.colorSpace = orm.colorSpace = T.NoColorSpace;
   // round 9: the region (ground tint, red-rock share) is a tile of the room atlas the air already binds (rooms.js)
   AIRU.tRoom.value ??= await roomAtlas();
-  for (const t of [biome, variation, road, col, nor, orm]) t.userData.shared = true;
-  shared = { biome, variation, road, col, nor, orm };
+  for (const t of [biome, variation, road, col, nor, orm, range]) t.userData.shared = true;
+  shared = { biome, variation, road, col, nor, orm, range, rangeData: { w: rm.w, h: rm.h, data: rmData } };
   return shared;
 }
 
@@ -41,12 +52,65 @@ const WORLDPOS = (sh) => {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN;');
 };
 
-export const SPLAT_GLSL = /* glsl */`
-  uniform sampler2D tBiome, tVar, tRoad; uniform highp sampler2DArray tCol, tNor, tOrm;
-  float sw[8]; vec3 sN; float sR;
+export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
+  uniform sampler2D tBiome, tVar, tRoad, tRange; uniform highp sampler2DArray tCol, tNor, tOrm;
+  float sw[8]; vec3 sN; float sR; float gRB; float gSunVis = 1.0;
+  uniform vec4 sunShadeW;                                       // round 11: weights of the noon / dusk / afternoon long-shadow maps, w strength
   float th(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float tn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(th(i), th(i + vec2(1, 0)), f.x), mix(th(i + vec2(0, 1)), th(i + vec2(1, 1)), f.x), f.y); }
   float tfbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += tn(p) * a; p *= 2.0; a *= 0.6; } return s / 0.92; }
+  vec4 rangeAt(vec2 b){ return texture(tRange, vec2(((b.x + 1792.0) * 0.25 + 0.5) / 897.0, ((b.y + 1280.0) * 0.25 + 0.5) / 641.0)); }
+  float cellD(vec2 p){ vec2 i = floor(p), f = fract(p); float d = 1.5;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), o = vec2(th(i + g), th(i + g + 17.31)); d = min(d, length(g + o - f)); }
+    return d; }
+  /* Gansu: banded red sandstone (Danxia beds); Egypt: pale limestone benches; Yunnan: alpine meadow with spruce stands
+     and grey granite tors; Beijing: autumn scrub (smoke tree, oak) on grey limestone crags; Nanjing: green broadleaf
+     slopes; the pasture: its grass with weathered outcrops. Bare where steep, on crests and toward the deserts;
+     scree and fans (erosion deposits) lighter; gullies darker. gRB: a bump for ledges, outcrops and clumps */
+  vec3 rangeLook(vec3 c, vec3 w, vec3 wn, vec2 b, vec4 rg, float onR){
+    vec4 ra = roomAtlas(b, 0.0), rb = roomAtlas(b, 1.0);
+    vec4 wa = exp(-ra * 58.0); vec3 wb = exp(-rb.rgb * 58.0);         // inside-ness of each room (2040 m units, ~35 m falloff)
+    float ws = wa.x + wa.y + wa.z + wa.w + wb.x + wb.y + wb.z + 1e-4;
+    float w1 = wa.x / ws, w2 = wa.y / ws, w3 = wa.z / ws, w4 = wa.w / ws, w5 = wb.x / ws, w6 = wb.y / ws, w7 = wb.z / ws;
+    float z = w.y, slope = 1.0 - abs(wn.y), dist = distance(w, cameraPosition);
+    float steep = smoothstep(0.22, 0.5, slope), crest = smoothstep(0.56, 0.8, rg.a), gully = smoothstep(0.35, 0.85, rg.g), scree = smoothstep(0.08, 0.6, rg.b);
+    float n1 = tfbm(b * 0.028), n2 = tfbm(b * 0.09 + 5.0), n3 = tfbm(b * 0.5 + 2.0);
+    // sedimentary beds: Gansu thin dipping beds, Egypt thick benches; fading where a bed is under ~2 px
+    float dz = z + b.x * 0.035 - b.y * 0.02 + (tfbm(b * 0.012) - 0.5) * 7.0, band = dz / 3.1, bi = floor(band), bf = fract(band);
+    float aaS = 1.0 - smoothstep(0.25, 0.9, fwidth(band));
+    float lipS = smoothstep(0.0, 0.16, bf) * (1.0 - smoothstep(0.8, 1.0, bf));               // continuous across beds (no derivative spike)
+    vec3 strata = mix(vec3(0.42, 0.10, 0.05), vec3(0.62, 0.26, 0.10), th(vec2(bi, 3.1)));
+    strata = mix(strata, vec3(0.70, 0.52, 0.34), step(0.8, th(vec2(bi, 7.7))) * 0.85);
+    strata = mix(strata, vec3(0.30, 0.09, 0.07), step(0.88, th(vec2(bi, 2.2))) * 0.8);
+    strata = mix(vec3(0.52, 0.20, 0.09), strata * (0.7 + 0.42 * lipS), aaS);
+    float bb = (z + b.x * 0.008 + b.y * 0.012) / 5.5, bbi = floor(bb), bbf = fract(bb), aaB = 1.0 - smoothstep(0.25, 0.9, fwidth(bb));
+    float lipB = smoothstep(0.0, 0.25, bbf) * (1.0 - smoothstep(0.75, 1.0, bbf));
+    vec3 bench = mix(vec3(0.55, 0.44, 0.30), vec3(0.70, 0.60, 0.44), th(vec2(bbi, 1.3)));
+    bench = mix(vec3(0.60, 0.50, 0.36), bench * (0.66 + 0.45 * lipB), aaB);
+    vec3 grey = vec3(0.27, 0.26, 0.24) * (0.78 + 0.4 * n3) * (0.85 + 0.3 * crest), lime = vec3(0.37, 0.35, 0.32) * (0.78 + 0.4 * tfbm(b * 0.3 + 3.0)) * (0.85 + 0.3 * crest);
+    vec3 rock = strata * w2 + bench * w6 + grey * (w1 + w3 + 0.6 * w7 + 0.5 * w5) + lime * (w4 + 0.4 * w7 + 0.5 * w5);
+    // cover
+    float cl = cellD(b * 0.2), clump = smoothstep(0.66, 0.2, cl), near = smoothstep(25.0, 70.0, dist);
+    float stand = smoothstep(0.44, 0.58, n1 + gully * 0.3 - crest * 0.35 + (1.0 - steep) * 0.05);
+    vec3 yun = mix(vec3(0.15, 0.23, 0.08) * (0.85 + 0.3 * n2), vec3(0.03, 0.06, 0.035), stand);
+    vec3 aut = mix(vec3(0.44, 0.12, 0.04), vec3(0.54, 0.33, 0.07), n2); aut = mix(aut, vec3(0.22, 0.13, 0.06), smoothstep(0.6, 0.8, n1));
+    vec3 bj = mix(vec3(0.27, 0.21, 0.12), aut, clump * 0.9);
+    vec3 nj = mix(vec3(0.06, 0.14, 0.04), vec3(0.13, 0.22, 0.07), n2) * (0.7 + 0.4 * smoothstep(0.65, 0.15, cl));
+    vec3 sand = mix(vec3(0.62, 0.43, 0.24), vec3(0.66, 0.53, 0.35), w6 / max(w2 + w6, 1e-3));
+    vec3 cover = c * w1 + sand * (w2 + w6) + yun * w3 + bj * w4 + nj * w5 + mix(nj, vec3(0.1, 0.12, 0.1), 0.4) * w7;
+    float arid = w2 + w6;
+    float bare = clamp(max(steep, crest * 0.85) + arid * smoothstep(0.1, 0.3, slope), 0.0, 1.0);
+    bare = clamp(bare - stand * w3 * 0.6 - scree * 0.3, 0.0, 1.0);
+    vec3 col = mix(cover, rock, bare);
+    col = mix(col, rock * vec3(1.0, 0.95, 0.88) * (0.8 + 0.3 * tn(b * 1.4)), scree * (1.0 - 0.6 * arid) * 0.45 * bare + scree * 0.15);      // scree, talus
+    col = mix(col, sand * 1.05, scree * arid * 0.8);                                                   // sand fans in the deserts
+    col *= (1.0 - 0.4 * gully * (1.0 - 0.4 * arid)) * (0.85 + 0.3 * crest);
+    float fine = 1.0 - smoothstep(250.0, 1200.0, dist);
+    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + (w1 + w3 + w4 + w7 + w5) * n3 * 0.9) * bare * fine
+        + (w3 * stand + w4 * clump + w5 * (1.0 - cl)) * (1.0 - bare) * 0.35 * fine * near;
+    gRB *= onR;
+    return mix(c, col, onR);
+  }
   vec3 splat(vec3 w, vec3 wn){
     vec2 b = vec2(w.x, -w.z);                                    // Blender world x, y
     vec2 mu = vec2(b.x / 3200.0 + 0.5, 1.0 - (b.y / 2400.0 + 0.5));
@@ -81,7 +145,16 @@ export const SPLAT_GLSL = /* glsl */`
     c *= (0.83 + 0.31 * va.a) * tint * mix(reg.rgb * 2.0, vec3(1.0, 0.86, 0.74), cliff * 0.6);
     c *= 1.0 - 0.4 * cliff * (1.0 - reg.a);       // grey cliffs are weathered rock, not the pale limestone scan (it read as snow at blue hour)
     sN = vec3(0.86 * (n.x - 0.5), 0.0, -0.86 * (n.y - 0.5));      // Blender adds it to the world normal (x, y)
-    sR = r;
+    sR = r; gRB = 0.0;
+    // round 11: the ranges' long shadows (room atlas tile 3), beyond the cascaded shadows' reach (the intro's overview)
+    if (sunShadeW.w > 0.0) { vec3 sv = roomAtlas(b, 3.0).rgb; float vis = dot(sv, sunShadeW.rgb) + (1.0 - sunShadeW.r - sunShadeW.g - sunShadeW.b);
+      gSunVis = mix(1.0, vis, sunShadeW.w * smoothstep(180.0, 400.0, distance(w, cameraPosition))); }
+    // round 11: the ranges between the stations in their region's language (tools/ranges/bake_rangemap.mjs)
+    vec4 rg = rangeAt(b); float onR = smoothstep(1.0, 7.0, rg.r * 170.0);
+    if (onR > 0.003) c = rangeLook(c, w, wn, b, rg, onR);
+    // round 11: toward the world's edge the ground becomes the far land's (farland.js), so from the air there is no line
+    float edge = min(min(b.x + 1792.0, 1792.0 - b.x), min(b.y + 1280.0, 1280.0 - b.y));
+    if (edge < 260.0) c = mix(farColor(b, w.y, dot(texture(tCol, vec3(uv, 0.0)).rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.2), c, smoothstep(20.0, 260.0, edge));
     return c;
   }`;
 
@@ -103,9 +176,9 @@ const RIPPLE_GLSL = /* glsl */`
 export function groundMaterial(tex, opts = {}) {
   const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.name = opts.name || 'Terrain · eight scanned surfaces';
-  const key = 'ground' + (opts.overlay ? '-ov' : '') + (opts.sand ? '-sand' : '');
+  const key = 'ground11' + (opts.overlay ? '-ov' : '') + (opts.sand ? '-sand' : '');
   m.customProgramCacheKey = () => key;
-  const U = { tBiome: { value: tex.biome }, tVar: { value: tex.variation }, tRoad: { value: tex.road }, tCol: { value: tex.col }, tNor: { value: tex.nor }, tOrm: { value: tex.orm } };
+  const U = { tBiome: { value: tex.biome }, tVar: { value: tex.variation }, tRoad: { value: tex.road }, tCol: { value: tex.col }, tNor: { value: tex.nor }, tOrm: { value: tex.orm }, tRange: { value: tex.range } };
   if (opts.overlay) Object.assign(U, { tOver: { value: opts.overlay.map }, overRect: { value: new T.Vector4(...opts.overlay.rect) }, overFade: { value: opts.overlay.fade ?? 60 } });
   if (opts.sand) Object.assign(U, { tSand: { value: opts.sand.col }, tSandN: { value: opts.sand.nor }, sandC: { value: new T.Vector2(...opts.sand.centre) }, sandR: { value: new T.Vector2(opts.sand.r0, opts.sand.r1) } });
   return withAir(m, (sh) => {
@@ -128,6 +201,7 @@ export function groundMaterial(tex, opts = {}) {
         { vec2 b = vec2(vTW.x, -vTW.z); wSand = 1.0 - smoothstep(sandR.x, sandR.y, distance(b, sandC) + (tfbm(b * 0.01) - 0.5) * 120.0);
           vec2 suv = vec2(vTW.x, 1.0 + vTW.z) * 0.067;
           float sl = dot(texture(tSand, suv).rgb, vec3(0.2126, 0.7152, 0.0722));
+          wSand *= 1.0 - smoothstep(1.0, 6.0, rangeAt(b).r * 170.0);          // round 11: the ranges keep their rock (no ripples up the slopes)
           gc = mix(gc, vec3(0.48, 0.341, 0.203) * mix(0.82, 1.18, clamp((sl - 0.25) / 0.5, 0.0, 1.0)), wSand);
           sN *= 1.0 - wSand; sR = mix(sR, 0.9, wSand); }`;
       post = `
@@ -143,11 +217,17 @@ export function groundMaterial(tex, opts = {}) {
           float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
         }`;
     }
+    sh.fragmentShader = sh.fragmentShader.replaceAll('RE_Direct( directLight,', 'directLight.color *= gSunVis; RE_Direct( directLight,');
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + pars)
       .replace('#include <map_fragment>', colour + '\ndiffuseColor.rgb = gc;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sR, 0.72, 1.0);   // bare ground never reads wet: no sheen toward a low sun')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) + sN); normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }` + post);
+        { vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) + sN); normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }
+        if (gRB > 0.0) {                                              // round 11: ledges, outcrops and clumps on the ranges
+          vec2 dh = vec2(dFdx(gRB), dFdy(gRB));
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+        }` + post);
   });
 }
 export const splatMaterial = (tex) => groundMaterial(tex);

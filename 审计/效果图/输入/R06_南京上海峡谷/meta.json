@@ -1,0 +1,56 @@
+{
+ "id": "R06",
+ "camera": {
+  "position_blender": [
+   915.45,
+   -163.79,
+   41.24
+  ],
+  "target_blender_100m": [
+   893.77,
+   -260.47,
+   27.72
+  ],
+  "vertical_fov_deg": 50,
+  "near": 0.3,
+  "far": 30000,
+  "look": {
+   "A": "ST05",
+   "B": "ST07",
+   "t": 0.28,
+   "phases": [
+    4,
+    2,
+    0.56
+   ],
+   "dest": "ST07",
+   "road": "ST05_ST07"
+  }
+ },
+ "depth": {
+  "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+  "dmax_m": 770,
+  "near": 0.3,
+  "far": 30000,
+  "geometry_coverage": 0.913
+ },
+ "objects_in_structure_pass": 487,
+ "stream": {
+  "busy": false,
+  "pending": [],
+  "levels": {
+   "ST01": 2,
+   "ST02": -1,
+   "ST03": 2,
+   "ST04": 2,
+   "ST05": 1,
+   "ST06": -1,
+   "ST07": 1
+  },
+  "veg": true,
+  "textures": 168,
+  "geometries": 271
+ },
+ "seconds": 8.505,
+ "logs": []
+}

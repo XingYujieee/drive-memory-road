@@ -1,0 +1,1520 @@
+{
+ "note": "概念图输入包：生产网页（runtime/drive/，q=high，桌面档）截图，未改动任何场景、光照或机位",
+ "size": [
+  1920,
+  1080
+ ],
+ "files": {
+  "frame.png": "成片，PNG 无损，界面已隐藏",
+  "depth.png": "16 位灰度线性深度：value = 65535 × (1 − d / dmax)，d 为沿视轴的米数；近 = 白；0 = 无几何（天空、云）",
+  "lines.png": "线稿：物体边界、深度跳变（> 4%）与折痕（法线夹角 > 38°），白底黑线，约 2 px",
+  "ref_*.webp": "对应的记忆照片（runtime/drive/memories/m/ 的副本）",
+  "info.md": "本帧说明",
+  "meta.json": "截图时的原始数据（相机、深度范围、流式加载状态）"
+ },
+ "structure_pass": "深度与线稿来自同一次结构渲染：每个实体网格一种纯色，保留透明贴图的镂空；不含草地地毯与路边碎石、天空、云（体积云与云团）、光束与尘埃、雾；片头 I02、I03 只含飞机；线稿里地面上笔直的细线是相邻地形网格的接缝，不是地物",
+ "reproducible": "主机位与路上帧重复截图逐字节相同；片头帧由片头的手动步进定在固定时刻（I03 的尘埃有约 0.02% 像素差）",
+ "shots": [
+  {
+   "id": "H01",
+   "folder": "H01_牧场",
+   "place": "ST01 牧场出发 · Färlev pasture",
+   "frame": "主机位 01：牧场出发，谷仓、路牌、电线杆、停着的旅行车",
+   "kind": "hero",
+   "capture": "?cam=01&phase=2&q=high",
+   "phase": "黄昏 dusk（?phase=2，固定）",
+   "camera": {
+    "position_blender": [
+     -12.9,
+     -18.5,
+     43.33
+    ],
+    "target_blender_100m": [
+     32.28,
+     69.98,
+     31.91
+    ],
+    "vertical_fov_deg": 37.3,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST03",
+     "t": 0,
+     "phases": [
+      2,
+      2,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 1520,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.1567
+   },
+   "stream": {
+    "levels": {
+     "ST01": 0,
+     "ST02": 2,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 2
+    },
+    "textures": 111
+   },
+   "must_stay": [
+    "谷仓、路牌、电线杆、停车点与路的位置和尺寸（实测米制，world_manifest.json）",
+    "机位 01 的位置、朝向、焦距 30 mm",
+    "黄昏的太阳方向（全局太阳时钟）"
+   ],
+   "known_problems": [
+    "牧场没有对应的记忆照片，只定氛围（本清单说明）",
+    "主机位用各自的主时相，开车时的地区光不同（第九轮）",
+    "远处山坡偏光滑，山的细节是着色不是几何（第九、十一轮）",
+    "东北方向的山脊因主机位视野限高被削低（第九轮）"
+   ],
+   "refs": [],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json"
+   ]
+  },
+  {
+   "id": "H02",
+   "folder": "H02_月牙泉",
+   "place": "ST02 月牙泉 · Crescent Lake, Dunhuang",
+   "frame": "主机位 02：月牙泉与泉畔木楼群，鸣沙山",
+   "kind": "hero",
+   "capture": "?cam=02&phase=4&q=high",
+   "phase": "下午 afternoon（?phase=4，固定）",
+   "camera": {
+    "position_blender": [
+     -910,
+     175,
+     113
+    ],
+    "target_blender_100m": [
+     -971.81,
+     250.05,
+     89.6
+    ],
+    "vertical_fov_deg": 37.3,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST02",
+     "B": "ST06",
+     "t": 0,
+     "phases": [
+      4,
+      4,
+      0
+     ],
+     "dest": null,
+     "road": "ST01_ST02"
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 680,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.7895
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": 0,
+     "ST03": 2,
+     "ST04": -1,
+     "ST05": -1,
+     "ST06": 2,
+     "ST07": -1
+    },
+    "textures": 56
+   },
+   "must_stay": [
+    "月牙泉的形状与水面高度",
+    "泉畔木楼群（鸣月阁、塔、院落）的布局与尺寸",
+    "沙山的轮廓与高度",
+    "机位 02 的位置、朝向、焦距 30 mm",
+    "下午的太阳方向"
+   ],
+   "known_problems": [
+    "沙丘与山体的网格是 4 m，远层 8–16 m，远处偏圆润（第九、十一轮）",
+    "从牧场方向看，月牙泉的沙丘挡住部分丹霞（第十一轮揭示）",
+    "沙面的风纹是着色，近看才有"
+   ],
+   "refs": [
+    {
+     "file": "ref_066_red_on_the_ridge.webp",
+     "number": "066",
+     "title": "Red on the Ridge",
+     "zh": "山脊上的红",
+     "source": "runtime/drive/memories/m/066-b0004115-0392f8.webp"
+    },
+    {
+     "file": "ref_060_grey_dunes.webp",
+     "number": "060",
+     "title": "Grey Dunes",
+     "zh": "灰色沙丘",
+     "source": "runtime/drive/memories/m/060-a564378148fd0e0a564881592b714823-5b0.webp"
+    },
+    {
+     "file": "ref_035_lone_watcher.webp",
+     "number": "035",
+     "title": "Lone Watcher",
+     "zh": "独望",
+     "source": "runtime/drive/memories/m/035-8bc9e9036310dc77008427dc8eb390bb-2-a.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_066_red_on_the_ridge.webp",
+    "ref_060_grey_dunes.webp",
+    "ref_035_lone_watcher.webp"
+   ]
+  },
+  {
+   "id": "H03",
+   "folder": "H03_梅里",
+   "place": "ST03 云南 · Meili snow mountains (梅里)",
+   "frame": "主机位 03：隔谷望雪山，100 mm 长焦",
+   "kind": "hero",
+   "capture": "?cam=03&phase=0&q=high",
+   "phase": "黎明 dawn（?phase=0，固定）",
+   "camera": {
+    "position_blender": [
+     39,
+     716,
+     98.23
+    ],
+    "target_blender_100m": [
+     137.41,
+     707.21,
+     113.69
+    ],
+    "vertical_fov_deg": 8.58,
+    "near": 0.3,
+    "far": 65000,
+    "look": {
+     "A": "ST03",
+     "B": "ST01",
+     "t": 0,
+     "phases": [
+      0,
+      0,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 38830,
+    "near": 0.3,
+    "far": 65000,
+    "geometry_coverage": 0.603
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": 2,
+     "ST03": 0,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": -1,
+     "ST07": 2
+    },
+    "textures": 62
+   },
+   "must_stay": [
+    "雪山主峰与山脊线的形状和位置（5–12 km 外的实测山脊，远景层）",
+    "机位 03 的位置、朝向、焦距 100 mm",
+    "前景山丘的轮廓"
+   ],
+   "known_problems": [
+    "远山是只为这个机位做的远景层：从别处看，山脚有一块平的接缝面，下面是空的（第十二轮）",
+    "主机位的远山保持第十一轮的空气与颜色；开车时另有积雪与清空气（第十二轮）",
+    "本帧时相为黎明（按本清单要求，主机位默认是黄昏）",
+    "雪面是贴图加着色，岩层与雪的细节偏粗"
+   ],
+   "refs": [
+    {
+     "file": "ref_024_meili_peaks.webp",
+     "number": "024",
+     "title": "Meili Peaks",
+     "zh": "梅里群峰",
+     "source": "runtime/drive/memories/m/024-0ae511603acb75dc0e360125e5f0248e-172.webp"
+    },
+    {
+     "file": "ref_044_alpenglow_over_rooftops.webp",
+     "number": "044",
+     "title": "Alpenglow over Rooftops",
+     "zh": "屋顶上的日照金山",
+     "source": "runtime/drive/memories/m/044-38fb078455529e7b290cc129e279967b-07f.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_024_meili_peaks.webp",
+    "ref_044_alpenglow_over_rooftops.webp"
+   ]
+  },
+  {
+   "id": "H04",
+   "folder": "H04_北京",
+   "place": "ST04 北京 · ginkgo axis, Forbidden City",
+   "frame": "主机位 04：银杏中轴，两侧红墙，尽头护城河与城墙，远处角楼卡片",
+   "kind": "hero",
+   "capture": "?cam=04&phase=2&q=high",
+   "phase": "黄昏 dusk（?phase=2，固定）",
+   "camera": {
+    "position_blender": [
+     750,
+     573,
+     42.25
+    ],
+    "target_blender_100m": [
+     750,
+     672.46,
+     52.62
+    ],
+    "vertical_fov_deg": 34.11,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST04",
+     "B": "ST05",
+     "t": 0,
+     "phases": [
+      2,
+      2,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 2710,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.7567
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": -1,
+     "ST03": 2,
+     "ST04": 0,
+     "ST05": 1,
+     "ST06": -1,
+     "ST07": 2
+    },
+    "textures": 51
+   },
+   "must_stay": [
+    "银杏大道中轴、两排银杏、两侧红墙与墙帽的位置和高度（墙高约 3.4 m）",
+    "尽头护城河、城墙折角、角楼的方向",
+    "机位 04 的位置、朝向、焦距 33 mm",
+    "黄昏逆光的太阳方向"
+   ],
+   "known_problems": [
+    "角楼是 3 km 外的一张卡片，不是模型（第十一轮）",
+    "ST04 是封存的站；第十二轮在大道南口加了宫门，在本机位背后，画面外",
+    "红墙偏矮，平地上从远处只剩一条线（第十二轮）"
+   ],
+   "refs": [
+    {
+     "file": "ref_008_corner_tower__still_water.webp",
+     "number": "008",
+     "title": "Corner Tower, Still Water",
+     "zh": "角楼倒影",
+     "source": "runtime/drive/memories/m/008-dsc2092-12211c.webp"
+    },
+    {
+     "file": "ref_010_red_wall_walker.webp",
+     "number": "010",
+     "title": "Red Wall Walker",
+     "zh": "红墙行者",
+     "source": "runtime/drive/memories/m/010-dsc2606-4d8181.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_008_corner_tower__still_water.webp",
+    "ref_010_red_wall_walker.webp"
+   ]
+  },
+  {
+   "id": "H05",
+   "folder": "H05_南京",
+   "place": "ST05 南京 · plane-tree road, Zhonghua Gate",
+   "frame": "主机位 05：梧桐老路，中华门城墙与券门，展板",
+   "kind": "hero",
+   "capture": "?cam=05&phase=4&q=high",
+   "phase": "下午 afternoon（?phase=4，固定）",
+   "camera": {
+    "position_blender": [
+     985,
+     156,
+     39
+    ],
+    "target_blender_100m": [
+     1024.84,
+     247.63,
+     43.18
+    ],
+    "vertical_fov_deg": 42.55,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST05",
+     "B": "ST04",
+     "t": 0,
+     "phases": [
+      4,
+      4,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 550,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.8611
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": -1,
+     "ST03": 2,
+     "ST04": 1,
+     "ST05": 0,
+     "ST06": -1,
+     "ST07": 2
+    },
+    "textures": 76
+   },
+   "must_stay": [
+    "中华门城墙、券门、雉堞的位置与尺寸",
+    "悬铃木的位置（树干）",
+    "路的走向与弯道",
+    "机位 05 的位置、朝向、焦距 26 mm",
+    "下午的太阳方向"
+   ],
+   "known_problems": [
+    "紫峰大厦只是站外的远景轮廓，约 230 m（实为 450 m），本帧看不到（第十一、十二轮）",
+    "场景里没有紫金山模型（第十二轮）",
+    "从牧场方向的揭示里，中华门被南京自己的地面挡住一部分（第十一轮）"
+   ],
+   "refs": [
+    {
+     "file": "ref_002_city_beneath_zijin_mountain.webp",
+     "number": "002",
+     "title": "City Beneath Zijin Mountain",
+     "zh": "紫金山下",
+     "source": "runtime/drive/memories/m/002-dsc0333-c8dd05.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_002_city_beneath_zijin_mountain.webp"
+   ]
+  },
+  {
+   "id": "H06",
+   "folder": "H06_吉萨",
+   "place": "ST06 吉萨 · Giza pyramids across the Nile",
+   "frame": "主机位 06：隔河望吉萨，三座金字塔、棕榈、帆船、水面倒影",
+   "kind": "hero",
+   "capture": "?cam=06&phase=2&q=high",
+   "phase": "黄昏 dusk（?phase=2，固定）",
+   "camera": {
+    "position_blender": [
+     -754,
+     -761,
+     54
+    ],
+    "target_blender_100m": [
+     -850.86,
+     -785.4,
+     58.77
+    ],
+    "vertical_fov_deg": 39.76,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST06",
+     "B": "ST02",
+     "t": 0,
+     "phases": [
+      2,
+      2,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 540,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.6951
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": 2,
+     "ST03": -1,
+     "ST04": -1,
+     "ST05": -1,
+     "ST06": 0,
+     "ST07": 2
+    },
+    "textures": 63
+   },
+   "must_stay": [
+    "三座金字塔的位置、朝向与实测尺寸",
+    "尼罗河岸线与水面",
+    "机位 06 的位置、朝向、焦距 28 mm",
+    "黄昏的太阳方向"
+   ],
+   "known_problems": [
+    "西岸土坯房仍是简单方块（第八、九轮）",
+    "金字塔从其他路上看靠远景雾隐去，不是被山挡住（第九轮）"
+   ],
+   "refs": [
+    {
+     "file": "ref_131_minarets_and_pyramids.webp",
+     "number": "131",
+     "title": "Minarets and Pyramids",
+     "zh": "宣礼塔与金字塔",
+     "source": "runtime/drive/memories/m/131-xyj5448-eg06.webp"
+    },
+    {
+     "file": "ref_129_pyramid_in_the_fog.webp",
+     "number": "129",
+     "title": "Pyramid in the Fog",
+     "zh": "雾中金字塔",
+     "source": "runtime/drive/memories/m/129-xyj5491-eg04.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_131_minarets_and_pyramids.webp",
+    "ref_129_pyramid_in_the_fog.webp"
+   ]
+  },
+  {
+   "id": "H07",
+   "folder": "H07_外滩",
+   "place": "ST07 上海 · the Bund looking at Lujiazui",
+   "frame": "主机位 07：浦江西岸，外滩栏杆与路灯，对岸陆家嘴",
+   "kind": "hero",
+   "capture": "?cam=07&phase=5&q=high",
+   "phase": "蓝调 blue hour（?phase=5，固定）",
+   "camera": {
+    "position_blender": [
+     702,
+     -939,
+     39.1
+    ],
+    "target_blender_100m": [
+     799.45,
+     -917.19,
+     44.33
+    ],
+    "vertical_fov_deg": 53.7,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST07",
+     "B": "ST01",
+     "t": 0,
+     "phases": [
+      5,
+      5,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 1120,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.3565
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": -1,
+     "ST03": -1,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 0
+    },
+    "textures": 97
+   },
+   "must_stay": [
+    "陆家嘴天际线：东方明珠 468 m、环球金融中心 492 m、上海中心 632 m、金茂 420.5 m 的位置与实测高度",
+    "黄浦江与对岸滨江线",
+    "外滩铸铁栏杆与路灯",
+    "机位 07 的位置、朝向、焦距 20 mm",
+    "蓝调时刻的光（太阳已落）"
+   ],
+   "known_problems": [
+    "从其他站的路上，400–630 m 的塔楼靠远景雾隐去（第九、十一轮）",
+    "滨水楼群是简单的盒体加立面贴图，媒体立面是色块（第六、七轮）",
+    "远景层第十二轮起改为带贴图的简化几何"
+   ],
+   "refs": [
+    {
+     "file": "ref_095_burning_sky.webp",
+     "number": "095",
+     "title": "Burning Sky",
+     "zh": "火烧云陆家嘴",
+     "source": "runtime/drive/memories/m/095-dsc03649-724230.webp"
+    },
+    {
+     "file": "ref_119_night_panorama.webp",
+     "number": "119",
+     "title": "Night Panorama",
+     "zh": "夜色长卷",
+     "source": "runtime/drive/memories/m/119-img-4507-ac97ec.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_095_burning_sky.webp",
+    "ref_119_night_panorama.webp"
+   ]
+  },
+  {
+   "id": "H08",
+   "folder": "H08_牧场尾随",
+   "place": "ST01 牧场出发 · chase camera",
+   "frame": "机位 08：旅行车尾随，谷仓前",
+   "kind": "hero",
+   "capture": "?cam=08&phase=2&q=high",
+   "phase": "黄昏 dusk（?phase=2，固定）",
+   "camera": {
+    "position_blender": [
+     2.2,
+     -4.06,
+     43.3
+    ],
+    "target_blender_100m": [
+     50.93,
+     82.65,
+     32.96
+    ],
+    "vertical_fov_deg": 38.49,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST03",
+     "t": 0,
+     "phases": [
+      2,
+      2,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 1530,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.2915
+   },
+   "stream": {
+    "levels": {
+     "ST01": 0,
+     "ST02": 2,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 2
+    },
+    "textures": 113
+   },
+   "must_stay": [
+    "旅行车的位置、朝向与车身",
+    "谷仓与路",
+    "机位 08 的位置、朝向、焦距 29 mm",
+    "黄昏的太阳方向"
+   ],
+   "known_problems": [
+    "牧场没有对应的记忆照片，只定氛围",
+    "与 H01 同一站，见 H01"
+   ],
+   "refs": [],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json"
+   ]
+  },
+  {
+   "id": "I02",
+   "folder": "I02_云海运输机",
+   "place": "片头 · above the cloud sea",
+   "frame": "片头第 2 镜头（5.6 s）：编队伴飞，四发运输机在云海之上，低太阳在画外右侧",
+   "kind": "intro",
+   "capture": "?intro=full&q=high，片头步进到 5.6 s",
+   "phase": "片头时刻 5.6 s（手动步进固定）；片头光为牧场黄昏，低太阳约 5°",
+   "camera": {
+    "position_blender": [
+     209.95,
+     732.59,
+     2094.5
+    ],
+    "target_blender_100m": [
+     169.87,
+     823.22,
+     2081.11
+    ],
+    "vertical_fov_deg": 20.93,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST03",
+     "t": 0,
+     "phases": [
+      2,
+      1,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 120,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.0587
+   },
+   "stream": {
+    "levels": {
+     "ST01": 0,
+     "ST02": 2,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 1
+    },
+    "textures": 306
+   },
+   "must_stay": [
+    "运输机的造型：高单翼、四台发动机、T 形尾翼、后舱跳板",
+    "飞机的航向与低太阳的方向（逆光）",
+    "云海在飞机下方约 100 m"
+   ],
+   "known_problems": [
+    "飞机由放样和基本体拼成，没有贴图；面板线与污渍是程序着色（第十、十一轮）",
+    "体积云只在桌面；手机是云团贴片（第十一轮）",
+    "桌面云缝里还有零星暖色块（第十二轮）",
+    "深度与线稿只含飞机：云是体积效果，不是几何"
+   ],
+   "refs": [
+    {
+     "file": "ref_034_above_the_clouds.webp",
+     "number": "034",
+     "title": "Above the Clouds",
+     "zh": "云上陆家嘴",
+     "source": "runtime/drive/memories/m/034-7c2983837077aef3bea2f31aa0c38e33-f49.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_034_above_the_clouds.webp"
+   ]
+  },
+  {
+   "id": "I03",
+   "folder": "I03_货舱",
+   "place": "片头 · the hold",
+   "frame": "片头第 3 镜头（12.6 s）：坡道打开后的货舱，夕阳从舱尾进来，旅行车在托盘上",
+   "kind": "intro",
+   "capture": "?intro=full&q=high，片头步进到 12.6 s",
+   "phase": "片头时刻 12.6 s（手动步进固定）；片头光为牧场黄昏，低太阳约 5°",
+   "camera": {
+    "position_blender": [
+     -15.9,
+     378.33,
+     2082.33
+    ],
+    "target_blender_100m": [
+     28.22,
+     467.46,
+     2071.95
+    ],
+    "vertical_fov_deg": 58.72,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST03",
+     "t": 0,
+     "phases": [
+      2,
+      1,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 30,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.9933
+   },
+   "stream": {
+    "levels": {
+     "ST01": 0,
+     "ST02": 2,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 1
+    },
+    "textures": 306
+   },
+   "must_stay": [
+    "货舱布局：地板滚轮轨道、两侧货箱与货网、折叠座椅、天花管线",
+    "旅行车在托盘上朝舱尾",
+    "坡道开口与光进来的方向"
+   ],
+   "known_problems": [
+    "你写的约 15 s 在第 4 镜头（投放，13.0 s 起，车已离舱），本帧取第 3 镜头坡道打开后的 12.6 s",
+    "货舱曾像一条隧道（第十轮），第十一、十二轮改为不等距隔框、错缝隔热毯与更多设备",
+    "光束里有随机尘埃，重复截图有约 0.02% 的像素差",
+    "深度与线稿只含飞机内部；舱外的云与天空不在其中"
+   ],
+   "refs": [],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json"
+   ]
+  },
+  {
+   "id": "I05",
+   "folder": "I05_俯瞰",
+   "place": "片头 · overview through the clouds",
+   "frame": "片头第 5 镜头（21.0 s）：出云后的斜俯瞰，世界在下方三分之一，远处是世界之外的原野与地平线，车在画面右侧",
+   "kind": "intro",
+   "capture": "?intro=full&q=high，片头步进到 21.0 s",
+   "phase": "片头时刻 21.0 s（手动步进固定）；片头光为牧场黄昏，低太阳约 5°",
+   "camera": {
+    "position_blender": [
+     10.26,
+     1335.48,
+     1703.96
+    ],
+    "target_blender_100m": [
+     22.05,
+     1242.83,
+     1668.24
+    ],
+    "vertical_fov_deg": 53.7,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST03",
+     "t": 0,
+     "phases": [
+      2,
+      1,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 29750,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.8324
+   },
+   "stream": {
+    "levels": {
+     "ST01": 0,
+     "ST02": 2,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 1
+    },
+    "textures": 306
+   },
+   "must_stay": [
+    "七站、路网与山脉在世界里的位置（world_manifest.json）",
+    "机位在世界北缘上方约 1.7 km 朝南，俯角约 20°",
+    "陆家嘴等地标是实测尺寸，没有放大"
+   ],
+   "known_problems": [
+    "世界之外的原野是低细节的程序地形（第十一轮）",
+    "远山长影只用于片头俯瞰（第十一轮）",
+    "世界边缘总在一条低云带下面（设计如此，第十一轮）",
+    "深度含世界之外的原野（最远约 30 km），线稿里远处田块成细碎线"
+   ],
+   "refs": [
+    {
+     "file": "ref_116_valley_from_above.webp",
+     "number": "116",
+     "title": "Valley from Above",
+     "zh": "雪谷俯瞰",
+     "source": "runtime/drive/memories/m/116-img-4429-7d5209.webp"
+    },
+    {
+     "file": "ref_047_road_to_the_horizon.webp",
+     "number": "047",
+     "title": "Road to the Horizon",
+     "zh": "无尽公路",
+     "source": "runtime/drive/memories/m/047-95d91734cfd86c8a0edcf99c136989d1-59f.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_116_valley_from_above.webp",
+    "ref_047_road_to_the_horizon.webp"
+   ]
+  },
+  {
+   "id": "I06",
+   "folder": "I06_伞下",
+   "place": "片头 · under the chutes",
+   "frame": "片头第 6 镜头（22.8 s）：开伞后，从车旁下方仰看三顶伞",
+   "kind": "intro",
+   "capture": "?intro=full&q=high，片头步进到 22.8 s",
+   "phase": "片头时刻 22.8 s（手动步进固定）；片头光为牧场黄昏，低太阳约 5°",
+   "camera": {
+    "position_blender": [
+     22.36,
+     1223.4,
+     1546.43
+    ],
+    "target_blender_100m": [
+     -17.14,
+     1248.71,
+     1634.74
+    ],
+    "vertical_fov_deg": 58.72,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST03",
+     "t": 0,
+     "phases": [
+      2,
+      1,
+      0
+     ],
+     "dest": null,
+     "road": null
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 50,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.1785
+   },
+   "stream": {
+    "levels": {
+     "ST01": 0,
+     "ST02": 2,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 1
+    },
+    "textures": 306
+   },
+   "must_stay": [
+    "三顶伞（奶油色与赤陶色）与车、托盘的相对位置",
+    "仰视的机位"
+   ],
+   "known_problems": [
+    "你写的约 24 s 在第 7 镜头（降落，23.0 s 起，从草地仰看），本帧取第 6 镜头 22.8 s",
+    "云从下方看是体积云（桌面）；第十轮的云团圆底已不在（第十一轮）"
+   ],
+   "refs": [],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json"
+   ]
+  },
+  {
+   "id": "R01",
+   "folder": "R01_牧场到北京",
+   "place": "ST01 → ST04 垭口 · pass to Beijing",
+   "frame": "过垭口 30 m（车在垭口后 40 m）：路通向银杏大道南口的宫门",
+   "kind": "drive",
+   "capture": "?intro=off&q=high，车放在 ST01_ST04 728 m（driver.survey），车冻结",
+   "phase": "沿路换光：黄昏 dusk → 黄昏 dusk，混合 1（ST01_ST04 上的位置决定；冻结后不再变）",
+   "camera": {
+    "position_blender": [
+     742.79,
+     331.31,
+     42.13
+    ],
+    "target_blender_100m": [
+     762.75,
+     428.36,
+     28.6
+    ],
+    "vertical_fov_deg": 50,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST04",
+     "t": 1,
+     "phases": [
+      2,
+      2,
+      1
+     ],
+     "dest": "ST04",
+     "road": "ST01_ST04"
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 2910,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.7339
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": -1,
+     "ST03": 2,
+     "ST04": 1,
+     "ST05": 1,
+     "ST06": -1,
+     "ST07": 2
+    },
+    "textures": 116
+   },
+   "must_stay": [
+    "路的走向与垭口位置（垭口 688 m）",
+    "宫门与红墙在大道中轴上的位置",
+    "两侧山体的轮廓"
+   ],
+   "known_problems": [
+    "第十一轮这里只看到雾和树（墙太矮，雾纱尾巴盖住）；第十二轮加了宫门、缩短雾纱",
+    "黄昏逆光，宫门偏暗，主要是剪影（第十二轮）"
+   ],
+   "refs": [
+    {
+     "file": "ref_010_red_wall_walker.webp",
+     "number": "010",
+     "title": "Red Wall Walker",
+     "zh": "红墙行者",
+     "source": "runtime/drive/memories/m/010-dsc2606-4d8181.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_010_red_wall_walker.webp"
+   ]
+  },
+  {
+   "id": "R02",
+   "folder": "R02_牧场到南京",
+   "place": "ST01 → ST05 垭口 · pass to Nanjing",
+   "frame": "过垭口 30 m：悬铃木夹道的路，正前偏左是紫峰",
+   "kind": "drive",
+   "capture": "?intro=off&q=high，车放在 ST01_ST05 612 m（driver.survey），车冻结",
+   "phase": "沿路换光：黄昏 dusk → 下午 afternoon，混合 0.78（ST01_ST05 上的位置决定；冻结后不再变）",
+   "camera": {
+    "position_blender": [
+     623.57,
+     52.47,
+     40.27
+    ],
+    "target_blender_100m": [
+     720.31,
+     73.9,
+     26.75
+    ],
+    "vertical_fov_deg": 50,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST05",
+     "t": 0.78,
+     "phases": [
+      2,
+      4,
+      0.78
+     ],
+     "dest": "ST05",
+     "road": "ST01_ST05"
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 1030,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.4076
+   },
+   "stream": {
+    "levels": {
+     "ST01": 1,
+     "ST02": 2,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 1,
+     "ST06": 2,
+     "ST07": 2
+    },
+    "textures": 166
+   },
+   "must_stay": [
+    "路的走向与垭口位置（572 m）",
+    "悬铃木的行列",
+    "紫峰的方位"
+   ],
+   "known_problems": [
+    "第十一轮被雾纱尾巴洗白，第十二轮已清",
+    "紫峰约 230 m，是实高的一半；没有紫金山模型（第十二轮）",
+    "中华门被南京自己的地面挡住（第十一轮）"
+   ],
+   "refs": [
+    {
+     "file": "ref_002_city_beneath_zijin_mountain.webp",
+     "number": "002",
+     "title": "City Beneath Zijin Mountain",
+     "zh": "紫金山下",
+     "source": "runtime/drive/memories/m/002-dsc0333-c8dd05.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_002_city_beneath_zijin_mountain.webp"
+   ]
+  },
+  {
+   "id": "R03",
+   "folder": "R03_牧场到云南",
+   "place": "ST01 → ST03 垭口 · pass to Yunnan",
+   "frame": "过垭口 30 m：路朝东北，正前方是云南远山北段，右上远峰积雪",
+   "kind": "drive",
+   "capture": "?intro=off&q=high，车放在 ST01_ST03 340 m（driver.survey），车冻结",
+   "phase": "沿路换光：黄昏 dusk → 正午 noon，混合 0.32（ST01_ST03 上的位置决定；冻结后不再变）",
+   "camera": {
+    "position_blender": [
+     35.41,
+     333.43,
+     59.16
+    ],
+    "target_blender_100m": [
+     112.89,
+     395.2,
+     45.63
+    ],
+    "vertical_fov_deg": 50,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST01",
+     "B": "ST03",
+     "t": 0.32,
+     "phases": [
+      2,
+      1,
+      0.32
+     ],
+     "dest": "ST03",
+     "road": "ST01_ST03"
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 29750,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.7671
+   },
+   "stream": {
+    "levels": {
+     "ST01": 1,
+     "ST02": 2,
+     "ST03": 1,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 2
+    },
+    "textures": 128
+   },
+   "must_stay": [
+    "路的走向与垭口位置（第十二轮移到 298 m）",
+    "远山山脊的位置（5–12 km）"
+   ],
+   "known_problems": [
+    "雪山在 5–12 km 外，显得小；主峰在路右 40° 外，不在画面里（第十二轮）",
+    "前山是远景层的接缝面着色，不是真实地形（第十二轮）",
+    "黄昏的空气下远山偏灰（第十二轮开车时清掉了一部分）"
+   ],
+   "refs": [
+    {
+     "file": "ref_024_meili_peaks.webp",
+     "number": "024",
+     "title": "Meili Peaks",
+     "zh": "梅里群峰",
+     "source": "runtime/drive/memories/m/024-0ae511603acb75dc0e360125e5f0248e-172.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_024_meili_peaks.webp"
+   ]
+  },
+  {
+   "id": "R04",
+   "folder": "R04_南京到上海",
+   "place": "ST05 → ST07 垭口 · pass to Shanghai",
+   "frame": "过垭口 30 m：峡谷出口，左上方是陆家嘴（路在这里背对浦东）",
+   "kind": "drive",
+   "capture": "?intro=off&q=high，车放在 ST05_ST07 140 m（driver.survey），车冻结",
+   "phase": "沿路换光：下午 afternoon → 黄昏 dusk，混合 0.12（ST05_ST07 上的位置决定；冻结后不再变）",
+   "camera": {
+    "position_blender": [
+     924.11,
+     -24.24,
+     42.82
+    ],
+    "target_blender_100m": [
+     926.83,
+     -123.28,
+     29.29
+    ],
+    "vertical_fov_deg": 50,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST05",
+     "B": "ST07",
+     "t": 0.06,
+     "phases": [
+      4,
+      2,
+      0.12
+     ],
+     "dest": "ST07",
+     "road": "ST05_ST07"
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 1060,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.8704
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": -1,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 0,
+     "ST06": -1,
+     "ST07": 2
+    },
+    "textures": 149
+   },
+   "must_stay": [
+    "路的走向与垭口位置（100 m）",
+    "峡谷两壁",
+    "陆家嘴的方位与实测高度"
+   ],
+   "known_problems": [
+    "明珠在路左约 28°，在画面左缘；把它放正中只能改路（第十一轮）",
+    "峡谷崖顶的低面数阔叶树近看像玩具（第十二轮）"
+   ],
+   "refs": [
+    {
+     "file": "ref_095_burning_sky.webp",
+     "number": "095",
+     "title": "Burning Sky",
+     "zh": "火烧云陆家嘴",
+     "source": "runtime/drive/memories/m/095-dsc03649-724230.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_095_burning_sky.webp"
+   ]
+  },
+  {
+   "id": "R05",
+   "folder": "R05_外滩到站",
+   "place": "ST07 上海到站 · the Bund on arrival",
+   "frame": "到外滩（路线 760 m，蓝调）：沿江的外滩立面与泛光，路、栏杆、路灯",
+   "kind": "drive",
+   "capture": "?intro=off&q=high，车放在 ST05_ST07 760 m（driver.survey），车冻结",
+   "phase": "沿路换光：黄昏 dusk → 蓝调 blue hour，混合 1（ST05_ST07 上的位置决定；冻结后不再变）",
+   "camera": {
+    "position_blender": [
+     701.52,
+     -586.64,
+     40
+    ],
+    "target_blender_100m": [
+     695.8,
+     -685.56,
+     26.48
+    ],
+    "vertical_fov_deg": 50,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST05",
+     "B": "ST07",
+     "t": 1,
+     "phases": [
+      2,
+      5,
+      1
+     ],
+     "dest": "ST07",
+     "road": "ST05_ST07"
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 610,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.7782
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": -1,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 2,
+     "ST06": 2,
+     "ST07": 0
+    },
+    "textures": 130
+   },
+   "must_stay": [
+    "外滩 11 栋建筑的位置、高度（16–20 m）与沿江一排的节奏",
+    "滨江路、防汛墙栏杆与路灯",
+    "蓝调时刻的光"
+   ],
+   "known_problems": [
+    "外滩立面是贴在原盒子东面和两端的一层外皮，从背后、斜后方仍是盒子（第十二轮）",
+    "第十一轮这里是黑盒子加格子窗；第十二轮的泛光是发光贴图，不是真的灯光",
+    "到站卡在本帧已隐去"
+   ],
+   "refs": [
+    {
+     "file": "ref_119_night_panorama.webp",
+     "number": "119",
+     "title": "Night Panorama",
+     "zh": "夜色长卷",
+     "source": "runtime/drive/memories/m/119-img-4507-ac97ec.webp"
+    },
+    {
+     "file": "ref_122_river_bend_at_night.webp",
+     "number": "122",
+     "title": "River Bend at Night",
+     "zh": "夜色江湾",
+     "source": "runtime/drive/memories/m/122-sh-78182e.webp"
+    }
+   ],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json",
+    "ref_119_night_panorama.webp",
+    "ref_122_river_bend_at_night.webp"
+   ]
+  },
+  {
+   "id": "R06",
+   "folder": "R06_南京上海峡谷",
+   "place": "ST05 → ST07 峡谷 · gorge rock walls",
+   "frame": "南京 → 上海 280 m：峡谷岩壁",
+   "kind": "drive",
+   "capture": "?intro=off&q=high，车放在 ST05_ST07 280 m（driver.survey），车冻结",
+   "phase": "沿路换光：下午 afternoon → 黄昏 dusk，混合 0.56（ST05_ST07 上的位置决定；冻结后不再变）",
+   "camera": {
+    "position_blender": [
+     915.45,
+     -163.79,
+     41.24
+    ],
+    "target_blender_100m": [
+     893.77,
+     -260.47,
+     27.72
+    ],
+    "vertical_fov_deg": 50,
+    "near": 0.3,
+    "far": 30000,
+    "look": {
+     "A": "ST05",
+     "B": "ST07",
+     "t": 0.28,
+     "phases": [
+      4,
+      2,
+      0.56
+     ],
+     "dest": "ST07",
+     "road": "ST05_ST07"
+    }
+   },
+   "depth": {
+    "encoding": "16-bit grey, linear: value = 65535 * (1 - d / dmax), d in metres along the view axis; 0 = no geometry (sky, clouds)",
+    "dmax_m": 770,
+    "near": 0.3,
+    "far": 30000,
+    "geometry_coverage": 0.913
+   },
+   "stream": {
+    "levels": {
+     "ST01": 2,
+     "ST02": -1,
+     "ST03": 2,
+     "ST04": 2,
+     "ST05": 1,
+     "ST06": -1,
+     "ST07": 1
+    },
+    "textures": 168
+   },
+   "must_stay": [
+    "峡谷两壁的几何（站间山脉，4 m 网格）与路",
+    "光：这一段在下午 → 黄昏的过渡里"
+   ],
+   "known_problems": [
+    "第十一轮的岩壁是平面噪声，陡壁上成竖向灰色条纹；第十二轮改为层理、节理与层顶灌丛（着色，不是几何）",
+    "远处 8–16 m 网格的山体偏圆润（第九、十一轮）",
+    "崖顶低面数阔叶树（第十二轮）"
+   ],
+   "refs": [],
+   "files": [
+    "frame.png",
+    "depth.png",
+    "lines.png",
+    "info.md",
+    "meta.json"
+   ]
+  }
+ ]
+}

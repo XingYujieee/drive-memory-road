@@ -116,6 +116,8 @@ export async function createPhysics() {
       chassis.setLinvel({ x: 0, y: 0, z: 0 }, true); chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
       car.steer = 0; capture(prev); capture(curr);
     },
+    /** linear velocity (three m/s): the intro hands the car over while it is still falling onto the road */
+    setVelocity(x, y, z) { chassis.setLinvel({ x, y, z }, true); },
     control(input) {
       const fs = car.speed(), sp = Math.abs(fs), top = input.boost ? CAR.topBoost : CAR.top;
       const against = (input.gas && fs < -0.8) || (input.brake && fs > 0.8);

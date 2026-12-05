@@ -4,7 +4,9 @@
    ?cam=07 places a Blender hero camera instead (capture mode, used for browser-vs-Blender);
    ?phase=0..5 forces a phase; ?q=low|high forces the quality tier; ?stats shows timings.
    Round 9: driving, the look follows the room the car is in (rooms.js: phase, palette, haze); ?nohaze
-   and ?nobanks switch off the room haze and the pass fog banks. */
+   and ?nobanks switch off the room haze and the pass fog banks.
+   Round 10: the drive opens with the intro (intro.js, 'The Drop'), which is also the loading screen:
+   ?intro=full|short|off. */
 import * as T from 'three';
 import { CSM } from 'three/addons/csm/CSM.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -12,13 +14,14 @@ import { createRenderer } from './render.js';
 import { createSky, patchAir, patchIBL, AIRU } from './sky.js';
 import { World } from './world.js';
 import { Water } from './water.js';
-import { b2t } from './util.js';
+import { b2t, json } from './util.js';
 import { SkyOcclusion, patchOcclusion, OCC } from './occlusion.js';
 import { createPhysics } from './physics.js';
 import { Driver } from './drive.js';
 import { Roadside } from './land.js';
 import { Memories } from './memories.js';
 import { Rooms, REGION, setSkyTable } from './rooms.js';
+import { Intro, patchIntro, introMode } from './intro.js';
 
 const qs = new URLSearchParams(location.search);
 const mobile = qs.get('q') ? qs.get('q') === 'low' : matchMedia('(pointer: coarse)').matches;
@@ -35,6 +38,7 @@ const csm = new CSM({ maxFar: Q.shadowFar, cascades: Q.cascades, shadowMapSize: 
   camera, parent: scene, lightIntensity: 1, mode: 'practical', lightMargin: 400 });
 for (const l of csm.lights) { l.shadow.bias = -0.0002; l.shadow.normalBias = 0.6; }
 patchOcclusion(); Object.assign(AIRU, OCC);                     // after CSM: it replaces lights_fragment_begin
+patchIntro();                                                   // the hold's lamps (before anything compiles)
 const occ = new SkyOcclusion(renderer, scene, { size: mobile ? 512 : 1024, span: mobile ? 300 : 400 });
 // Phone tier: quality is cut where it costs most, not everywhere (审计/第七轮/性能.md):
 //   ST01 the 138k-clump grass carpet (5.9 M triangles at full density) → 30 m reach, 30 % density;
@@ -48,6 +52,9 @@ const world = await new World(scene, renderer, { csm, mobile, cuts: CUTS }).init
 const water = new Water(scene, renderer, world, { scale: Q.reflect });
 world.camera = camera;
 await world.warmGrounds(camera);
+// the intro is the loader: the landing and the overview start streaming now, under the title, while the
+// rest of the page starts (their first hitches land on the black screen, not in the sky shot)
+if (!qs.has('cam') && introMode(qs) !== 'off') world.update(b2t((await json(new URL('./intro/timeline.json', import.meta.url))).land.at));
 const roadside = new Roadside(scene, world.land, world, world.scrubProtos, { mobile });
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
@@ -87,12 +94,13 @@ const lerp = (a, b, t) => a + (b - a) * t, lerp3 = (a, b, t) => a.map((v, k) => 
    Driving (round 9): the region of the room the car is in, blended with the next room over ±45 m at the
    pass (inside the fog bank), so each place keeps its own time of day and palette. */
 let destAt = null, dest = null;
-async function applyPhase(ix, at, { region = false } = {}) {
+async function applyPhase(ix, at, { region = false, air = true } = {}) {
   const b = [at.x, -at.z];
   if (region && physics && (!destAt || Math.hypot(destAt[0] - b[0], destAt[1] - b[1]) > 5)) {      // the station the road ahead leads to
     const f = physics.car.forward(); dest = rooms.destination(b[0], b[1], f[0], -f[2]); destAt = b;
   }
-  const r = rooms.update(b[0], b[1], at.y, { haze: region && !qs.has('nohaze'), banks: region && !qs.has('nobanks'), dest: region ? dest : null });
+  // the intro's overview sees every station from above: no room haze, no pass banks (air = false)
+  const r = rooms.update(b[0], b[1], at.y, { haze: air && region && !qs.has('nohaze'), banks: air && region && !qs.has('nobanks'), dest: region ? dest : null });
   let A = { phase: ix, wb: [1, 1, 1], sat: 1, ev: 0, fogTint: [1, 1, 1], fogExt: 1, clouds: 1 }, B = A, t = 0;
   if (region) { A = REGION[r.A]; B = REGION[r.B]; t = r.t; if (qs.has('phase')) A = B = { ...A, phase: ix }; }
   const pa = A.phase, pb = B.phase, P = sky.meta.phases;
@@ -151,6 +159,7 @@ if (driving) {
     if (g && lod <= 1) physics.addStation(e.r.id, g, g.userData.terrain || []); else physics.removeStation(e.r.id);
   };
   driver = new Driver({ scene, camera, physics, world, canvas, ktx: world.ktx });
+  if (introMode(qs) !== 'off') driver.frozen = true;                      // the intro places the car
   // the whole road network once: ST01 → 02 → 06 → 01 → 07 → 05 → 04 → 03 → 01 ('-' = drive a route backwards)
   const tour = (qs.get('tour') || 'ST01_ST02,ST02_ST06,-ST01_ST06,ST01_ST07,-ST05_ST07,-ST04_ST05,-ST03_ST04,-ST01_ST03').split(',');
   if (qs.has('auto')) driver.autopilot(tour); else driver.start('ST01_ST02');
@@ -169,15 +178,22 @@ if (hero?.type === 'ORTHO') {
   sky.dome.visible = false; scene.background = new T.Color(0.0406, 0.0473, 0.059);
   world.forceLod = 1; world.noBackdrop = true;                                          // the whole world at the medium tier, not far cards
 }
-if (driving) for (const ix of new Set([...Object.values(REGION).map((g) => g.phase), ...(qs.has('phase') ? [Number(qs.get('phase'))] : [])]))   // every region's sky, before the veil lifts
+if (driving) for (const ix of new Set([...Object.values(REGION).map((g) => g.phase), ...(qs.has('phase') ? [Number(qs.get('phase'))] : [])]))   // every region's sky, behind the title
   await setSkyTable(ix, (await sky.prepare(ix)).tab);
-await applyPhase(heroPhase, driving ? physics.car.pose(1).p : camera.position, { region: driving });
+const mode = driving ? introMode(qs) : 'off';
+const intro = mode === 'off' ? null : new Intro({ R, scene, camera, renderer, world, driver, physics, sky, csm, water, memories, mobile, qs, mode });
+window.__drive.intro = intro;
+if (intro) { await intro.load(); focus = () => (intro.done ? physics.car.pose(1).p : intro.focus()); hud.style.visibility = qs.has('stats') ? '' : 'hidden'; }
+await applyPhase(heroPhase, driving ? (intro ? intro.focus() : physics.car.pose(1).p) : camera.position, { region: driving, air: !intro });
+const overlay = document.querySelector('#intro');
+if (!intro) overlay?.classList.add('is-plain');
 
 /* loop */
 let lastSig = '', lastStream = 0, frames = 0, tAcc = 0, cpuAcc = 0, fps = 0, settled = 0;
 const clock = new T.Timer();
 renderer.setAnimationLoop(async (t) => {
-  clock.update(t); const dt = clock.getDelta(), c0 = performance.now();
+  clock.update(t); let dt = clock.getDelta(); const c0 = performance.now();
+  if (intro?.manual && !intro.done) dt = intro.takeStep();            // frame-exact capture
   if (t - lastStream > 400) {
     lastStream = t;
     world.update(focus());
@@ -186,14 +202,16 @@ renderer.setAnimationLoop(async (t) => {
     if (!world.busy) settled++; else settled = 0;
     if (driving && carReady) physics.car.unstick();
     if (driving) {
-      if (settled > 3 && !window.__drive.ready) { window.__drive.ready = true; document.querySelector('#veil')?.classList.add('is-done'); }
+      // ready: the player drives (after the intro, or once the world around the car has streamed in)
+      if (!window.__drive.ready && (intro ? intro.done : settled > 3)) { window.__drive.ready = true; if (!intro) overlay?.classList.add('is-clear', 'is-done'); hud.style.visibility = ''; }
     } else if (settled > 3 && !window.__drive.ready) { await applyPhase(heroPhase, camera.position); window.__drive.ready = true; }
   }
   renderer.info.autoReset = false; renderer.info.reset();
   if (driving) {
     // hold the car until the ground under it has colliders
     const p = physics.car.pose(1).p;
-    if (!carReady && !driver.frozen) {
+    if (intro && !intro.done) { if (intro.handed) carReady = true; }
+    else if (!carReady && !driver.frozen) {
       // hold the car until the station it stands in has its colliders (route ribbons run under station terrain)
       const near = world.nearest(p).entry?.r.id;
       if (physics.stations.has(near) && (spawn || qs.has('auto'))) {
@@ -203,13 +221,15 @@ renderer.setAnimationLoop(async (t) => {
         if (g !== null) { physics.car.place(at.x, g + 1.2, at.z, yaw); carReady = true; }
       }
     }
-    if ((carReady || driver.frozen) && !paused && (window.__drive.ready || driver.frozen)) driver.update(dt, { auto: qs.has('auto') });
-    { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
+    const introHolds = intro && !intro.done && !intro.handed;          // the intro moves the car until touchdown
+    if (!introHolds && (carReady || driver.frozen) && !paused && (window.__drive.ready || driver.frozen || intro?.handed)) driver.update(dt, { auto: qs.has('auto') });
+    if (!intro || intro.done) { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
   }
-  if (driving) await applyPhase(Number(qs.get('phase') ?? 2), physics.car.pose(1).p, { region: true });   // the room the car is in
+  if (driving) await applyPhase(Number(qs.get('phase') ?? 2), intro && !intro.done ? intro.focus() : physics.car.pose(1).p, { region: true, air: !intro || intro.done });   // the room the car is in
+  if (intro && !intro.done) intro.update(dt, true);
   if (controls.enabled) controls.update();
   world.tick(camera);
-  if (!(hero?.type === 'ORTHO')) roadside.update(driving ? physics.car.pose(1).p : camera.position);
+  if (!(hero?.type === 'ORTHO')) roadside.update(driving ? focus() : camera.position);
   csm.update();
   if (!(hero?.type === 'ORTHO')) occ.update(camera.position);
   water.update(view, scene);

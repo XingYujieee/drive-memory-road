@@ -54,7 +54,7 @@ SHORT_T = 26.2         # later visits: from here (a second before touchdown) to 
 
 GREEN_T, RAMP_T0, RAMP_T1, DOOR_T0, DOOR_T1 = 9.6, 9.9, 12.3, 10.0, 12.0
 ROLL_T = 12.4          # the pallet starts to roll aft
-CLOUD_TOP, CLOUD_BASE = 2035.0, 1900.0      # high enough that the overview below it takes in the whole world
+CLOUD_TOP, CLOUD_BASE = 1975.0, 1830.0      # round 11: the deck's top ~100 m under the plane, so it reads as a sea with relief, not streaks
 PLANE_Z, PLANE_V = 2080.0, 68.0          # over the cloud tops (their soft crowns reach ~20 m above the deck top)
 PLANE_HEAD = math.radians(157.5)         # heading SSW: the ramp faces NNE, the dusk sun (N) comes in at ~30 deg
 TOUCH_T, RELEASE_T, POP_T, JOLT_T, SEP_T = 26.9, 27.35, 22.05, 22.32, 22.40
@@ -125,6 +125,20 @@ M = {
     'cream': mat('INTRO · 伞衣 cream canopy', (0.80, 0.76, 0.66), 0.75),
     'terra': mat('INTRO · 伞衣 terracotta canopy', (0.60, 0.28, 0.16), 0.75),
     'line': mat('INTRO · 伞绳 lines', (0.32, 0.30, 0.26), 0.8),
+    # round 11
+    'seam': mat('INTRO · 接缝 seam', (0.05, 0.055, 0.06), 0.7),
+    'navr': mat('INTRO · 航行灯红 nav red', (0.5, 0.05, 0.04), 0.4, 0, emit=(1.0, 0.05, 0.03)),
+    'navg': mat('INTRO · 航行灯绿 nav green', (0.05, 0.5, 0.1), 0.4, 0, emit=(0.05, 1.0, 0.2)),
+    'beacon': mat('INTRO · 防撞灯 beacon', (0.5, 0.05, 0.04), 0.4, 0, emit=(1.0, 0.05, 0.03)),
+    'jump': mat('INTRO · 跳伞灯 jump lamp', (0.9, 0.9, 0.9), 0.4, 0, emit=(1, 0.08, 0.05)),
+    'housing': mat('INTRO · 灯罩 lamp housing', (0.06, 0.06, 0.065), 0.5, 0.3),
+    'net': mat('INTRO · 货网 cargo net', (0.18, 0.17, 0.13), 0.9),
+    'crate': mat('INTRO · 货箱 crates', (0.28, 0.26, 0.2), 0.8),
+    'bag': mat('INTRO · 帆布包 canvas bags', (0.22, 0.24, 0.17), 0.95),
+    'olive': mat('INTRO · 氧气瓶 oxygen bottles', (0.12, 0.2, 0.12), 0.5, 0.3),
+    'red': mat('INTRO · 灭火器 extinguisher', (0.45, 0.04, 0.03), 0.45, 0.1),
+    'panel': mat('INTRO · 电气盒 panels', (0.2, 0.21, 0.2), 0.6, 0.3),
+    'yellow': mat('INTRO · 警示黄 caution yellow', (0.55, 0.42, 0.04), 0.6),
 }
 
 
@@ -174,6 +188,14 @@ class Builder:
     def mesh(self, name, smooth=False):
         return mesh_from(name, self.v, self.f, self.mats, self.m, smooth)
 
+
+def ribbon(b, p0, p1, w, k, nseg=6, side=None):
+    p0, p1 = Vector(p0), Vector(p1); d = (p1 - p0); side = side or d.cross(Vector((0, 0, 1))).normalized()
+    if side.length < 1e-3: side = Vector((1, 0, 0))
+    vs = []
+    for i in range(nseg + 1):
+        p = p0 + d * (i / nseg); vs += [p - side * w / 2, p + side * w / 2]
+    b.add(vs, [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(nseg)], k)
 
 # ================================================================= the plane =====================
 # plane local frame: +y forward (nose), z up, origin on the hold floor, 6 m forward of the ramp hinge
@@ -255,7 +277,70 @@ for x in np.linspace(-7.6, 7.6, 7):
     f = abs(x) / 7.6; chord = 3.0 - 1.4 * f; le = -14.4 - 1.3 * f
     stab.append(airfoil(x, le, chord, 0.3 - 0.12 * f, 11.0 + 0.3 * f))
 pb.loft(stab, 0, cap0=True, cap1=True)
+# ---- round 11: detail so it reads as an aircraft, not a toy tube ----
+# wing-root fairing: a smooth hump over the fuselage where the high wing sits
+fr = []
+for y in np.linspace(6.4, -1.8, 9):
+    u = (6.4 - y) / 8.2; hgt = 0.42 * math.sin(math.pi * min(1, u * 1.15)) ** 0.7; w = 2.0 + 0.5 * math.sin(math.pi * u)
+    zc, a, b = section(y); top = zc + b
+    fr.append([Vector((w * math.cos(t), y, top - 0.25 + (hgt + 0.25) * math.sin(t))) for t in np.linspace(0.12, math.pi - 0.12, 11)])
+pb.loft(fr, 0, closed=False)
+# flap-track fairings under the wing (three each side)
+for sx in (-1, 1):
+    for xw in (4.0, 10.5, 15.5):
+        x = sx * xw; f_ = xw / 20; le = 4.8 - 1.4 * f_; ch = 4.7 - 2.6 * f_; z = 4.05 - 1.0 * f_ ** 1.2
+        rings = [[Vector((x + 0.16 * r * math.cos(t), y, z - 0.08 - 0.3 * r * (0.5 + 0.5 * math.sin(t)))) for t in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+                 for y, r in ((le - ch * 0.55, 0.2), (le - ch * 0.75, 1.0), (le - ch - 0.6, 0.65), (le - ch - 1.1, 0.05))]
+        pb.loft(rings, 0, cap0=True, cap1=True)
+# winglets and wingtip nav lights (red left, green right) and a beacon on top
+for sx in (-1, 1):
+    tip = []
+    for z_, ch, le in ((3.05, 2.1, 3.4), (4.0, 1.1, 2.6)):
+        tip.append([Vector((sx * (20.05 + (z_ - 3.05) * 0.18), le - u * ch, z_)) for u in (0, 0.3, 1.0, 0.3)])
+    pb.loft(tip, 0, cap1=True)
+# engines: long pods with an intake lip, a spinner, a nozzle with a plug, a swept pylon
+for sx in (-1, 1):
+    x = sx * 6.8
+    lip = [[Vector((x + r * math.cos(t), y, 2.75 + r * math.sin(t))) for t in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
+           for y, r in ((7.35, 0.70), (7.45, 0.80), (7.35, 0.90), (7.0, 0.95), (5.6, 0.97), (3.4, 0.9), (2.2, 0.72), (1.7, 0.6))]
+    pb.loft(lip, 0)
+    pb.cyl((x, 6.95, 2.75), (x, 6.9, 2.75), 0.7, 24, 3)                       # fan face, set back in the intake
+    pb.cyl((x, 7.2, 2.75), (x, 6.9, 2.75), 0.02, 12, 3, 0.24)                  # spinner
+    pb.cyl((x, 1.7, 2.75), (x, 0.9, 2.75), 0.36, 12, 3, 0.08)                  # exhaust plug
+    pyl = [[Vector((x + 0.14 * c_, y, z_)) for c_, z_ in ((-1, zb), (1, zb), (1, zt), (-1, zt))] for y, zb, zt in ((6.0, 3.5, 3.75), (3.0, 3.55, 3.95), (0.6, 3.25, 3.95))]
+    pb.loft(pyl, 0, cap0=True, cap1=True)
+# dorsal fin fillet in front of the fin
+dor = [[Vector((sx_ * w_, y, z_)) for sx_, w_, z_ in ((-1, 0.05, zb), (1, 0.05, zb), (1, 0.02, zt), (-1, 0.02, zt))] for y, zb, zt in ((-6.5, 4.05, 4.1), (-9.0, 4.1, 4.6), (-11.0, 4.15, 5.4))]
+pb.loft(dor, 0, cap0=True, cap1=True)
 skin = obj('PLANE · 机身 outer skin', pb.mesh('PLANE · 机身 outer skin', smooth=True), PLANE)
+# seams, windows and lights (their own small mesh)
+sb = Builder([M['seam'], M['glass'], M['navr'], M['navg'], M['beacon']])
+# the ramp and upper-door outline on the skin: a dark band just outside the opening's edge
+for y in np.linspace(-6.0, -14.4, 15):
+    for side in (-1, 1):
+        th = -math.pi / 2 + side * 0.97
+        zc, a, b = section(y); e = 2 / 2.6; c_, s_ = math.cos(th), math.sin(th)
+        p_ = Vector((a * math.copysign(abs(c_) ** e, c_) * 1.004, y, zc + b * math.copysign(abs(s_) ** e, s_) * 1.004))
+        sb.box(tuple(p_), (0.05, 0.62, 0.05), 0)
+zc, a, b = section(-6.0)
+for t in np.linspace(-0.97, 0.97, 9):
+    th = -math.pi / 2 + t; e = 2 / 2.6; c_, s_ = math.cos(th), math.sin(th)
+    sb.box((a * math.copysign(abs(c_) ** e, c_) * 1.004, -6.0, zc + b * math.copysign(abs(s_) ** e, s_) * 1.004), (0.36, 0.05, 0.05), 0)
+# crew door (forward left) and paratroop doors (aft, both sides): outlines; a row of small portholes
+for sx, y0, y1, z0, z1 in ((-1, 10.6, 9.6, 0.2, 2.1), (-1, -4.2, -5.3, 0.4, 2.4), (1, -4.2, -5.3, 0.4, 2.4)):
+    zc, a, b = section((y0 + y1) / 2); x_ = sx * (a + 0.012)
+    for (ya, za), (yb, zb_) in (((y0, z0), (y1, z0)), ((y1, z0), (y1, z1)), ((y1, z1), (y0, z1)), ((y0, z1), (y0, z0))):
+        sb.box((x_, (ya + yb) / 2, (za + zb_) / 2), (0.03, abs(yb - ya) + 0.04, abs(zb_ - za) + 0.04), 0)
+for sx in (-1, 1):
+    for y in np.arange(7.5, -3.6, -1.2):
+        zc, a, b = section(y); sb.cyl((sx * (a - 0.02), y, 2.55), (sx * (a + 0.02), y, 2.55), 0.13, 10, 1)
+# cockpit window frames
+for x0, x1 in ((-1.3, -0.45), (-0.4, 0.4), (0.45, 1.3)):
+    sb.box(((x0 + x1) / 2, 14.25, section(14.2)[0] + 0.9), (abs(x1 - x0), 0.04, 0.05), 0)
+sb.box((-20.12, 3.0, 3.06), (0.12, 0.25, 0.1), 2); sb.box((20.12, 3.0, 3.06), (0.12, 0.25, 0.1), 3)
+sb.box((0, 2.0, 4.62), (0.18, 0.3, 0.12), 4); sb.box((0, -12.0, -0.12), (0.18, 0.3, 0.12), 4)
+obj('PLANE · 接缝与灯 seams and lights', sb.mesh('PLANE · seams and lights'), PLANE)
+BEACON = obj('PLANE_BEACON', None, PLANE); BEACON.location = (0, 2.0, 4.75)
 
 # ---- the hold (interior) ----
 hb = Builder([M['wall'], M['rib'], M['floor'], M['roller'], M['lamp'], M['seat'], M['pipe']])
@@ -307,7 +392,58 @@ zc, a, b = section(8.6)
 bulk = ring(8.6, 40, 0.16, ABOVE_FLOOR)
 hb.add([p for p in bulk] + [Vector((0, 8.6, 1.8))], [[i, i + 1, len(bulk)] for i in range(len(bulk) - 1)], 0)
 hb.box((0.9, 8.5, 1.0), (0.85, 0.06, 2.0), 1)
+# ---- round 11: a working aircraft hold, not a tunnel ----
+hx = Builder([M['net'], M['crate'], M['bag'], M['olive'], M['red'], M['panel'], M['yellow'], M['housing'], M['jump'], M['pipe'], M['rib']])
+rng = np.random.default_rng(11)
+# heavier frames every fourth bay, intercostals between frames at uneven heights
+for i, y in enumerate(np.arange(8.3, -6.0, -0.55)):
+    if i % 4 == 0:
+        sk = ABOVE_FLOOR; outer = ring(y, 40, 0.14, sk); inner = ring(y, 40, 0.38, sk)
+        hx.loft([[p + Vector((0, 0.09, 0)) for p in outer], [p + Vector((0, 0.09, 0)) for p in inner], [p - Vector((0, 0.09, 0)) for p in inner], [p - Vector((0, 0.09, 0)) for p in outer]], 10, closed=False)
+    for sx in (-1, 1):
+        if rng.random() < 0.45:
+            zc, a, b = section(y); z_ = 0.9 + rng.random() * 2.2; e = 2 / 2.6
+            xs_ = sx * (a - 0.24) * (1 - ((z_ - zc) / b) ** 2) ** 0.4
+            hx.box((xs_, y - 0.27, z_), (0.06, 0.5, 0.08), 10)
+# tie-down rails at the floor edges with D-rings every 0.5 m (yellow)
+for sx in (-1, 1):
+    hx.box((sx * 1.7, 1.25, 0.06), (0.1, 14.2, 0.06), 9)
+    for y in np.arange(7.8, -5.8, -0.5):
+        hx.cyl((sx * 1.7, y - 0.06, 0.14), (sx * 1.7, y + 0.06, 0.14), 0.05, 6, 6)
+# cargo: netted crates and canvas bags along both walls (forward half), and a net over each stack
+for sx, y0, y1 in ((-1, 7.6, 3.2), (1, 7.6, 4.4), (1, 2.6, 0.4)):
+    y = y0
+    while y > y1:
+        L_ = 0.7 + rng.random() * 0.6; h_ = 0.5 + rng.random() * 0.5; w_ = 0.55 + rng.random() * 0.2
+        hx.box((sx * (1.45 - w_ / 2 + 0.2), y - L_ / 2, 0.06 + h_ / 2), (w_, L_ - 0.05, h_), 1 if rng.random() < 0.6 else 2)
+        if rng.random() < 0.5: hx.box((sx * (1.45 - w_ / 2 + 0.2), y - L_ / 2, 0.06 + h_ + 0.22), (w_ * 0.8, L_ * 0.7, 0.44), 2)
+        y -= L_
+    # the net: a sagging grid of straps over the stack, hooked to the rail and to the wall
+    xi, xo, zt = sx * 1.75, sx * 0.85, 1.6
+    for k in np.linspace(0, 1, 7):
+        yy = y0 - (y0 - y1) * k
+        pts = [Vector((xi + (xo - xi) * u, yy, 0.12 + (zt - 0.12) * math.sin(u * math.pi / 2) * (1 - 0.35 * u) + 0.05 * math.sin(u * math.pi))) for u in np.linspace(0, 1, 6)]
+        for a_, b_ in zip(pts[:-1], pts[1:]): ribbon(hx, a_, b_, 0.035, 0, 1, Vector((0, 1, 0)))
+    for u in np.linspace(0, 1, 6):
+        a_ = Vector((xi + (xo - xi) * u, y0, 0)); b_ = Vector((xi + (xo - xi) * u, y1, 0))
+        z_ = 0.12 + (zt - 0.12) * math.sin(u * math.pi / 2) * (1 - 0.35 * u)
+        ribbon(hx, (a_.x, y0, z_), (b_.x, y1, z_ - 0.05), 0.035, 0, 6, Vector((1, 0, 0)))
+# equipment on the walls: oxygen bottles in a rack, an extinguisher, electrical boxes, cable runs, static-line cables
+for k, y in enumerate((6.1, 5.75, 5.4)):
+    hx.cyl((-1.95, y, 1.25), (-1.95, y, 2.15), 0.13, 10, 3)
+hx.cyl((1.95, -3.2, 0.9), (1.95, -3.2, 1.45), 0.08, 10, 4); hx.box((1.95, -3.2, 1.5), (0.05, 0.12, 0.08), 7)
+for sx, y, z_, w_, h_ in ((-1, 2.2, 2.3, 0.5, 0.6), (1, 6.6, 2.4, 0.4, 0.5), (-1, -2.6, 2.2, 0.35, 0.45), (1, 1.2, 2.6, 0.6, 0.35)):
+    zc, a, b = section(y); hx.box((sx * (a - 0.32), y, z_), (0.14, w_, h_), 5)
+for sx in (-1, 1):
+    for dz in (0.0, 0.07, 0.14):
+        hx.cyl((sx * 2.02, 8.3, 2.95 + dz), (sx * 2.02, -6.0, 2.95 + dz), 0.025, 5, 9, cap=False)
+    hx.cyl((sx * 0.55, 8.3, 3.52), (sx * 0.55, -6.3, 3.52), 0.012, 4, 9, cap=False)          # static-line cables
+# the jump lamps: small housings by the ramp, red then green (the page lights only their surroundings)
+for sx in (-1, 1):
+    hx.box((sx * 1.72, -5.55, 2.05), (0.12, 0.22, 0.34), 7)
+    hx.box((sx * 1.65, -5.55, 2.13), (0.04, 0.14, 0.1), 8)
 hold = obj('PLANE · 货舱 hold', hb.mesh('PLANE · 货舱 hold'), PLANE)
+obj('PLANE · 货舱设备 hold fittings', hx.mesh('PLANE · hold fittings'), PLANE)
 
 # ---- ramp (hinged at the floor's aft edge) and upper door (hinged at its aft end) ----
 RAMP_HINGE = Vector((0, -6.0, -0.02)); RAMP_LEN = 4.7; RAMP_CLOSED = math.radians(-26.5); RAMP_OPEN = math.radians(3.0)   # + = aft end down
@@ -335,8 +471,8 @@ DOOR = obj('PLANE · 上舱门 upper door', None, PLANE); DOOR.location = DOOR_H
 obj('PLANE · 上舱门 door mesh', db.mesh('PLANE · door'), DOOR)
 
 # hold lamps (the page lights the hold with these: red, then green)
-for i, y in enumerate((5.5, 0.5, -4.0)):
-    e = obj('HOLD_LAMP_%d' % (i + 1), None, PLANE); e.location = (0, y, 3.2)
+for i, loc in enumerate(((-1.62, -5.55, 2.13), (1.62, -5.55, 2.13), (0, 3.0, 3.3))):       # round 11: the two jump lamps, one dim work light
+    e = obj('HOLD_LAMP_%d' % (i + 1), None, PLANE); e.location = loc
 e = obj('HOLD_DOOR', None, PLANE); e.location = (0, -9.5, 1.2)                                   # the open ramp: dusk light pours in here
 
 # ================================================================= pallet, straps ================
@@ -349,13 +485,6 @@ for sx in (-1, 1):
 for y in np.linspace(-PL / 2 + 0.25, PL / 2 - 0.25, 7):
     for sx in (-1, 1):
         pal.cyl((sx * (PW / 2 - 0.14), y - 0.06, 0.03), (sx * (PW / 2 - 0.14), y + 0.06, 0.03), 0.035, 6, 0)
-def ribbon(b, p0, p1, w, k, nseg=6, side=None):
-    p0, p1 = Vector(p0), Vector(p1); d = (p1 - p0); side = side or d.cross(Vector((0, 0, 1))).normalized()
-    if side.length < 1e-3: side = Vector((1, 0, 0))
-    vs = []
-    for i in range(nseg + 1):
-        p = p0 + d * (i / nseg); vs += [p - side * w / 2, p + side * w / 2]
-    b.add(vs, [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(nseg)], k)
 for wx, wy, wz in WHEELS:                                 # wheel straps: two per wheel, ring to hub
     for dy in (0.55, -0.55):
         ring_pt = (math.copysign(PW / 2 - 0.14, wx), wy + dy, 0.04)
@@ -431,13 +560,22 @@ for c in range(3):
     me_, nc = build_canopy('CHUTE %d · 伞衣与伞绳' % (c + 1))
     o = obj('CHUTE_%d' % (c + 1), me_)
     o.shape_key_add(name='packed')
-    k_st = o.shape_key_add(name='streamer'); k_op = o.shape_key_add(name='open'); k_co = o.shape_key_add(name='collapsed')
+    k_st = o.shape_key_add(name='streamer'); k_op = o.shape_key_add(name='open'); k_sg = o.shape_key_add(name='sag'); k_co = o.shape_key_add(name='collapsed')
     rot = SPREAD[c].to_matrix(); OPENP.append([v.co.copy() for v in me_.vertices])
     for i, v in enumerate(me_.vertices):
         p_open = OPENP[c][i]
         o.data.shape_keys.key_blocks['packed'].data[i].co = packed(p_open, i, c) + PACK_AT[c]
         k_st.data[i].co = rot @ streamer(p_open)
         k_op.data[i].co = rot @ p_open
+        # round 11 · sag: the canopy loses its pressure; the crown sinks toward the skirt, the skirt spreads and droops
+        # (a soft umbrella), so the change to the draped shape never passes through a crumpled blob
+        r_ = math.hypot(p_open.x, p_open.y); ang_ = math.atan2(p_open.y, p_open.x)
+        if p_open.z >= SKIRT_Z - 0.5:
+            phi = max(0.0, min(1.0, (p_open.z - SKIRT_Z) / DOME_H))
+            rr = r_ * (1.08 + 0.1 * (1 - phi)); zz = SKIRT_Z - 1.2 + (p_open.z - SKIRT_Z) * 0.35 - 0.9 * (1 - phi) ** 2 + 0.25 * math.sin(ang_ * 12) * (1 - phi)
+            k_sg.data[i].co = rot @ Vector((rr * math.cos(ang_), rr * math.sin(ang_), zz))
+        else:
+            k_sg.data[i].co = rot @ (p_open * 0.97)
         k_co.data[i].co = rot @ p_open          # set after the drift path is known
     for i, v in enumerate(me_.vertices): v.co = o.data.shape_keys.key_blocks['packed'].data[i].co
     canopies.append(o)
@@ -508,16 +646,17 @@ for f in range(f_lip, NF):
     v += a * dt; p += v * dt
 
 # shot 5+: a falling body above ST01 (the fall continues off-screen between the shots)
-S5_P0 = Vector((-25.0, 260.0, CLOUD_TOP - 12))   # where the car is at 17.0 (just inside the cloud top)
+S5_P0 = Vector((-25.0, 1450.0, CLOUD_TOP - 12))  # round 11: where the car is at 17.0 (just inside the cloud top), over the world's north edge:
+                                                  # looking south from there the overview takes in the southern half of the world and the land beyond
 def car_drop(t):
     """car path from 17 s: 70 m/s down, drifting south-east toward ST01, then the chutes"""
     if t < 22.32:
         dz = 62 * (t - 17) + 2 * (t - 17) ** 2
-        return S5_P0 + Vector((6 * (t - 17), -34 * (t - 17), -dz)), 0
+        return S5_P0 + Vector((6 * (t - 17), -40 * (t - 17), -dz)), 0
     # jolt: decelerates hard to ~8 m/s within 0.5 s
     z22 = S5_P0.z - (62 * 5.32 + 2 * 5.32 ** 2); u = t - 22.32
     dz = 8 * u + (72 - 8) * 0.18 * (1 - math.exp(-u / 0.18))
-    return S5_P0 + Vector((6 * 5.32 + 3 * u, -34 * 5.32 - 10 * u, 0)) - Vector((0, 0, S5_P0.z - z22 + dz)), 1
+    return S5_P0 + Vector((6 * 5.32 + 3 * u, -40 * 5.32 - 10 * u, 0)) - Vector((0, 0, S5_P0.z - z22 + dz)), 1
 
 
 # shot 7: the last 45 m onto the road (from 23 s)
@@ -602,11 +741,11 @@ for c in range(3):
         t = T[f]
         Mp = bodies['CAR'][0][f] @ Matrix.Translation(CONF); Mf = bodies['CAR'][1][f] @ Matrix.Translation(CONF)
         if t > RELEASE_T:
-            u2 = smooth(RELEASE_T, RELEASE_T + 1.7, t)
+            u2 = smooth(RELEASE_T, RELEASE_T + 2.0, t)
             at = bodies['CAR'][0][int(RELEASE_T * FPS)] @ Matrix.Translation(CONF)
             p0 = at.to_translation(); end = Vector((LAND_XY.x + DRIFT_END[c].x, LAND_XY.y + DRIFT_END[c].y, ground(LAND_XY.x + DRIFT_END[c].x, LAND_XY.y + DRIFT_END[c].y)))
             p = p0.lerp(end, u2) + Vector((0, 0, 2.0 * math.sin(math.pi * u2)))
-            tilt = Matrix.Rotation(math.radians(70) * u2, 4, 'Y' if c == 0 else 'X')
+            tilt = Matrix.Rotation(math.radians(70) * smooth(0.15, 1.0, u2), 4, 'Y' if c == 0 else 'X')
             Mp = Matrix.Translation(p) @ at.to_3x3().to_4x4() @ tilt; Mf = Mp
         put(name, f, Mp, Mf)
     # the collapsed shape: the open canopy laid down on the ground around where it ends
@@ -620,7 +759,8 @@ for c in range(3):
             lie = Vector((p_open.z / SKIRT_Z * -7.5, math.sin(ang) * 0.4 * p_open.z / SKIRT_Z, 0))
         w = Mend.to_3x3() @ Vector((0, 0, 1))
         world = cen + Matrix.Rotation(math.atan2(w.y, w.x), 3, 'Z') @ lie
-        world.z = ground(world.x, world.y) + 0.12 + abs(math.sin(ang * 5 + r)) * 0.35 * min(1, r / 3)
+        # soft drape: the cloth lies on the grass in long shallow folds running downwind, the edge lifted a little
+        world.z = ground(world.x, world.y) + 0.08 + 0.16 * (0.5 + 0.5 * math.sin(ang * 6 + r * 0.25)) * min(1, r / 4) + 0.12 * max(0.0, r / R_SKIRT - 0.8)
         o.data.shape_keys.key_blocks['collapsed'].data[i].co = rot.inverted() @ (inv @ world)
     # morph weights: streamer, open, collapsed
     pop = POP_T + 0.2 * c; full = pop + 0.33
@@ -628,11 +768,13 @@ for c in range(3):
     for f in range(NF):
         t = T[f]
         st = smooth(pop, pop + 0.12, t) * (1 - smooth(pop + 0.14, full, t))
-        op = smooth(pop + 0.12, full, t) ** 1.4 * (1 - smooth(RELEASE_T + 0.15, RELEASE_T + 1.7, t))
-        co = smooth(RELEASE_T + 0.1, RELEASE_T + 1.7, t)
+        # open → sag (0.6 s after release) → draped (over 1.6 s): weights that always sum to one, so no blob between
+        sg_in = smooth(RELEASE_T + 0.05, RELEASE_T + 0.65, t); co = smooth(RELEASE_T + 0.45, RELEASE_T + 2.05, t)
+        op = smooth(pop + 0.12, full, t) ** 1.4 * (1 - sg_in)
+        sg = sg_in * (1 - co)
         # breathing: the open canopy pants a little in the air
-        op *= 1 + 0.03 * math.sin(t * 5.1 + c) * smooth(full, full + 0.4, t) * (1 - co)
-        for kname, val in (('streamer', st), ('open', op), ('collapsed', co)):
+        op *= 1 + 0.03 * math.sin(t * 5.1 + c) * smooth(full, full + 0.4, t) * (1 - sg_in)
+        for kname, val in (('streamer', st), ('open', op), ('sag', sg), ('collapsed', co)):
             kb = o.data.shape_keys.key_blocks[kname]; kb.value = val; kb.keyframe_insert('value', frame=f)
 # harness: slack until the chutes pull it taut
 hk = obj('CAR · 吊带 harness', HARN)
@@ -653,17 +795,21 @@ def look(pos, tgt, roll=0.0):
 def W(name, f): return bodies[name][0][f].to_translation()
 
 
-cams = {'CAM_S2': 200, 'CAM_S3': 18, 'CAM_S4': 20, 'CAM_S5': 15, 'CAM_S6': 18, 'CAM_S7': 20}
+cams = {'CAM_S2': 200, 'CAM_S3': 18, 'CAM_S4': 20, 'CAM_S5': 20, 'CAM_S6': 18, 'CAM_S7': 20}
+# round 11 · shot 2: the low sun (north, 5 deg) beside and a little behind the plane, so its upper edges, the fin and the
+# engine lips catch the gold, the deck's tops are lit from the side and their hollows fall into shadow
+_p55 = bodies['PLANE'][0][int(5.5 * FPS)].to_translation()
+P2_CAM = _p55 + Vector((math.cos(math.radians(305)) * 480, math.sin(math.radians(305)) * 480, 26))      # 3/4 from behind (the T-tail, the ramp seams), looking toward the low sun ~30 deg off the frame's left: backlit, gold edges
 LENS = {k: [v] * NF for k, v in cams.items()}
 for f in range(NF):
     t = T[f]
     # shot 2: long lens, south of the plane, the plane glides out of a cloud tower toward us, the sun behind it
     # east of the path, above the cloud tops, looking west-north-west: the sun (north) rakes the plane from
     # behind its far side, so its edges catch gold; it glides out of the tower and across toward us
-    pp = W('PLANE', f); cpos = Vector((PLANE_X + 560, 560, PLANE_Z - 2)); tgt = pp + Vector((0, 0, 1.5))
+    pp = W('PLANE', f); cpos = P2_CAM; tgt = pp + Vector((0, 0, -3.0))
     sh = Matrix.Rotation(0.0012 * math.sin(t * 2.1), 4, 'X') @ Matrix.Rotation(0.0010 * math.sin(t * 1.7 + 1), 4, 'Y')
     put('CAM_S2', f, look(cpos, tgt), look(cpos, tgt) @ sh)
-    LENS['CAM_S2'][f] = 210 - 60 * smooth(3, 8, t)
+    LENS['CAM_S2'][f] = 175 - 45 * smooth(3, 8, t)
     # shot 3: in the hold, forward, looking aft at the car; a slow push in
     Pm = bodies['PLANE'][0][f]
     lp = Vector((0.85, 7.4 - 0.9 * smooth(8, 13, t), 1.55)); lt = Vector((-0.1, -7.0, 1.0))
@@ -675,13 +821,19 @@ for f in range(NF):
     aim = (Pm @ Vector((0, -14, 0.6))).lerp(car_w, 0.35 + 0.65 * smooth(13.0, 13.8, t))
     put('CAM_S4', f, look(cw, aim), look(cw, aim) @ Matrix.Rotation(0.003 * math.sin(t * 1.1), 4, 'Y'))
     LENS['CAM_S4'][f] = 22 + 9 * smooth(15.0, 16.9, t)
-    # shot 5: falling with the car, above it, looking down; slowly turning; the world opens below
+    # shot 5 (round 11): falling with the car through the deck, then out of its base the camera rises behind (north
+    # of) the car and lifts its gaze from the car to the horizon: an oblique glimpse of the world to the south (the
+    # pyramids to the right, Pudong to the left), front-lit by the low north sun, the far land and its haze beyond
     cp = bodies['CAR'][0][f].to_translation()
-    yaw = math.radians(-20) + math.radians(55) * smooth(17, 22, t)
-    off = Vector((math.cos(yaw) * 7, math.sin(yaw) * 7, 16 + 14 * smooth(18.5, 22, t)))
-    pos5 = cp + off; tgt5 = cp + Vector((0, 0, 0)).lerp(Vector((math.cos(yaw) * -2, math.sin(yaw) * -2, -60)), smooth(18.2, 21.5, t))
-    roll5 = math.radians(25) * smooth(17, 22, t)
-    put('CAM_S5', f, look(pos5, tgt5), look(pos5, tgt5) @ Matrix.Rotation(roll5 + math.radians(3) * math.sin(t * 0.8), 4, 'Z'))
+    u5 = smooth(18.6, 21.4, t)
+    az = math.radians(-88); fwd = Vector((math.cos(az), math.sin(az), 0))
+    off = Vector((0, 4, 18)).lerp(-fwd * 15 + Vector((0, 0, 15)), u5)
+    pos5 = cp + off
+    pitch = math.radians(-84 + 52 * u5)                      # straight down at the car → 32 deg below the horizon
+    yaw5 = az + math.radians(6) * math.sin(t * 0.35)
+    tgt5 = pos5 + Vector((math.cos(yaw5) * math.cos(pitch), math.sin(yaw5) * math.cos(pitch), math.sin(pitch))) * 100
+    roll5 = math.radians(4) * math.sin(t * 0.6) * u5
+    put('CAM_S5', f, look(pos5, tgt5), look(pos5, tgt5) @ Matrix.Rotation(roll5, 4, 'Z'))
     # shot 6: beside and below the car, looking up at the chutes blooming; the jolt shakes it
     # the camera falls with the car, then brakes more slowly than the car: the car is yanked up past it
     u6 = max(0.0, t - JOLT_T)
@@ -759,11 +911,12 @@ def feature(name, loc, **props):
     return e
 feature('CLOUD_DECK', (PLANE_X, 300, (CLOUD_TOP + CLOUD_BASE) / 2), base=CLOUD_BASE, top=CLOUD_TOP, radius=3200.0, far=40000.0)
 _p4 = plane_M(int(3.9 * FPS)).to_translation()       # the plane is inside this one at ~3.9 s
-feature('CLOUD_TOWER_1', (_p4.x - 6, _p4.y + 10, CLOUD_TOP - 30), radius=58.0, height=95.0)
-feature('CLOUD_TOWER_2', (_p4.x - 330, _p4.y + 260, CLOUD_TOP - 50), radius=140.0, height=120.0)
-feature('CLOUD_TOWER_3', (_p4.x + 120, _p4.y - 420, CLOUD_TOP - 60), radius=120.0, height=90.0)
+feature('CLOUD_TOWER_1', (_p4.x - 6, _p4.y + 10, CLOUD_TOP - 30), radius=70.0, height=150.0)
+feature('CLOUD_TOWER_2', (_p4.x - 330, _p4.y + 260, CLOUD_TOP - 50), radius=160.0, height=190.0)
+feature('CLOUD_TOWER_3', (_p4.x + 120, _p4.y - 420, CLOUD_TOP - 60), radius=130.0, height=150.0)
 feature('CLOUD_HOLE', (S5_P0.x + 30, S5_P0.y - 170, CLOUD_BASE), radius=420.0)                     # thinner where the car falls through
-feature('CLOUD_RING', (0, 0, 260), inner_x=1700.0, inner_y=1220.0, base=150.0, top=430.0, far=40000.0)   # the sea of low cloud round the world
+feature('CLOUD_RING', (0, 0, 260), inner_x=1700.0, inner_y=1220.0, base=150.0, top=430.0, far=40000.0)   # the sea of low cloud round the world (phones)
+feature('CLOUD_LOW', (0, 0, 800), base=720.0, top=900.0, cover=0.3, radius=14000.0)                    # round 11: a broken layer the world is glimpsed through
 
 # ================================================================= markers =======================
 for m_ in list(sc.timeline_markers): sc.timeline_markers.remove(m_)

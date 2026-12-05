@@ -76,6 +76,7 @@ git clone https://github.com/XingYujieee/drive-memory-road.git
 | --- | --- |
 | [`stations/`](stations/) | 七站的 Blender 文件与高度图 |
 | [`shared/`](shared/) | 链接材质、道具、植被与环境 |
+| [`intro/`](intro/) | 片头「The Drop」：运输机、托盘、降落伞、镜头与时间线标记 |
 | [`export/`](export/) | glTF、LOD、16 位高度图和运行时清单 |
 | [`runtime/`](runtime/) | 正式行车页（`runtime/drive/`）与 three.js 白模走查页 |
 | [`审计/`](审计/) | 机位出图、对照与复验记录 |
@@ -99,9 +100,11 @@ python3 -m http.server 8000
 
 **在线版**：<https://xingyujieee.github.io/drive-memory-road/>（手机可直接打开）。站点由 `tools/build_pages.sh` 生成，发布在 `gh-pages` 分支。
 
+**片头「The Drop」**：第一次打开时，旅行车从云海上空的运输机里空投下来，穿过云层看见整张世界的地图，开伞，落在牧场的路上，然后交给你开（约 32 s，实时渲染，同时也是加载画面）。再次打开只放落地的最后约 3 s。任意键或点击跳过。系统设置了“减少动态效果”时，没有翻滚、摇摆和镜头晃动。片头在 [`intro/intro.blend`](intro/intro.blend) 里制作，时间线上的标记就是镜头切换和音效提示点；改完运行 `tools/export_intro.py` 导出。
+
 到站时会弹出这一站的旅行照片：Enter 或点卡片打开，← → 翻页，Esc 回到车上。
 
-网址参数：`?auto` 自动沿路线巡游；`?cam=01`…`09` 放到 Blender 主机位（与渲染对照用）；`?phase=0..5` 指定时相（5 为上海的蓝调时刻）；`?nohaze`、`?nobanks` 关掉站外远景雾和垭口雾带；`?q=low|high` 指定画质档。旧的白模走查页仍在 [`runtime/`](http://localhost:8000/runtime/)。
+网址参数：`?intro=full|short|off` 强制完整片头、短片头或不放片头（`?auto`、`?cam`、`?tour` 默认不放）；`?intro047` 在开伞前叠入记忆照片 047；`?auto` 自动沿路线巡游；`?cam=01`…`09` 放到 Blender 主机位（与渲染对照用）；`?phase=0..5` 指定时相（5 为上海的蓝调时刻）；`?nohaze`、`?nobanks` 关掉站外远景雾和垭口雾带；`?q=low|high` 指定画质档。旧的白模走查页仍在 [`runtime/`](http://localhost:8000/runtime/)。
 
 ## 制作记录与素材来源
 

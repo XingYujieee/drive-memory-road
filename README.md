@@ -104,7 +104,7 @@ python3 -m http.server 8000
 | 加速、手刹 | Shift、空格 | — |
 | 环视、回到路上 | 鼠标拖动、R | — |
 
-**在线版**：<https://xingyujieee.github.io/drive-memory-road/>（手机可直接打开）。站点由 `tools/build_pages.sh` 生成，发布在 `gh-pages` 分支。
+**在线版**：<https://xingyujieee.github.io/drive-memory-road/>（手机可直接打开）。1.0 的内容与已知限制见 [`1.0_发布说明.md`](1.0_发布说明.md)。站点由 `tools/build_pages.sh` 生成，发布在 `gh-pages` 分支。
 
 **片头「The Drop」**：第一次打开时，旅行车从云海上空的四发运输机里空投下来，穿过云层，在云隙间俯瞰整个世界和它之外的原野，开伞，落在牧场的路上，然后交给你开（约 32 s，实时渲染，同时也是加载画面）。桌面版的云是体积云，逐像素光线步进；手机用云团贴片。再次打开只放落地的最后约 3 s。任意键或点击跳过。系统设置了“减少动态效果”时，没有翻滚、摇摆和镜头晃动。片头在 [`intro/intro.blend`](intro/intro.blend) 里制作，时间线上的标记就是镜头切换和音效提示点；改完运行 `tools/export_intro.py` 导出。
 

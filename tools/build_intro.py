@@ -1,0 +1,779 @@
+"""Intro 'The Drop' (round 10): the first-visit opening of the drive, authored here and played in-engine.
+
+blender -b --factory-startup --disable-autoexec -P tools/build_intro.py
+    builds intro/intro.blend from scratch: the cargo plane (hold, ramp, upper door), the pallet with its
+    tie-down straps, the chute harness, three parachutes (morph targets: packed -> streamer -> open ->
+    collapsed on the ground), the shot cameras, the cloud features, and the baked animation of all of
+    them on one 32 s timeline (30 fps), with the shots and sound cues as timeline markers.
+blender -b --factory-startup --disable-autoexec intro/intro.blend -P tools/export_intro.py
+    writes runtime/drive/intro/intro.glb and timeline.json from the .blend (so the markers, the camera
+    bindings and the keys can also be edited by hand in Blender and re-exported).
+
+Everything is in Blender world metres, the frame of world.blend (x east, y north, z up); the plane is
+built here (no outside model), as are the pallet and the parachutes. Original design: a generic high-wing
+twin-jet freighter in plain grey, no markings; cream and terracotta canopies.
+
+Rig convention (reduced motion): every moving body is NAME_PATH (world keys: the smooth path, level, no
+tumble or sway) -> NAME_SWAY (local keys: tumble, pendulum sway, roll, camera shake) -> NAME. The page
+drops the *_SWAY tracks under prefers-reduced-motion.
+Time: the slow-motion of shot 4 is a warp of 'story time' tau(t) used by the plane, pallet and car.
+"""
+import math, sys, json
+from pathlib import Path
+import bpy, bmesh
+import numpy as np
+from mathutils import Vector, Matrix, Quaternion, Euler
+
+D = Path(__file__).resolve().parent.parent
+OUT = D / 'intro'; OUT.mkdir(exist_ok=True)
+FPS, T_END = 30, 32.0
+NF = int(T_END * FPS) + 1
+T = [f / FPS for f in range(NF)]
+
+# ---------------------------------------------------------------- timing (seconds) -------------
+SHOTS = [  # (marker, start, camera)
+    ('shot:1 title', 0.0, 'CAM_S2'),        # black; the page draws the title
+    ('shot:2 above the clouds', 3.0, 'CAM_S2'),
+    ('shot:3 the hold', 8.0, 'CAM_S3'),
+    ('shot:4 release', 13.0, 'CAM_S4'),
+    ('shot:5 through the clouds', 17.0, 'CAM_S5'),
+    ('shot:6 chutes', 22.0, 'CAM_S6'),
+    ('shot:7 descent', 23.0, 'CAM_S7'),
+    ('shot:8 chase', 29.0, 'CAM_S7'),       # the page swings the camera into the chase view
+]
+CUES = [  # sound cues (named for the sound pass later) and events the page reacts to
+    ('cue:title', 0.4), ('cue:wind_high', 3.0), ('cue:hold_ambience', 8.0), ('cue:light_green', 9.6),
+    ('cue:ramp_motor', 9.9), ('cue:wind_ramp_open', 11.0), ('cue:release', 12.4), ('cue:slowmo', 13.3),
+    ('cue:wind_fall', 15.8), ('cue:cloud_exit', 18.85), ('cue:memory_047', 20.9),
+    ('cue:chute_pop_1', 22.05), ('cue:chute_pop_2', 22.25), ('cue:chute_pop_3', 22.45), ('cue:jolt', 22.32),
+    ('cue:pallet_away', 22.4), ('cue:wind_canopy', 23.0), ('cue:landing', 26.9), ('cue:chute_release', 27.35),
+    ('cue:chase', 29.0), ('cue:card', 29.9), ('cue:control', 32.0),
+]
+HOLD_T = 17.9          # if ST01 is not streamed in yet, the page holds here (inside the cloud layer)
+SHORT_T = 26.2         # later visits: from here (a second before touchdown) to the end
+
+GREEN_T, RAMP_T0, RAMP_T1, DOOR_T0, DOOR_T1 = 9.6, 9.9, 12.3, 10.0, 12.0
+ROLL_T = 12.4          # the pallet starts to roll aft
+CLOUD_TOP, CLOUD_BASE = 2035.0, 1900.0      # high enough that the overview below it takes in the whole world
+PLANE_Z, PLANE_V = 2080.0, 68.0          # over the cloud tops (their soft crowns reach ~20 m above the deck top)
+PLANE_HEAD = math.radians(157.5)         # heading SSW: the ramp faces NNE, the dusk sun (N) comes in at ~30 deg
+TOUCH_T, RELEASE_T, POP_T, JOLT_T, SEP_T = 26.9, 27.35, 22.05, 22.32, 22.40
+
+# ---------------------------------------------------------------- the landing point ------------
+# ST01's parked touring wagon (export/ST01/LOD0.glb 'ESTATE · Touring wagon', three (5.2, 40.99, -3.45),
+# yaw -21.8 deg): the car the player drives lands exactly where it used to stand
+LAND_XY = Vector((5.2, 3.45))
+LAND_YAW = math.atan2(-0.371, 0.928)          # rotation about z taking the car's +y to (0.371, 0.928)
+
+man = json.load(open(D / 'world_manifest.json'))
+st01 = json.load(open(D / 'export/ST01/station.json'))
+det = st01['detail_height']
+img = bpy.data.images.load(str(D / 'export/ST01' / det['file']))
+img.colorspace_settings.name = 'Non-Color'; img.reload()
+W_, H_ = img.size
+HD = np.array(img.pixels[:], np.float32).reshape(H_, W_, 4)[..., 0]      # row 0 = south (Blender flips)
+z0d, z1d = det['z_range_m']
+
+
+def ground(x, y):
+    """ST01's 0.25 m detail height (what the page and its physics stand on) at world (x, y)"""
+    fx = (x - det['xy_local'][0]) / det['step_m']; fy = (y - det['xy_local'][1]) / det['step_m']
+    fx = min(W_ - 1.001, max(0, fx)); fy = min(H_ - 1.001, max(0, fy))
+    i, j = int(fx), int(fy); u, v = fx - i, fy - j
+    h = HD[j, i] * (1 - u) * (1 - v) + HD[j, i + 1] * u * (1 - v) + HD[j + 1, i] * (1 - u) * v + HD[j + 1, i + 1] * u * v
+    return z0d + (z1d - z0d) * float(h)
+
+
+LAND_Z = ground(*LAND_XY)
+print('INTRO landing ground z %.2f' % LAND_Z)
+
+# ---------------------------------------------------------------- scene --------------------------
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.name = 'Intro · The Drop'
+sc.render.fps = FPS; sc.frame_start = 0; sc.frame_end = NF - 1
+sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+sc.unit_settings.system = 'METRIC'
+col = bpy.data.collections.new('INTRO'); sc.collection.children.link(col)
+
+
+def mat(name, rgb, rough=0.6, metal=0.0, emit=None, alpha=None):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']
+    p.inputs['Base Color'].default_value = (*rgb, 1); p.inputs['Roughness'].default_value = rough; p.inputs['Metallic'].default_value = metal
+    if emit: p.inputs['Emission Color'].default_value = (*emit, 1); p.inputs['Emission Strength'].default_value = 1.0
+    m.use_backface_culling = False
+    return m
+
+
+M = {
+    'skin': mat('INTRO · 机身 fuselage', (0.30, 0.315, 0.33), 0.5, 0.25),
+    'skin2': mat('INTRO · 机腹 underside', (0.25, 0.26, 0.28), 0.55, 0.2),
+    'glass': mat('INTRO · 舷窗 glass', (0.02, 0.025, 0.03), 0.08, 0.6),
+    'fan': mat('INTRO · 风扇 fan', (0.04, 0.04, 0.045), 0.4, 0.7),
+    'wall': mat('INTRO · 舱壁 hold wall', (0.30, 0.32, 0.28), 0.85),
+    'rib': mat('INTRO · 隔框 frame', (0.24, 0.255, 0.23), 0.7, 0.2),
+    'floor': mat('INTRO · 地板 floor', (0.16, 0.16, 0.16), 0.55, 0.6),
+    'roller': mat('INTRO · 滚轮 rollers', (0.6, 0.6, 0.62), 0.32, 0.9),
+    'lamp': mat('INTRO · 舱顶灯 hold lamp', (0.9, 0.9, 0.9), 0.4, 0, emit=(1, 0.08, 0.05)),
+    'seat': mat('INTRO · 座椅织带 seat webbing', (0.32, 0.11, 0.08), 0.9),
+    'pipe': mat('INTRO · 管线 ducts', (0.5, 0.5, 0.46), 0.6, 0.4),
+    'pallet': mat('INTRO · 托盘 pallet', (0.56, 0.57, 0.6), 0.42, 0.85),
+    'strap': mat('INTRO · 绑带 straps', (0.78, 0.36, 0.07), 0.8),
+    'flutter': mat('INTRO · 绑带飘动 flutter straps', (0.78, 0.36, 0.07), 0.8),
+    'harness': mat('INTRO · 吊带 harness', (0.16, 0.16, 0.14), 0.85),
+    'cream': mat('INTRO · 伞衣 cream canopy', (0.80, 0.76, 0.66), 0.75),
+    'terra': mat('INTRO · 伞衣 terracotta canopy', (0.60, 0.28, 0.16), 0.75),
+    'line': mat('INTRO · 伞绳 lines', (0.32, 0.30, 0.26), 0.8),
+}
+
+
+def obj(name, me=None, parent=None, coll=col):
+    o = bpy.data.objects.new(name, me); coll.objects.link(o)
+    if parent: o.parent = parent
+    if me is None: o.empty_display_size = 1.0
+    return o
+
+
+def mesh_from(name, verts, faces, mats, fmat=None, smooth=False):
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in verts], [], faces)
+    for m_ in mats: me.materials.append(m_)
+    if fmat is not None:
+        for p, k in zip(me.polygons, fmat): p.material_index = k
+    for p in me.polygons: p.use_smooth = smooth
+    me.validate(); me.update()
+    return me
+
+
+class Builder:
+    """accumulates quads / tris with a material index"""
+    def __init__(self, mats): self.v, self.f, self.m, self.mats = [], [], [], mats
+    def add(self, verts, faces, k=0):
+        b = len(self.v); self.v += [tuple(p) for p in verts]; self.f += [[b + i for i in f] for f in faces]; self.m += [k] * len(faces)
+    def box(self, c, s, k=0, rot=None):
+        cx, cy, cz = c; sx, sy, sz = (s[0] / 2, s[1] / 2, s[2] / 2)
+        vs = [Vector((cx + dx * sx, cy + dy * sy, cz + dz * sz)) for dz in (-1, 1) for dy in (-1, 1) for dx in (-1, 1)]
+        if rot: vs = [Vector(c) + rot @ (v - Vector(c)) for v in vs]
+        self.add(vs, [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]], k)
+    def cyl(self, a, b, r, n=8, k=0, r2=None, cap=True):
+        a, b = Vector(a), Vector(b); ax = (b - a).normalized(); u = ax.orthogonal().normalized(); w = ax.cross(u)
+        r2 = r if r2 is None else r2
+        vs = [a + (u * math.cos(2 * math.pi * i / n) + w * math.sin(2 * math.pi * i / n)) * r for i in range(n)] + \
+             [b + (u * math.cos(2 * math.pi * i / n) + w * math.sin(2 * math.pi * i / n)) * r2 for i in range(n)]
+        fs = [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+        if cap: fs += [list(range(n))[::-1], list(range(n, 2 * n))]
+        self.add(vs, fs, k)
+    def loft(self, rings, k=0, closed=True, cap0=False, cap1=False):
+        n = len(rings[0]); b = len(self.v)
+        for r in rings: self.v += [tuple(p) for p in r]
+        for j in range(len(rings) - 1):
+            for i in range(n if closed else n - 1):
+                i2 = (i + 1) % n; self.f.append([b + j * n + i, b + j * n + i2, b + (j + 1) * n + i2, b + (j + 1) * n + i]); self.m.append(k)
+        if cap0: self.f.append([b + i for i in range(n)][::-1]); self.m.append(k)
+        if cap1: self.f.append([b + (len(rings) - 1) * n + i for i in range(n)]); self.m.append(k)
+    def mesh(self, name, smooth=False):
+        return mesh_from(name, self.v, self.f, self.mats, self.m, smooth)
+
+
+# ================================================================= the plane =====================
+# plane local frame: +y forward (nose), z up, origin on the hold floor, 6 m forward of the ramp hinge
+def section(y):
+    """outer fuselage cross-section at station y: (centre z, half width, half height)"""
+    if y >= 9:                                   # nose
+        t = min(1, (y - 9) / 8.6); top = 4.1 - 1.9 * t ** 1.8; bot = -0.6 + 1.6 * t ** 1.4
+        a = 2.25 * math.sqrt(max(0.0, 1 - t ** 2.4)) + 0.02
+    elif y >= -6: top, bot, a = 4.1, -0.6, 2.25
+    else:                                        # upswept tail
+        t = min(1, (-6 - y) / 11.5); bot = -0.6 + 4.1 * t ** 1.1; top = 4.1 + 0.4 * max(0, (t - 0.45) / 0.55)
+        a = 2.25 - 1.85 * t ** 1.5
+    return (top + bot) / 2, a, max(0.02, (top - bot) / 2)
+
+
+def ring(y, n=40, inset=0.0, skip=None):
+    zc, a, b = section(y); a -= inset; b -= inset; pts = []
+    for i in range(n):
+        th = 2 * math.pi * i / n - math.pi / 2       # i = 0 at the bottom
+        if skip and skip(th): continue
+        c, s = math.cos(th), math.sin(th); e = 2 / 2.6
+        pts.append(Vector((a * math.copysign(abs(c) ** e, c), y, zc + b * math.copysign(abs(s) ** e, s))))
+    return pts
+
+
+PLANE = obj('PLANE')
+pb = Builder([M['skin'], M['skin2'], M['glass'], M['fan']])
+# forward fuselage (closed), nose to the ramp hinge
+ys = [17.6, 17.3, 16.8, 16.0, 15.0, 13.8, 12.4, 11.0, 9.5] + [y / 1 for y in range(9, -7, -3)] + [-6.0]
+pb.loft([ring(y) for y in ys], 0, cap0=True)
+# aft fuselage: open underneath / behind (the ramp and the upper door close it)
+OPEN = lambda th: -math.pi / 2 - 0.95 < th < -math.pi / 2 + 0.95
+ya = [-6.0, -7.5, -9.0, -10.5, -12.0, -13.5, -14.5]
+pb.loft([ring(y, 40, 0, OPEN) for y in ya], 0, closed=False)
+yt = [-14.5, -15.5, -16.5, -17.3]
+pb.loft([ring(y) for y in yt], 0, cap1=True)
+# cockpit windows: dark band on the nose
+for i, (x0, x1) in enumerate([(-1.3, -0.45), (-0.4, 0.4), (0.45, 1.3)]):
+    zc, a, b = section(14.2)
+    pb.add([Vector((x0, 14.9, zc + 0.55)), Vector((x1, 14.9, zc + 0.55)), Vector((x1 * 0.9, 13.6, zc + 1.25)), Vector((x0 * 0.9, 13.6, zc + 1.25))], [[0, 1, 2, 3], [3, 2, 1, 0]], 2)
+# sponsons (landing-gear fairings)
+for sx in (-1, 1):
+    rings = []
+    for y in (-3.8, -3.2, 0.0, 3.0, 4.2):
+        t = 1.0 if -3.2 <= y <= 3.0 else 0.35
+        rings.append([Vector((sx * (2.05 + 0.65 * t * math.cos(th)), y, 0.15 + 0.75 * math.sin(th))) for th in np.linspace(-math.pi / 2, math.pi / 2, 9)][:: sx])
+    pb.loft(rings, 1, closed=False)
+# wing: high-mounted, slight anhedral, tapered, gentle sweep
+def airfoil(x, y_le, chord, th, z):
+    pts = []
+    for u in np.linspace(0, 1, 9):
+        yy = y_le - u * chord; t = th * (1.4 * math.sqrt(u + 1e-3) - 1.6 * u + 0.2) * (1 - u ** 3)
+        pts.append(Vector((x, yy, z + max(t, 0.0) * 0.7)))
+    for u in np.linspace(1, 0, 9)[1:-1]:
+        yy = y_le - u * chord; t = th * (1.4 * math.sqrt(u + 1e-3) - 1.6 * u + 0.2) * (1 - u ** 3)
+        pts.append(Vector((x, yy, z - max(t, 0.0) * 0.3)))
+    return pts
+wing = []
+for x in np.linspace(-20, 20, 17):
+    f = abs(x) / 20; chord = 4.7 - 2.6 * f; le = 4.8 - 1.4 * f; z = 4.05 - 1.0 * f ** 1.2
+    wing.append(airfoil(x, le, chord, 0.62 - 0.32 * f, z))
+pb.loft(wing, 0, cap0=True, cap1=True)
+# engines under the wing
+for sx in (-1, 1):
+    x = sx * 6.8; rings = []
+    for y, r in ((6.6, 0.78), (6.4, 0.86), (5.6, 0.92), (3.6, 0.85), (2.2, 0.62), (1.6, 0.4)):
+        rings.append([Vector((x + r * math.cos(t_), y, 2.75 + r * math.sin(t_))) for t_ in np.linspace(0, 2 * math.pi, 18, endpoint=False)])
+    pb.loft(rings, 0, cap1=True)
+    pb.cyl((x, 6.3, 2.75), (x, 6.25, 2.75), 0.72, 18, 3)            # fan face
+    pb.cyl((x, 1.55, 2.75), (x, 1.2, 2.75), 0.3, 10, 3, 0.15)       # exhaust cone
+    pb.box((x, 3.6, 3.45), (0.25, 3.0, 0.9), 0)                      # pylon
+# fin and T-tail
+fin = []
+for z, le, chord in ((3.9, -11.2, 5.0), (7.5, -13.2, 3.9), (11.0, -14.9, 3.0)):
+    fin.append([Vector((x_, le - u * chord, z)) for u, x_ in ((0, 0.0), (0.15, 0.32), (0.55, 0.28), (1.0, 0.03), (0.55, -0.28), (0.15, -0.32))])
+pb.loft(fin, 0, cap1=True)
+stab = []
+for x in np.linspace(-7.6, 7.6, 7):
+    f = abs(x) / 7.6; chord = 3.0 - 1.4 * f; le = -14.4 - 1.3 * f
+    stab.append(airfoil(x, le, chord, 0.3 - 0.12 * f, 11.0 + 0.3 * f))
+pb.loft(stab, 0, cap0=True, cap1=True)
+skin = obj('PLANE · 机身 outer skin', pb.mesh('PLANE · 机身 outer skin', smooth=True), PLANE)
+
+# ---- the hold (interior) ----
+hb = Builder([M['wall'], M['rib'], M['floor'], M['roller'], M['lamp'], M['seat'], M['pipe']])
+ABOVE_FLOOR = lambda th: math.sin(th) * 1.0 < -0.36           # skip the bottom (floor goes there)
+hy = list(np.arange(8.5, -6.01, -0.5)) + [-7.5, -9.0, -10.5, -12.0, -13.4]
+rings = []
+for y in hy:
+    r = ring(y, 40, 0.16, lambda th: OPEN(th) if y < -6 else ABOVE_FLOOR(th))
+    rings.append(r)
+# inner skin, normals inward: reverse each ring; rings differ in point count where the opening starts
+fwd = [r for y, r in zip(hy, rings) if y >= -6]; aft = [r for y, r in zip(hy, rings) if y <= -6]
+hb.loft([r[::-1] for r in fwd], 0, closed=False)
+aft[0] = ring(-6.0, 40, 0.16, OPEN)
+hb.loft([r[::-1] for r in aft], 0, closed=False)
+# frames (ribs) every 0.55 m and stringers
+for y in np.arange(8.3, -10.5, -0.55):
+    sk = (lambda th: OPEN(th)) if y < -6 else ABOVE_FLOOR
+    outer = ring(y, 40, 0.15, sk); inner = ring(y, 40, 0.27, sk)
+    fr = [[p + Vector((0, 0.05, 0)) for p in outer], [p + Vector((0, 0.05, 0)) for p in inner], [p - Vector((0, 0.05, 0)) for p in inner], [p - Vector((0, 0.05, 0)) for p in outer]]
+    hb.loft(fr, 1, closed=False)
+for th in (0.15, 0.55, 0.95, 1.3):
+    for sx in (-1, 1):
+        pts = []
+        for y in (8.4, -6.0):
+            zc, a, b = section(y); e = 2 / 2.6
+            pts.append(Vector((sx * (a - 0.2) * abs(math.cos(th)) ** e, y, zc + (b - 0.2) * abs(math.sin(th)) ** e)))
+        hb.cyl(pts[0], pts[1], 0.04, 4, 1, cap=False)
+# floor, roller tracks, guide rails
+hb.box((0, 1.25, -0.08), (3.7, 14.5, 0.16), 2)
+for sx in (-0.62, 0.62):
+    hb.box((sx, 1.25, 0.03), (0.32, 14.4, 0.06), 2)
+    for y in np.arange(7.9, -5.9, -0.3):
+        hb.cyl((sx - 0.13, y, 0.07), (sx + 0.13, y, 0.07), 0.045, 6, 3)
+for sx in (-1.42, 1.42):
+    hb.box((sx, 1.25, 0.09), (0.06, 14.4, 0.18), 3); hb.box((sx - math.copysign(0.05, sx), 1.25, 0.17), (0.12, 14.4, 0.03), 3)
+# folded side seats (troop seats stowed against the walls)
+for sx in (-1, 1):
+    for y in np.arange(7.0, -5.0, -0.5):
+        hb.box((sx * 1.93, y, 0.85), (0.05, 0.44, 0.62), 5)
+    hb.cyl((sx * 1.9, 7.4, 1.2), (sx * 1.9, -5.4, 1.2), 0.03, 6, 6)
+# ceiling ducts and lamp strips
+hb.cyl((0, 8.4, 3.62), (0, -6.0, 3.62), 0.16, 10, 6)
+for sx in (-1.05, 1.05):
+    hb.cyl((sx, 8.4, 3.45), (sx, -6.0, 3.45), 0.06, 6, 6)
+    for y in np.arange(7.2, -5.5, -2.2):
+        hb.box((sx * 0.8, y, 3.38), (0.18, 0.9, 0.04), 4)
+# front bulkhead with a door
+zc, a, b = section(8.6)
+bulk = ring(8.6, 40, 0.16, ABOVE_FLOOR)
+hb.add([p for p in bulk] + [Vector((0, 8.6, 1.8))], [[i, i + 1, len(bulk)] for i in range(len(bulk) - 1)], 0)
+hb.box((0.9, 8.5, 1.0), (0.85, 0.06, 2.0), 1)
+hold = obj('PLANE · 货舱 hold', hb.mesh('PLANE · 货舱 hold'), PLANE)
+
+# ---- ramp (hinged at the floor's aft edge) and upper door (hinged at its aft end) ----
+RAMP_HINGE = Vector((0, -6.0, -0.02)); RAMP_LEN = 4.7; RAMP_CLOSED = math.radians(-26.5); RAMP_OPEN = math.radians(3.0)   # + = aft end down
+rb = Builder([M['skin2'], M['floor'], M['roller']])
+w_ = 1.82
+rb.box((0, -RAMP_LEN / 2, -0.06), (2 * w_ + 0.6, RAMP_LEN, 0.12), 0)                  # outer plate
+rb.box((0, -RAMP_LEN / 2, 0.01), (2 * w_, RAMP_LEN - 0.1, 0.05), 1)                   # walking surface
+for y in np.arange(-0.3, -RAMP_LEN + 0.4, -0.35):
+    rb.box((0, y, 0.05), (2 * w_ - 0.2, 0.05, 0.03), 1)                               # grip ribs
+for sx in (-0.62, 0.62):
+    for y in np.arange(-0.2, -RAMP_LEN + 0.3, -0.3):
+        rb.cyl((sx - 0.13, y, 0.07), (sx + 0.13, y, 0.07), 0.045, 6, 2)
+for sx in (-1, 1):
+    rb.box((sx * (w_ + 0.2), -RAMP_LEN / 2, 0.25), (0.25, RAMP_LEN, 0.55), 0)         # side beams
+RAMP = obj('PLANE · 尾舱跳板 ramp', None, PLANE); RAMP.location = RAMP_HINGE
+ramp_m = obj('PLANE · 尾舱跳板 ramp mesh', rb.mesh('PLANE · ramp'), RAMP)
+DOOR_HINGE = Vector((0, -14.4, 3.45))
+db = Builder([M['skin2']])
+door_pts = []
+for y in np.linspace(-10.4, -14.4, 6):
+    zc, a, b = section(y); bot = zc - b
+    door_pts.append([Vector((x_, y, bot + 0.05 + 0.18 * (1 - (x_ / 1.75) ** 2))) - DOOR_HINGE for x_ in np.linspace(-1.75, 1.75, 9)])
+db.loft(door_pts, 0, closed=False)
+DOOR = obj('PLANE · 上舱门 upper door', None, PLANE); DOOR.location = DOOR_HINGE
+obj('PLANE · 上舱门 door mesh', db.mesh('PLANE · door'), DOOR)
+
+# hold lamps (the page lights the hold with these: red, then green)
+for i, y in enumerate((5.5, 0.5, -4.0)):
+    e = obj('HOLD_LAMP_%d' % (i + 1), None, PLANE); e.location = (0, y, 3.2)
+e = obj('HOLD_DOOR', None, PLANE); e.location = (0, -9.5, 1.2)                                   # the open ramp: dusk light pours in here
+
+# ================================================================= pallet, straps ================
+WHEELS = [(sx * 0.86, wy, 0.38) for sx in (-1, 1) for wy in (1.35, -1.3)]      # car-local (x, y forward, z up)
+pal = Builder([M['pallet'], M['strap'], M['flutter']])
+PL, PW = 5.6, 2.74
+pal.box((0, 0, -0.06), (PW, PL, 0.12), 0)
+for sx in (-1, 1):
+    pal.box((sx * (PW / 2 - 0.04), 0, -0.02), (0.08, PL, 0.2), 0)
+for y in np.linspace(-PL / 2 + 0.25, PL / 2 - 0.25, 7):
+    for sx in (-1, 1):
+        pal.cyl((sx * (PW / 2 - 0.14), y - 0.06, 0.03), (sx * (PW / 2 - 0.14), y + 0.06, 0.03), 0.035, 6, 0)
+def ribbon(b, p0, p1, w, k, nseg=6, side=None):
+    p0, p1 = Vector(p0), Vector(p1); d = (p1 - p0); side = side or d.cross(Vector((0, 0, 1))).normalized()
+    if side.length < 1e-3: side = Vector((1, 0, 0))
+    vs = []
+    for i in range(nseg + 1):
+        p = p0 + d * (i / nseg); vs += [p - side * w / 2, p + side * w / 2]
+    b.add(vs, [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(nseg)], k)
+for wx, wy, wz in WHEELS:                                 # wheel straps: two per wheel, ring to hub
+    for dy in (0.55, -0.55):
+        ring_pt = (math.copysign(PW / 2 - 0.14, wx), wy + dy, 0.04)
+        ribbon(pal, ring_pt, (wx * 0.92, wy + dy * 0.35, wz + 0.02), 0.05, 1, 3)
+    tail0 = (math.copysign(PW / 2 - 0.1, wx), wy + 0.55, 0.05)
+    ribbon(pal, tail0, (math.copysign(PW / 2 + 0.85, wx), wy + 0.75, 0.02), 0.05, 2, 8, Vector((0, 0, 1)))   # loose tails: they flutter
+PALLET_M = pal.mesh('PALLET · 托盘与绑带')
+# the flutter shader needs to know how far along the tail a vertex is: UV u = 0..1 along each ribbon
+me = PALLET_M; uv = me.uv_layers.new(name='UVMap')
+for poly in me.polygons:
+    for li in poly.loop_indices:
+        vi = me.loops[li].vertex_index; v = me.vertices[vi].co
+        uv.data[li].uv = (min(1.0, max(0.0, (abs(v.x) - PW / 2 + 0.1) / 0.95)), 0.0)
+
+# ================================================================= harness and chutes ============
+CONF = Vector((0, 0.1, 4.7))                      # car-local confluence of the chute risers (taut)
+hb2 = Builder([M['harness']])
+roof = [(sx * 0.82, sy, 1.86) for sx in (-1, 1) for sy in (1.25, -1.25)]
+for p in roof:
+    ribbon(hb2, p, CONF, 0.06, 0, 6, Vector((1, 0, 0)) if abs(p[0]) < 0.1 else Vector((0, 1, 0)))
+HARN = hb2.mesh('CAR · 吊带 harness')
+# slack shape (basis): the straps lie flat on the roof, folded toward the packs
+sk_basis = [v.co.copy() for v in HARN.vertices]
+
+NG, NR = 24, 9                                    # gores, rings from skirt to apex vent
+R_SKIRT, LINE_L, DOME_H = 8.6, 17.5, 5.2
+SKIRT_Z = math.sqrt(LINE_L ** 2 - R_SKIRT ** 2)
+
+
+def canopy_open(i, j):
+    """open canopy vertex: gore index i (sub-steps x4), ring j (0 skirt .. NR-1 vent); canopy axis +z from the confluence"""
+    th = 2 * math.pi * i / (NG * 4); phi = j / (NR - 1)
+    r = R_SKIRT * math.cos(phi * math.pi / 2 * 0.9) * (1 + 0.04 * math.sin(math.pi * (i % 4) / 4) ** 2 * (1 - phi))
+    z = SKIRT_Z + DOME_H * math.sin(phi * math.pi / 2) - 0.6 * (1 - phi) ** 3
+    return Vector((r * math.cos(th), r * math.sin(th), z))
+
+
+def build_canopy(name):
+    b = Builder([M['cream'], M['terra'], M['line']])
+    n = NG * 4
+    rings_ = [[canopy_open(i, j) for i in range(n)] for j in range(NR)]
+    base = len(b.v)
+    for r in rings_: b.v += [tuple(p) for p in r]
+    for j in range(NR - 1):
+        for i in range(n):
+            g = i // 4; k = 1 if g % 8 == 0 else 0
+            i2 = (i + 1) % n; b.f.append([base + j * n + i, base + j * n + i2, base + (j + 1) * n + i2, base + (j + 1) * n + i]); b.m.append(k)
+    nc = len(b.v)
+    for g in range(NG):                            # suspension lines: skirt point at each gore seam -> confluence
+        p = canopy_open(g * 4, 0); side = Vector((-p.y, p.x, 0)).normalized()
+        ribbon(b, (0, 0, 0), p, 0.06, 2, 4, side)
+    me_ = b.mesh(name, smooth=True)
+    return me_, nc
+
+
+def packed(p, k, seed):
+    """the bag on the roof: every vertex folded into a 0.6 x 0.5 x 0.3 m pack at its pack position"""
+    rnd = np.random.default_rng(seed + k)
+    return Vector((0.3 * math.tanh(p.x / 6), 0.25 * math.tanh(p.y / 6), -2.55 + 0.12 * math.tanh((p.z - 8) / 6))) + Vector(rnd.uniform(-0.02, 0.02, 3))
+
+
+def streamer(p):
+    """pulled out of the bag: a long thin column above the confluence"""
+    rr = math.hypot(p.x, p.y); ang = math.atan2(p.y, p.x)
+    z = 1.5 + p.z * 1.05 + (R_SKIRT - rr) * 0.9
+    return Vector((0.35 * math.cos(ang) * (rr / R_SKIRT), 0.35 * math.sin(ang) * (rr / R_SKIRT), z))
+
+
+SPREAD = [Euler((math.radians(-27), 0, 0)), Euler((math.radians(14), math.radians(24), 0)), Euler((math.radians(14), math.radians(-24), 0))]
+PACK_AT = [Vector((0, 0.55, 0)), Vector((-0.38, -0.4, 0)), Vector((0.38, -0.4, 0))]
+canopies = []; OPENP = []
+for c in range(3):
+    me_, nc = build_canopy('CHUTE %d · 伞衣与伞绳' % (c + 1))
+    o = obj('CHUTE_%d' % (c + 1), me_)
+    o.shape_key_add(name='packed')
+    k_st = o.shape_key_add(name='streamer'); k_op = o.shape_key_add(name='open'); k_co = o.shape_key_add(name='collapsed')
+    rot = SPREAD[c].to_matrix(); OPENP.append([v.co.copy() for v in me_.vertices])
+    for i, v in enumerate(me_.vertices):
+        p_open = OPENP[c][i]
+        o.data.shape_keys.key_blocks['packed'].data[i].co = packed(p_open, i, c) + PACK_AT[c]
+        k_st.data[i].co = rot @ streamer(p_open)
+        k_op.data[i].co = rot @ p_open
+        k_co.data[i].co = rot @ p_open          # set after the drift path is known
+    for i, v in enumerate(me_.vertices): v.co = o.data.shape_keys.key_blocks['packed'].data[i].co
+    canopies.append(o)
+
+# ================================================================= motion =========================
+def smooth(a, b, x):
+    t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+
+
+# story time: shot 4's slide-out is slow motion (x0.35), then the fall speeds up again (x1.5)
+def tau_rate(t):
+    return 1 - 0.6 * smooth(13.1, 13.45, t) * (1 - smooth(14.55, 14.95, t)) + 0.5 * smooth(15.0, 15.5, t) * (1 - smooth(16.8, 17.0, t))
+TAU = [0.0]
+for f in range(1, NF): TAU.append(TAU[-1] + tau_rate((f - 0.5) / FPS) / FPS)
+tau = lambda f: TAU[f]
+
+
+def mat_from(loc, rot):
+    return Matrix.Translation(loc) @ rot.to_matrix().to_4x4() if isinstance(rot, (Quaternion, Euler)) else Matrix.Translation(loc) @ rot.to_4x4()
+
+
+PLANE_X = -35.0
+T_REL = 13.75                                     # the pallet leaves the ramp lip (story-time origin below)
+Y_REL = 330.0                                     # plane over this y when the pallet leaves
+
+
+def plane_M(f):
+    t = T[f]; s_ = PLANE_V * (tau(f) - TAU[int(T_REL * FPS)])
+    x, y = PLANE_X - math.sin(PLANE_HEAD) * s_, Y_REL + math.cos(PLANE_HEAD) * s_
+    pitch = math.radians(3.5) * smooth(8.0, 9.5, t)          # nose up a little for the drop
+    roll = math.radians(1.5) * math.sin(t * 0.35)            # (only above the clouds: the cut hides it)
+    return Matrix.Translation((x, y, PLANE_Z + 0.4 * math.sin(t * 0.6))) @ Matrix.Rotation(PLANE_HEAD, 4, 'Z') @ Matrix.Rotation(pitch, 4, 'X') @ Matrix.Rotation(roll * smooth(7.5, 8, t) * 0 + roll * (1 - smooth(7.5, 8, t)), 4, 'Y')
+
+
+# pallet in plane coordinates: rolls aft from y = +0.9 with a = 6.5 m/s^2 (story time), tips over the lip
+PAL0 = Vector((0, -3.0, 0.0)); A_ROLL = 10.0
+LIP_Y = RAMP_HINGE.y - RAMP_LEN * math.cos(RAMP_OPEN); LIP_Z = -RAMP_LEN * math.sin(RAMP_OPEN)
+def pallet_in_plane(f):
+    s = 0.5 * A_ROLL * max(0.0, tau(f) - TAU[int(ROLL_T * FPS)]) ** 2
+    y = PAL0.y - s
+    tip = 0.0
+    over = (LIP_Y + PL / 2) - y                  # how far the pallet's aft end is beyond the lip
+    z = 0.0 if y > RAMP_HINGE.y else (y - RAMP_HINGE.y) * math.tan(RAMP_OPEN)
+    if over > 0: tip = min(math.radians(38), (over / PL) ** 1.5 * math.radians(80))
+    return Vector((0, y, z)), tip
+
+
+def lip_pivot(loc):
+    """the ramp lip in pallet coordinates: the pallet tips over it, not about its own centre"""
+    return Vector((0, LIP_Y - loc.y, LIP_Z - loc.z))
+
+
+# find the story time the pallet's centre passes the lip: free flight from there (plane frame -> world)
+f_lip = next(f for f in range(NF) if pallet_in_plane(f)[0].y < LIP_Y - 0.4)
+M_lip = plane_M(f_lip) @ Matrix.Translation(pallet_in_plane(f_lip)[0])
+TIP_LIP = pallet_in_plane(f_lip)[1]; PV_LIP = lip_pivot(pallet_in_plane(f_lip)[0])
+P_lip = M_lip.to_translation(); V_lip = Vector((-math.sin(PLANE_HEAD), math.cos(PLANE_HEAD), 0)) * PLANE_V + (plane_M(f_lip).to_3x3() @ Vector((0, -A_ROLL * (tau(f_lip) - TAU[int(ROLL_T * FPS)]), 0)))
+print('INTRO pallet leaves the lip at t=%.2f, world %s' % (T[f_lip], tuple(round(c) for c in P_lip)))
+
+# free fall with drag (story time) until the chutes, integrated once
+fall = {}
+p, v = P_lip.copy(), V_lip.copy()
+for f in range(f_lip, NF):
+    fall[f] = p.copy()
+    dt = (TAU[f + 1] - TAU[f]) if f + 1 < NF else 1 / FPS
+    k = 0.0022                                       # drag / mass (car + pallet ~ 1.9 t, ~6 m^2)
+    a = Vector((0, 0, -9.81)) - v * v.length * k
+    v += a * dt; p += v * dt
+
+# shot 5+: a falling body above ST01 (the fall continues off-screen between the shots)
+S5_P0 = Vector((-25.0, 260.0, CLOUD_TOP - 12))   # where the car is at 17.0 (just inside the cloud top)
+def car_drop(t):
+    """car path from 17 s: 70 m/s down, drifting south-east toward ST01, then the chutes"""
+    if t < 22.32:
+        dz = 62 * (t - 17) + 2 * (t - 17) ** 2
+        return S5_P0 + Vector((6 * (t - 17), -34 * (t - 17), -dz)), 0
+    # jolt: decelerates hard to ~8 m/s within 0.5 s
+    z22 = S5_P0.z - (62 * 5.32 + 2 * 5.32 ** 2); u = t - 22.32
+    dz = 8 * u + (72 - 8) * 0.18 * (1 - math.exp(-u / 0.18))
+    return S5_P0 + Vector((6 * 5.32 + 3 * u, -34 * 5.32 - 10 * u, 0)) - Vector((0, 0, S5_P0.z - z22 + dz)), 1
+
+
+# shot 7: the last 45 m onto the road (from 23 s)
+def car_descent(t):
+    u = (t - 23.0) / (TOUCH_T - 23.0); u = min(1.0, max(0.0, u))
+    z = LAND_Z + 46.0 * (1 - u) * (0.35 + 0.65 * (1 - u)) if t < TOUCH_T else LAND_Z     # ~4 m/s at touchdown
+    drift = (1 - u) ** 1.6
+    xy = LAND_XY + Vector((-9.0, -6.0)) * drift
+    return Vector((xy.x, xy.y, z))
+
+
+def car_yaw(t):
+    return LAND_YAW + math.radians(28) * (1 - smooth(23.0, 26.6, t))
+
+
+CAR_UP = 0.12                                     # car wheels on the pallet surface
+SEP_DROP = lambda t: 0.5 * 9.81 * max(0, t - SEP_T) ** 2 * 1.6
+
+
+def pendulum(t):
+    """chute sway after the jolt (rad about x, y), damped to rest before touchdown"""
+    if t < JOLT_T: return 0.0, 0.0
+    u = t - JOLT_T
+    amp = math.radians(16) * math.exp(-u / 0.9) + math.radians(5) * (1 - smooth(25.6, 26.6, t))
+    return amp * math.sin(u * 2.3), 0.6 * amp * math.sin(u * 1.7 + 1.0)
+
+
+bodies = {}       # name -> (path matrices, full matrices)
+def put(name, f, Mp, Mf=None):
+    bodies.setdefault(name, ([None] * NF, [None] * NF))
+    bodies[name][0][f] = Mp.copy(); bodies[name][1][f] = (Mf or Mp).copy()
+
+
+for f in range(NF):
+    t = T[f]; Pm = plane_M(f)
+    put('PLANE', f, Pm)
+    # ---- pallet and car ----
+    if f < f_lip:
+        loc, tip = pallet_in_plane(f); pv = lip_pivot(loc)
+        Mp = Pm @ Matrix.Translation(loc); Mf = Mp @ Matrix.Translation(pv) @ Matrix.Rotation(tip, 4, 'X') @ Matrix.Translation(-pv)
+    elif t < 17.0:
+        # in the plane's frame: it falls behind faster than it falls (drag), on a shallow line, then sinks
+        # into the cloud tops ~20 m below; the hold camera sees it over the ramp until it is gone
+        tp = tau(f) - tau(f_lip); aft = 4.5 * tp + 17.0 * tp * tp; down = 0.24 * aft + 2.0 * tp * tp
+        lp = pallet_in_plane(f_lip)[0]
+        loc = (plane_M(f) @ Matrix.Translation(lp + Vector((0, -aft, -down)))).to_translation()
+        yaw = Matrix.Rotation(PLANE_HEAD, 4, 'Z')
+        u = t - T[f_lip]
+        tip = TIP_LIP + (math.radians(62) - TIP_LIP) * (1 - math.exp(-u / 0.7))          # nose keeps dropping
+        roll = math.radians(9) * math.sin(u * 1.3) * smooth(0, 0.6, u)
+        Mp = Matrix.Translation(loc) @ yaw; Mf = Mp @ Matrix.Translation(PV_LIP) @ Matrix.Rotation(tip, 4, 'X') @ Matrix.Rotation(roll, 4, 'Y') @ Matrix.Translation(-PV_LIP)
+    else:
+        loc, opened = car_drop(t)
+        yaw = Matrix.Rotation(PLANE_HEAD - 0.25 * smooth(17, 22, t), 4, 'Z')
+        if t >= 23.0: loc = car_descent(t); yaw = Matrix.Rotation(car_yaw(t), 4, 'Z')
+        Mp = Matrix.Translation(loc - Vector((0, 0, CAR_UP))) @ yaw
+        if t < JOLT_T:
+            u = t - 17; Mf = Mp @ Matrix.Rotation(math.radians(48) - math.radians(30) * smooth(17, 21, t), 4, 'X') @ Matrix.Rotation(math.radians(6) * math.sin(u * 0.9), 4, 'Y')
+        else:
+            sx, sy = pendulum(t); C = loc + Vector((0, 0, CONF.z + SKIRT_Z))
+            R_ = Matrix.Rotation(sx, 4, 'X') @ Matrix.Rotation(sy, 4, 'Y')
+            Mf = Matrix.Translation(C) @ R_ @ Matrix.Translation(-C) @ Mp
+            # until the chutes bite the car is still nose-down: blend the fall attitude out over 0.35 s
+            if t < JOLT_T + 0.35:
+                w = smooth(JOLT_T, JOLT_T + 0.35, t)
+                fallR = Matrix.Rotation(math.radians(18) * (1 - w), 4, 'X')
+                Mf = Mf @ fallR
+    put('PALLET', f, Mp, Mf)
+    car_p = Mp @ Matrix.Translation((0, 0, CAR_UP)); car_f = Mf @ Matrix.Translation((0, 0, CAR_UP))
+    # the pallet falls away when the chutes bite; the car stays with the chutes
+    if t >= SEP_T:
+        d = Matrix.Translation((0, 0, -SEP_DROP(t)))
+        bodies['PALLET'][0][f] = d @ bodies['PALLET'][0][f]
+        bodies['PALLET'][1][f] = d @ bodies['PALLET'][1][f] @ Matrix.Rotation(math.radians(25) * min(1, (t - SEP_T) / 0.8), 4, 'Y')
+    put('CAR', f, car_p, car_f)
+
+# chutes: attached to the car (at the confluence) until release, then they drift west onto the grass
+DRIFT_END = [Vector((-14.0, 18.0)), Vector((-22.0, 9.0)), Vector((-7.0, 24.0))]
+for c in range(3):
+    name = 'CHUTE_%d' % (c + 1)
+    for f in range(NF):
+        t = T[f]
+        Mp = bodies['CAR'][0][f] @ Matrix.Translation(CONF); Mf = bodies['CAR'][1][f] @ Matrix.Translation(CONF)
+        if t > RELEASE_T:
+            u2 = smooth(RELEASE_T, RELEASE_T + 1.7, t)
+            at = bodies['CAR'][0][int(RELEASE_T * FPS)] @ Matrix.Translation(CONF)
+            p0 = at.to_translation(); end = Vector((LAND_XY.x + DRIFT_END[c].x, LAND_XY.y + DRIFT_END[c].y, ground(LAND_XY.x + DRIFT_END[c].x, LAND_XY.y + DRIFT_END[c].y)))
+            p = p0.lerp(end, u2) + Vector((0, 0, 2.0 * math.sin(math.pi * u2)))
+            tilt = Matrix.Rotation(math.radians(70) * u2, 4, 'Y' if c == 0 else 'X')
+            Mp = Matrix.Translation(p) @ at.to_3x3().to_4x4() @ tilt; Mf = Mp
+        put(name, f, Mp, Mf)
+    # the collapsed shape: the open canopy laid down on the ground around where it ends
+    o = canopies[c]; Mend = bodies[name][0][NF - 1]; inv = Mend.inverted(); rot = SPREAD[c].to_matrix()
+    cen = Mend.to_translation(); rng = np.random.default_rng(40 + c)
+    for i, v in enumerate(o.data.vertices):
+        p_open = rot @ OPENP[c][i]
+        r = math.hypot(p_open.x, p_open.y); ang = math.atan2(p_open.y, p_open.x)
+        lie = Vector((-7.5, 0, 0)) + Vector((math.cos(ang) * r * 0.55 + (p_open.z - SKIRT_Z) * 0.9, math.sin(ang) * r * 0.45, 0))
+        if p_open.z < SKIRT_Z - 0.5:          # a line: lie straight toward the confluence
+            lie = Vector((p_open.z / SKIRT_Z * -7.5, math.sin(ang) * 0.4 * p_open.z / SKIRT_Z, 0))
+        w = Mend.to_3x3() @ Vector((0, 0, 1))
+        world = cen + Matrix.Rotation(math.atan2(w.y, w.x), 3, 'Z') @ lie
+        world.z = ground(world.x, world.y) + 0.12 + abs(math.sin(ang * 5 + r)) * 0.35 * min(1, r / 3)
+        o.data.shape_keys.key_blocks['collapsed'].data[i].co = rot.inverted() @ (inv @ world)
+    # morph weights: streamer, open, collapsed
+    pop = POP_T + 0.2 * c; full = pop + 0.33
+    o.data.shape_keys.key_blocks['packed'].value = 0
+    for f in range(NF):
+        t = T[f]
+        st = smooth(pop, pop + 0.12, t) * (1 - smooth(pop + 0.14, full, t))
+        op = smooth(pop + 0.12, full, t) ** 1.4 * (1 - smooth(RELEASE_T + 0.15, RELEASE_T + 1.7, t))
+        co = smooth(RELEASE_T + 0.1, RELEASE_T + 1.7, t)
+        # breathing: the open canopy pants a little in the air
+        op *= 1 + 0.03 * math.sin(t * 5.1 + c) * smooth(full, full + 0.4, t) * (1 - co)
+        for kname, val in (('streamer', st), ('open', op), ('collapsed', co)):
+            kb = o.data.shape_keys.key_blocks[kname]; kb.value = val; kb.keyframe_insert('value', frame=f)
+# harness: slack until the chutes pull it taut
+hk = obj('CAR · 吊带 harness', HARN)
+hk.shape_key_add(name='slack'); kt = hk.shape_key_add(name='taut')
+for i, v in enumerate(HARN.vertices):
+    p_ = v.co.copy(); hk.data.shape_keys.key_blocks['slack'].data[i].co = Vector((p_.x * 0.95, p_.y * 0.95, 1.92 + 0.02 * (p_.z - 1.86)))
+    kt.data[i].co = p_
+for i, v in enumerate(HARN.vertices): v.co = hk.data.shape_keys.key_blocks['slack'].data[i].co
+for f in range(NF):
+    t = T[f]; kt.value = smooth(POP_T + 0.15, JOLT_T + 0.05, t) * (1 - smooth(RELEASE_T, RELEASE_T + 0.6, t)); kt.keyframe_insert('value', frame=f)
+
+# ================================================================= cameras =======================
+def look(pos, tgt, roll=0.0):
+    d = (Vector(tgt) - Vector(pos)).normalized()
+    q = d.to_track_quat('-Z', 'Y'); return Matrix.Translation(pos) @ q.to_matrix().to_4x4() @ Matrix.Rotation(roll, 4, 'Z')
+
+
+def W(name, f): return bodies[name][0][f].to_translation()
+
+
+cams = {'CAM_S2': 200, 'CAM_S3': 18, 'CAM_S4': 20, 'CAM_S5': 15, 'CAM_S6': 18, 'CAM_S7': 20}
+LENS = {k: [v] * NF for k, v in cams.items()}
+for f in range(NF):
+    t = T[f]
+    # shot 2: long lens, south of the plane, the plane glides out of a cloud tower toward us, the sun behind it
+    # east of the path, above the cloud tops, looking west-north-west: the sun (north) rakes the plane from
+    # behind its far side, so its edges catch gold; it glides out of the tower and across toward us
+    pp = W('PLANE', f); cpos = Vector((PLANE_X + 560, 560, PLANE_Z - 2)); tgt = pp + Vector((0, 0, 1.5))
+    sh = Matrix.Rotation(0.0012 * math.sin(t * 2.1), 4, 'X') @ Matrix.Rotation(0.0010 * math.sin(t * 1.7 + 1), 4, 'Y')
+    put('CAM_S2', f, look(cpos, tgt), look(cpos, tgt) @ sh)
+    LENS['CAM_S2'][f] = 210 - 60 * smooth(3, 8, t)
+    # shot 3: in the hold, forward, looking aft at the car; a slow push in
+    Pm = bodies['PLANE'][0][f]
+    lp = Vector((0.85, 7.4 - 0.9 * smooth(8, 13, t), 1.55)); lt = Vector((-0.1, -7.0, 1.0))
+    Mp = Pm @ look(lp, lt); hand = Matrix.Rotation(0.004 * math.sin(t * 1.3), 4, 'X') @ Matrix.Rotation(0.005 * math.sin(t * 0.9 + 2), 4, 'Y') @ Matrix.Rotation(0.006 * math.sin(t * 0.7), 4, 'Z')
+    put('CAM_S3', f, Mp, Mp @ hand)
+    # shot 4: low in the hold looking aft out of the ramp; tilts down after the car
+    cw = Pm @ Vector((0.35, 0.8 - 7.2 * smooth(13.0, 15.8, t), 2.45 + 0.8 * smooth(13.0, 15.8, t)))   # up to the hinge, near the ceiling: over the lip
+    car_w = W('CAR', f) + Vector((0, 0, 1.0))
+    aim = (Pm @ Vector((0, -14, 0.6))).lerp(car_w, 0.35 + 0.65 * smooth(13.0, 13.8, t))
+    put('CAM_S4', f, look(cw, aim), look(cw, aim) @ Matrix.Rotation(0.003 * math.sin(t * 1.1), 4, 'Y'))
+    LENS['CAM_S4'][f] = 22 + 9 * smooth(15.0, 16.9, t)
+    # shot 5: falling with the car, above it, looking down; slowly turning; the world opens below
+    cp = bodies['CAR'][0][f].to_translation()
+    yaw = math.radians(-20) + math.radians(55) * smooth(17, 22, t)
+    off = Vector((math.cos(yaw) * 7, math.sin(yaw) * 7, 16 + 14 * smooth(18.5, 22, t)))
+    pos5 = cp + off; tgt5 = cp + Vector((0, 0, 0)).lerp(Vector((math.cos(yaw) * -2, math.sin(yaw) * -2, -60)), smooth(18.2, 21.5, t))
+    roll5 = math.radians(25) * smooth(17, 22, t)
+    put('CAM_S5', f, look(pos5, tgt5), look(pos5, tgt5) @ Matrix.Rotation(roll5 + math.radians(3) * math.sin(t * 0.8), 4, 'Z'))
+    # shot 6: beside and below the car, looking up at the chutes blooming; the jolt shakes it
+    # the camera falls with the car, then brakes more slowly than the car: the car is yanked up past it
+    u6 = max(0.0, t - JOLT_T)
+    cam_drop = 72 * 0.38 * (1 - math.exp(-u6 / 0.38)) + 8 * u6 - (72 * 0.18 * (1 - math.exp(-u6 / 0.18)) + 8 * u6)
+    pos6 = car_drop(t)[0] + Vector((14, -9, -8)) - Vector((0, 0, cam_drop))
+    tgt6 = cp + Vector((0, 0, 9 + 7 * smooth(22.1, 22.9, t)))
+    j = max(0.0, t - JOLT_T); shake = 0.06 * math.exp(-j / 0.12) * (1 if t >= JOLT_T else 0)
+    sh6 = Matrix.Rotation(shake * math.sin(j * 70), 4, 'X') @ Matrix.Rotation(shake * 0.7 * math.sin(j * 53 + 1), 4, 'Y')
+    put('CAM_S6', f, look(pos6, tgt6), look(pos6, tgt6) @ sh6)
+    # shot 7: from the grass south-west of the landing point, looking up; tilts down to the touchdown
+    gx, gy = LAND_XY.x + 15, LAND_XY.y - 19          # south-east: the car comes down against the gold north-west sky
+    pos7 = Vector((gx, gy, ground(gx, gy) + 1.55 + 1.2 * (1 - smooth(23, 27.5, t))))
+    tgt7 = bodies['CAR'][0][f].to_translation() + Vector((0, 0, 8.0 * (1 - smooth(24.5, 27.0, t)) + 1.0))
+    put('CAM_S7', f, look(pos7, tgt7), look(pos7, tgt7) @ Matrix.Rotation(0.004 * math.sin(t * 0.9), 4, 'X'))
+    LENS['CAM_S7'][f] = 20 + 6 * smooth(25.5, 28.5, t)
+
+# ================================================================= bake ==========================
+def bake_tracks(o, mats, parent_mats=None):
+    """per-frame location + quaternion keys (matrix_basis), relative to parent_mats if given"""
+    o.rotation_mode = 'QUATERNION'
+    loc = np.zeros((NF, 3)); quat = np.zeros((NF, 4)); prev = None
+    for f in range(NF):
+        m = mats[f] if parent_mats is None else parent_mats[f].inverted() @ mats[f]
+        l, q, _ = m.decompose()
+        if prev is not None and prev.dot(q) < 0: q.negate()
+        prev = q; loc[f] = l; quat[f] = q
+    o.keyframe_insert('location', frame=0); o.keyframe_insert('rotation_quaternion', frame=0)
+    fr = np.arange(NF, dtype=np.float32)
+    for fc in o.animation_data.action.fcurves:
+        data = loc if fc.data_path == 'location' else quat if fc.data_path == 'rotation_quaternion' else None
+        if data is None: continue
+        fc.keyframe_points.clear(); fc.keyframe_points.add(NF)
+        co = np.empty(NF * 2, np.float32); co[0::2] = fr; co[1::2] = data[:, fc.array_index]
+        fc.keyframe_points.foreach_set('co', co)
+        fc.keyframe_points.foreach_set('interpolation', [1] * NF)        # LINEAR
+        fc.update()
+
+
+def rig(name, child):
+    """NAME_PATH (world) -> NAME_SWAY (local) -> child"""
+    P_ = obj(name + '_PATH'); S_ = obj(name + '_SWAY', None, P_)
+    child.parent = S_
+    paths, fulls = bodies[name]
+    bake_tracks(P_, paths)
+    bake_tracks(S_, fulls, paths)
+    return P_, S_
+
+
+plane_root = obj('PLANE_PATH'); bake_tracks(plane_root, bodies['PLANE'][0]); PLANE.parent = plane_root
+# ramp and door: mechanical rotations (kept with reduced motion)
+for o_, a0, a1, t0, t1, ax in ((RAMP, RAMP_CLOSED, RAMP_OPEN, RAMP_T0, RAMP_T1, 'X'), (DOOR, 0.0, math.radians(80), DOOR_T0, DOOR_T1, 'X')):
+    o_.rotation_mode = 'XYZ'
+    for f in range(0, NF, 2):
+        o_.rotation_euler = (a0 + (a1 - a0) * smooth(t0, t1, T[f]), 0, 0); o_.keyframe_insert('rotation_euler', index=0, frame=f)
+pal_o = obj('PALLET', PALLET_M); rig('PALLET', pal_o)
+# hide the pallet once it has fallen out of the shot (scale 0)
+pal_o.keyframe_insert('scale', frame=int(23.0 * FPS) - 1); pal_o.scale = (0, 0, 0); pal_o.keyframe_insert('scale', frame=int(23.0 * FPS))
+for fc in pal_o.animation_data.action.fcurves:
+    for kp in fc.keyframe_points: kp.interpolation = 'CONSTANT'
+car_o = obj('CAR'); car_o.empty_display_type = 'CUBE'; rig('CAR', car_o)
+hk.parent = car_o
+for c, o in enumerate(canopies): rig('CHUTE_%d' % (c + 1), o)
+cam_objs = {}
+for name, lens in cams.items():
+    cd = bpy.data.cameras.new(name); cd.lens = lens; cd.sensor_width = 36; cd.sensor_fit = 'HORIZONTAL'; cd.clip_start = 0.3; cd.clip_end = 30000
+    co = obj(name, cd); rig(name, co); cam_objs[name] = co
+    for f in range(0, NF, 6):
+        cd.lens = LENS[name][f]; cd.keyframe_insert('lens', frame=f)
+
+# ================================================================= clouds (features) =============
+# the page builds the cloud deck from these empties (custom properties as glTF extras)
+def feature(name, loc, **props):
+    e = obj(name); e.location = loc
+    for k, v in props.items(): e[k] = v
+    return e
+feature('CLOUD_DECK', (PLANE_X, 300, (CLOUD_TOP + CLOUD_BASE) / 2), base=CLOUD_BASE, top=CLOUD_TOP, radius=3200.0, far=40000.0)
+_p4 = plane_M(int(3.9 * FPS)).to_translation()       # the plane is inside this one at ~3.9 s
+feature('CLOUD_TOWER_1', (_p4.x - 6, _p4.y + 10, CLOUD_TOP - 30), radius=58.0, height=95.0)
+feature('CLOUD_TOWER_2', (_p4.x - 330, _p4.y + 260, CLOUD_TOP - 50), radius=140.0, height=120.0)
+feature('CLOUD_TOWER_3', (_p4.x + 120, _p4.y - 420, CLOUD_TOP - 60), radius=120.0, height=90.0)
+feature('CLOUD_HOLE', (S5_P0.x + 30, S5_P0.y - 170, CLOUD_BASE), radius=420.0)                     # thinner where the car falls through
+feature('CLOUD_RING', (0, 0, 260), inner_x=1700.0, inner_y=1220.0, base=150.0, top=430.0, far=40000.0)   # the sea of low cloud round the world
+
+# ================================================================= markers =======================
+for m_ in list(sc.timeline_markers): sc.timeline_markers.remove(m_)
+for name, t, cam in SHOTS:
+    mk = sc.timeline_markers.new(name, frame=int(round(t * FPS))); mk.camera = cam_objs[cam]
+for name, t in CUES: sc.timeline_markers.new(name, frame=int(round(t * FPS)))
+sc.timeline_markers.new('hold', frame=int(round(HOLD_T * FPS)))
+sc.timeline_markers.new('short', frame=int(round(SHORT_T * FPS)))
+sc.camera = cam_objs['CAM_S2']
+sc['intro'] = json.dumps({'land': [LAND_XY.x, LAND_XY.y, LAND_Z], 'land_yaw': LAND_YAW, 'fps': FPS, 'end': T_END,
+                          'lip_t': T[f_lip], 'touch': TOUCH_T})
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT / 'intro.blend'), compress=True)
+print('INTRO saved', OUT / 'intro.blend', 'frames', NF, 'objects', len(bpy.data.objects))

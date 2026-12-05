@@ -14,7 +14,7 @@ import { CSM } from 'three/addons/csm/CSM.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createRenderer } from './render.js';
 import { createSky, patchAir, patchIBL, AIRU } from './sky.js';
-import { World } from './world.js';
+import { World, BDU } from './world.js';
 import { Water } from './water.js';
 import { b2t, json } from './util.js';
 import { SkyOcclusion, patchOcclusion, OCC } from './occlusion.js';
@@ -63,7 +63,7 @@ const rangeVeg = new RangeVeg(scene, world.land, world, { mobile });            
 try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
-window.__drive = { get look() { return look; }, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+window.__drive = { get look() { return look; }, rangeVeg, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
     const tex = new Set(), geo = new Set(); let t = 0, g = 0;
@@ -171,6 +171,7 @@ async function placeHero(id) {
 const driving = !qs.has('cam');
 const camId = qs.get('cam') || '01';
 const hero = driving ? null : await placeHero(camId);
+if (hero) BDU.bdClear.value = 0;                                     // round 12: the hero cameras keep the backdrop's air as rendered before
 let driver = null, physics = null, carReady = false, spawn = null;
 if (driving) {
   controls.enabled = false;
@@ -272,7 +273,7 @@ renderer.setAnimationLoop(async (t) => {
   water.update(view, scene);
   mark('csm+occ+water');
   R.render(scene, qs.has('reflview') ? water.cam : view); mark('render');
-  if (PROF && performance.now() - c0 > 30) (window.__prof ??= []).push({ at: Math.round(c0), total: +(performance.now() - c0).toFixed(1), ...PT, t0: undefined, last: undefined });
+  if (PROF && performance.now() - c0 > 30) (window.__prof ??= []).push({ at: Math.round(c0), total: +(performance.now() - c0).toFixed(1), ...PT, t0: undefined, last: undefined, progs: renderer.info.programs?.length, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries });
   frames++; tAcc += dt; cpuAcc += performance.now() - c0;
   if (tAcc > 1) {
     fps = frames / tAcc;

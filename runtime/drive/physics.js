@@ -49,7 +49,9 @@ export async function createPhysics() {
       for (let ix = 0; ix < t.w; ix++) for (let iz = 0; iz < t.h; iz++) hf[ix * t.h + iz] = t.data[iz * t.w + ix];
       cols.push(heightfield(body, t.w - 1, t.h - 1, (t.w - 1) * t.step, (t.h - 1) * t.step, o.x + t.x0 + (t.w - 1) * t.step / 2, o.z + t.z0 + (t.h - 1) * t.step / 2, hf));
     });
-    const size = new T.Vector3(), c = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), m = new T.Matrix4();
+    const size = new T.Vector3(), c = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), m = new T.Matrix4(), box = new T.Box3();
+    const groundAt = (x, z) => { for (const t of terrain) { const ix = Math.round((x - o.x - t.x0) / t.step), iz = Math.round((z - o.z - t.z0) / t.step);
+      if (ix >= 0 && iz >= 0 && ix < t.w && iz < t.h) return t.data[iz * t.w + ix]; } return null; };
     group.traverse((ob) => {
       if (!ob.isMesh || ob.name === 'terrain' || ob.parent?.name === 'carpet') return;
       const mat = [].concat(ob.material)[0], nm = mat?.name || '';
@@ -70,6 +72,10 @@ export async function createPhysics() {
       }
       // everything else solid is a triangle mesh (flat dressing as boxes would swallow the wheel rays)
       if (Math.max(size.x, size.y, size.z) < 0.8 || g.getAttribute('position').count > 200000) return;
+      // round 12: nothing the car can reach: a mesh wholly 3 m or more above the ground under it (wall copings, roofs,
+      // tower crowns) gets no collider (each was one long single job: 50-100 ms on a phone when a station came in)
+      box.copy(g.boundingBox).applyMatrix4(ob.matrixWorld); box.getCenter(c);
+      const gz = groundAt(c.x, c.z); if (gz !== null && box.min.y > gz + 3) return;
       jobs.push(() => cols.push(trimesh(body, g, ob.matrixWorld)));
     });
     let t0 = performance.now();

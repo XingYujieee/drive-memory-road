@@ -54,7 +54,7 @@ uniform vec4 deck;            // base, top, tower extra max, opacity
 uniform vec4 low;             // base, top, cover, opacity
 uniform vec4 hole;            // x, y, radius, 0
 uniform vec4 towers[3];       // x, y, radius, height
-uniform float cTime, steps, uQuality; uniform vec3 camPos;
+uniform float cTime, steps, uQuality, deckCov, lowCov; uniform vec3 camPos;     // deckCov (round 12): extra cover (shots 2-4: no gaps onto the land)
 in vec2 vUv; out vec4 o;
 float h12(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -69,7 +69,7 @@ float dens(vec3 b, float lod){
   if (b.z > deck.x - 5.0 && b.z < deck.y + deck.z) {
     float th = towerH(b.xy), top = deck.y + th;
     float h = clamp((b.z - deck.x) / (top - deck.x), 0.0, 1.0);
-    float cov = 0.8 + 0.42 * (fbm2((b.xy + wind) / 2600.0) - 0.5) + 0.3 * smoothstep(0.0, 40.0, th);
+    float cov = 0.8 + 0.42 * (fbm2((b.xy + wind) / 2600.0) - 0.5) + 0.3 * smoothstep(0.0, 40.0, th) + deckCov * (1.0 - smoothstep(0.0, 30.0, th)); cov = min(cov, max(0.97, cov - deckCov));   // (above 1 the slab fills right up to its top)
     float hl = distance(b.xy, hole.xy); cov = mix(cov, cov * 0.5, smoothstep(hole.z, hole.z * 0.25, hl));
     float prof = smoothstep(0.0, 0.08, h) * smoothstep(1.0, 0.45, h) * (0.75 + 0.25 * smoothstep(0.0, 0.3, h));
     float n = texture(tNoise, vec3(b.xy + wind * 3.0, b.z * 2.4) / 900.0).r;
@@ -81,9 +81,12 @@ float dens(vec3 b, float lod){
     float h = clamp((b.z - low.x) / (low.y - low.x), 0.0, 1.0);
     // thin over the world, thickest over a band along its edge (the boundary always lies under cloud), broken beyond
     float de = max(abs(b.x) - 1792.0, abs(b.y) - 1280.0) + (fbm2(b.xy / 900.0 + 3.0) - 0.5) * 500.0;
-    float cov = low.z + 0.7 * (fbm2((b.xy + wind) / 3200.0 + 7.0) - 0.5) + 0.75 * smoothstep(-520.0, 80.0, de) - 0.3 * smoothstep(400.0, 3200.0, de);
+    float cov = low.z + 0.7 * (fbm2((b.xy + wind) / 3200.0 + 7.0) - 0.5) + 0.75 * smoothstep(-520.0, 80.0, de) - 0.3 * smoothstep(400.0, 3200.0, de) + lowCov - 0.6 * smoothstep(3500.0, 7000.0, de);    // round 12 (lowCov: shots 2-4, a lower layer seen through the deck's gaps, not the ground): gone by ~6 km out (the far land under its own haze)
     float prof = smoothstep(0.0, 0.1, h) * smoothstep(1.0, 0.45, h);
-    float n = texture(tNoise, vec3(b.xy + wind * 2.0 + 731.0, b.z * 2.0) / 1100.0).r;
+    // round 12: two lookups at unrelated scales and a warp: one 1.1 km tile repeated toward the horizon read as rows
+    vec2 wp = b.xy + (vec2(fbm2(b.xy / 2600.0), fbm2(b.xy / 2600.0 + 5.2)) - 0.5) * 900.0;
+    float n = 0.62 * texture(tNoise, vec3(wp + wind * 2.0 + 731.0, b.z * 2.0) / 1100.0).r + 0.38 * texture(tNoise, vec3(mat2(0.8, 0.6, -0.6, 0.8) * wp + 211.0, b.z * 1.3) / 2900.0).r;
+    n = clamp((n - 0.5) * 1.25 + 0.5, 0.0, 1.0);
     float base = clamp(remap(n * prof, 1.0 - cov, 1.0, 0.0, 1.0), 0.0, 1.0);
     if (lod < 0.5 && base > 0.0) { float e = texture(tNoise, vec3(b.xy, b.z) / 190.0 + 0.37).g; base = clamp(remap(base, (1.0 - e) * 0.45, 1.0, 0.0, 1.0), 0.0, 1.0); }
     d += base * 0.025 * low.w;
@@ -117,7 +120,7 @@ void slab(vec3 ro, vec3 rd, float z0, float z1, float tmax, float n, inout vec3 
       float hgt = clamp((p.z - low.x) / max(1.0, deck.y - low.x), 0.0, 1.0);
       float hd = p.z > deck.x - 50.0 ? clamp((p.z - deck.x) / (deck.y - deck.x), 0.0, 1.0) : clamp((p.z - low.x) / (low.y - low.x), 0.0, 1.0);
       vec3 S = sun * (beer * ph * 5.5 * mix(0.55, 1.0, powder) + exp(-ts * 0.3) * 0.04) + amb * vec3(0.78, 0.86, 1.18) * (0.25 + 0.9 * hd) * 1.15;
-      float a = 1.0 - exp(-d * st);
+      float a = (1.0 - exp(-d * st)) * (ro.z < z0 ? 1.0 - smoothstep(2500.0, 8000.0, t) : 1.0);    // round 12: a layer seen from below fades out toward the horizon (edge-on it streaked)
       L += Tr * a * S; tw += Tr * a * t; wsum += Tr * a; Tr *= 1.0 - a;
     }
     t += st; st *= g;
@@ -155,7 +158,7 @@ export class VolumeClouds {
       low: { value: new T.Vector4(low?.base ?? 700, low?.top ?? 980, low?.cover ?? 0.42, low ? 1 : 0) },
       hole: { value: new T.Vector4(hole?.at[0] ?? 0, hole?.at[1] ?? 0, hole?.radius ?? 1, 0) },
       towers: { value: [0, 1, 2].map((i) => towers[i] ? new T.Vector4(towers[i].at[0], towers[i].at[1], towers[i].radius, towers[i].height) : new T.Vector4(0, 0, 1, 0)) },
-      cTime: { value: 0 }, steps: { value: steps }, uQuality: { value: 1 }, camPos: { value: new T.Vector3() },
+      cTime: { value: 0 }, deckCov: { value: 0 }, lowCov: { value: 0 }, steps: { value: steps }, uQuality: { value: 1 }, camPos: { value: new T.Vector3() },
     };
     this.mat = new T.ShaderMaterial({ uniforms: this.U, glslVersion: T.GLSL3, depthTest: false, depthWrite: false,
       vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: FRAG });
@@ -176,6 +179,6 @@ export class VolumeClouds {
     const prev = r.getRenderTarget(); r.setRenderTarget(this.rt); r.render(this.scene, this.cam); r.setRenderTarget(prev);
   }
   /** opacity of the deck and of the low layer (the intro fades them before the player takes over) */
-  set(t, deckA, lowA) { this.U.cTime.value = t; this.U.deck.value.w = deckA; this.U.low.value.w = lowA; }
+  set(t, deckA, lowA, cov = 0, lowCov = 0) { this.U.cTime.value = t; this.U.deck.value.w = deckA; this.U.low.value.w = lowA; this.U.deckCov.value = cov; this.U.lowCov.value = lowCov; }
   dispose() { this.enable(false); this.rt.dispose(); this.U.tNoise.value.dispose(); this.mat.dispose(); this.quad.geometry.dispose(); }
 }

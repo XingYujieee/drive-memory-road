@@ -365,11 +365,13 @@ export class RangeVeg {
       if (!items) {
         if (budget-- <= 0) { this.last = null; continue; }
         items = this.cell(cx, cy); for (const it of items) it.z = this.world.heightAt(it.x, it.y);
-        if (items.every((it) => it.z !== null)) this.cells.set(key, items);
-      }
+        this.cells.set(key, items);          // round 12: cached even with heights still missing (an uncached cell was rebuilt every
+      } else if (items.pending) for (const it of items) if (it.z === null) it.z = this.world.heightAt(it.x, it.y);   // frame and starved the rest of the budget)
+      items.pending = items.some((it) => it.z === null);
       for (const it of items) {
         if (it.z === null) continue; const im = this.kinds[it.kind]; if (n[it.kind] >= im.instanceMatrix.count) continue;
-        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - 0.3, -it.y); s.set(it.s * (it.kind === 'scrub' ? 1.3 : 0.62), it.s, it.s * (it.kind === 'scrub' ? 1.3 : 0.62));
+        const wide = it.kind === 'scrub' ? 1.3 : 0.62;
+        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - 0.3, -it.y); s.set(it.s * wide, it.s, it.s * wide);
         m.compose(p, q, s); im.setMatrixAt(n[it.kind], m); im.setColorAt(n[it.kind], it.col); n[it.kind]++;
       }
     }

@@ -126,6 +126,9 @@ class Puffs {
           vA = smoothstep(0.35 * r, 1.4 * r, d) * cOpacity * mix(1.0, cRing, uRing) * (uDust > 0.5 ? (1.0 - smoothstep(0.6, 3.2, uAge)) * 0.75 : 1.0);
           // round 11: seen from under the deck its puffs give way to the deck's even underside (no circular bases)
           if (uRing < 0.5 && uDust < 0.5) vA *= smoothstep(cBase - 60.0, cBase + 10.0, cam.z);
+          // round 12: from above, the deck's puffs nearer than ~350-800 m give way to the cloud carpets under them (the
+          // formation camera of shot 2 flies ~120 m over the tops: near puffs read as big soft discs, dark ones in the sky)
+          if (uRing < 0.5 && uDust < 0.5 && cam.z > top) vA *= smoothstep(350.0, 800.0, d);
           // a view-space sun direction for the shape's normal
           vec3 s = (viewMatrix * vec4(fSunDir.x, fSunDir.z, -fSunDir.y, 0.0)).xyz; vSunV = normalize(s);
         }`,
@@ -162,14 +165,14 @@ class Puffs {
   }
 }
 
-function carpet(z, inner, { far = 40000, rectHole = null, circleHole = null, ring = 0, under = 0 } = {}) {
+function carpet(z, inner, { far = 40000, rectHole = null, circleHole = null, ring = 0, under = 0, solid = 0 } = {}) {
   const g = new T.PlaneGeometry(2 * far, 2 * far, 1, 1); g.rotateX(-Math.PI / 2); g.translate(0, z, 0);
   const m = new T.ShaderMaterial({
-    uniforms: { ...AIRU, ...CLOUDU, uHole: { value: new T.Vector4(...(circleHole || [0, 0, 0, 0])) }, uRect: { value: new T.Vector4(...(rectHole || [0, 0, 0, 0])) }, uRing: { value: ring }, uUnder: { value: under } },
+    uniforms: { ...AIRU, ...CLOUDU, uHole: { value: new T.Vector4(...(circleHole || [0, 0, 0, 0])) }, uRect: { value: new T.Vector4(...(rectHole || [0, 0, 0, 0])) }, uRing: { value: ring }, uUnder: { value: under }, uSolid: { value: solid } },
     transparent: true, depthWrite: false, glslVersion: T.GLSL3, side: T.DoubleSide, fog: false,
     vertexShader: 'out vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `precision highp float;\n${AIR}\n${LIGHT}
-      uniform sampler2D tSea; uniform vec4 uHole, uRect; uniform float cOpacity, cRing, uRing, cTime, uUnder; in vec3 vW; out vec4 o;
+      uniform sampler2D tSea; uniform vec4 uHole, uRect; uniform float cOpacity, cRing, uRing, cTime, uUnder, uSolid; in vec3 vW; out vec4 o;
       void main(){
         vec3 pb = vec3(vW.x, -vW.z, vW.y), cam = vec3(cameraPosition.x, -cameraPosition.z, cameraPosition.y);
         vec2 uv = pb.xy / 900.0 + vec2(cTime * 0.0004, 0.0);
@@ -192,6 +195,7 @@ function carpet(z, inner, { far = 40000, rectHole = null, circleHole = null, rin
           col = mix(shade * (0.8 + 0.4 * a.g), skyBehind(cam, pb), 1.0 - exp(-d / 9000.0));
           alpha = smoothstep(0.25, 0.7, a.r * 0.7 + b.r * 0.5) * cOpacity;
         }
+        if (uSolid > 0.5) { alpha = hole * cOpacity; if (alpha < 0.5) discard; alpha = 1.0; }      // round 12: a solid floor (depth-writing) with a hard-edged hole
         o = vec4(col, alpha);
       }`,
   });
@@ -246,11 +250,19 @@ export class Clouds {
     this.deckSea = carpet(deck.top - 15, 0, { circleHole: [deck.at[0], deck.at[1] + span * 0.15, span * 0.8, span * 1.05] });
     // the deck seen from below is one ceiling: an even underside under the puffs
     this.deckBase = carpet(deck.base + 25, 0, { circleHole: [deck.at[0], deck.at[1] + span * 0.15, 0, 1], under: 1 });
-    this.group.add(this.deckSea, this.deckBase);
+    // round 12: the deck's body under the puffs, so a gap between them shows cloud below, not the ground 1.8 km down
+    // (the near ring of the sea carpet is open for the plane's path); only the drop's hole goes through it
+    const hl = F.CLOUD_HOLE;
+    this.deckFloor = carpet(deck.base + (deck.top - deck.base) * 0.45, 0, { circleHole: hl ? [hl.at[0], hl.at[1], hl.radius * 0.55, hl.radius * 0.95] : null, solid: 1 });
+    this.deckFloor.material.depthWrite = true; this.deckFloor.material.transparent = false; this.deckFloor.renderOrder = 0;      // the low layer under it is hidden, the puffs' lower halves too
+    this.floorHole = this.deckFloor.material.uniforms.uHole.value.clone(); this.deckFloor.material.uniforms.uHole.value.z = 0;     // closed until the drop (setFloorHole)
+    this.group.add(this.deckSea, this.deckBase, this.deckFloor);
     this.mistOnly(true);
     this.count = items.length + ring.length;
   }
   /** whiteout inside a cloud (a screen quad the intro sets) */
+  /** round 12: the deck floor's hole (where the car falls through) opens only for the fall; the plane flies near it */
+  setFloorHole(open) { if (!this.deckFloor) return; const u = this.deckFloor.material.uniforms.uHole.value; if (open) u.copy(this.floorHole); else u.z = 0; }
   mistOnly(more = false) {
     // whiteout inside a cloud
     this.mist = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({

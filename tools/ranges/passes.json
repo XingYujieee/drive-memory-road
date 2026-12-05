@@ -6,8 +6,13 @@
    "sees": "丹霞 hogbacks and yardangs"
   },
   "ST01_ST03": {
-   "s": 478,
-   "sees": "the white stupa in the meadow valley"
+   "s": 300,
+   "sees": "the snow massif across the valley (round 12: was the stupa at s 478, out of frame of the peaks)",
+   "at": [
+    86,
+    382
+   ],
+   "r": 300
   },
   "ST01_ST04": {
    "s": 688,
@@ -58,10 +63,10 @@
   {
    "route": "ST01_ST03",
    "id": "ST03",
-   "x": 126,
-   "y": 448,
-   "w": 162,
-   "r": 200
+   "x": 86,
+   "y": 382,
+   "w": 340,
+   "r": 300
   },
   {
    "route": "ST01_ST04",
@@ -100,7 +105,7 @@
    "id": "ST03",
    "x": -413,
    "y": 848,
-   "w": 378,
+   "w": 376,
    "r": 200
   },
   {
@@ -116,7 +121,7 @@
    "id": "ST04",
    "x": 249,
    "y": 782,
-   "w": 260,
+   "w": 296,
    "r": 200
   },
   {

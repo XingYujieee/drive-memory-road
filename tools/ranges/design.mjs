@@ -140,7 +140,13 @@ const KEYPTS = { ST04: [[752, 470, 52], [752, 520, 54], [752, 570, 54], [752, 62
 // per pass, where the station's key landmark sits out of frame (ST05 → ST07: the Pearl is ~30 deg left and high), the
 // tallest Lujiazui blocks that are in frame
 const KEYRE_ROUTE = { ST05_ST07: /^东方明珠 · 468|陆家嘴 · 滨水楼群\.(004|015|010|027|029|003)$/ };
+// round 12: ST01 → ST03 reveals ST03's snow massif (its mountain backdrop, 5-12 km east-north-east), not the stupa: the
+// road only faces the peaks before it turns north-west to the station. Skyline points of the backdrop seen from the
+// reveal (.work r12 skyline.mjs), each lowered to 60% of its height above the eye so the notch shows the body of the
+// mountain, not just its tips; one point on the far painted range behind it
+const KEYPTS_ROUTE = { ST01_ST03: [[5121, 2919, 516], [5079, 3378, 510], [4881, 3620, 486], [4727, 3765, 455], [8070, 7041, 768], [36082, 12754, 6200]] };
 function revealTargets(dest, route) {
+  if (KEYPTS_ROUTE[route]) return KEYPTS_ROUTE[route].map(([x, y, z]) => ({ x, y, z, name: 'snow massif' }));
   if (KEYPTS[dest]) return KEYPTS[dest].map(([x, y, z]) => ({ x, y, z, name: 'ginkgo avenue' }));
   const re = KEYRE_ROUTE[route] ?? KEYRE[dest];
   return LMK[dest].filter((l) => re.test(l.name)).flatMap((l) => [{ x: l.pts[0][0], y: l.pts[0][1], z: l.pts[0][2], name: l.name }, { x: l.pts[1][0], y: l.pts[1][1], z: l.pts[1][2], name: l.name }]);

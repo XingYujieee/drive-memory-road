@@ -41,8 +41,9 @@ export const REGION = {
 };
 export const BLEND_M = 45;              // half-width of the change at a pass (off the roads)
 const HAZE = { k: 0.011, m: 120 };       // room haze: extinction per metre (growing with distance) beyond 120 m outside the room
-// round 11: a short veil across the pass: 20 m along the road, 60 m across, 9 m deep (straight through ~0.55 transmittance)
-const BANK = { rho: 0.012, s: [20, 60, 9], lift: 2, near: 650, far: 950 };
+// round 11: a short veil across the pass: 60 m across, 9 m deep (straight through ~0.55 transmittance); round 12: 11 m
+// along the road (was 20), so 30 m past the crest (the reveal) the air is clear of it, and lighter (straight through ~0.66)
+const BANK = { rho: 0.015, s: [11, 60, 9], lift: 2, near: 650, far: 950 };
 /** the region change along a road: smoothstep over the road between its two station cores (s0 → s1 m) */
 const RAMP = { s0: 40, s1: 60 };
 

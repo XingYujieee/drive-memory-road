@@ -13,7 +13,7 @@ const routes = JSON.parse(fs.readFileSync(ROOT + '/export/routes.json'));
 // landmark the reveal frames (forward direction, A → B) and the crest position
 export const TARGET = {
   ST01_ST02: { s: 405, sees: '丹霞 hogbacks and yardangs' },
-  ST01_ST03: { s: 478, sees: 'the white stupa in the meadow valley' },
+  ST01_ST03: { s: 300, sees: 'the snow massif across the valley (round 12: was the stupa at s 478, out of frame of the peaks)', at: [86, 382], r: 300 },
   ST01_ST04: { s: 688, sees: 'the ginkgo avenue and the vermilion wall' },
   ST01_ST05: { s: 572, sees: 'Zifeng tower' },
   ST01_ST06: { s: 352, sees: 'the pyramids' },
@@ -38,8 +38,11 @@ if (process.argv[1]?.endsWith('/passes.mjs')) {
   for (let pass = 0; pass < 3; pass++) for (const r of routes) {
     const T = TARGET[r.id]; if (!T) continue;
     const c = crossing(r); if (Math.abs(c.s - T.s) < 6 && c.ok) continue;
-    const [A, B] = r.id.split('_'), id = T.s < c.s ? B : A, [x, y] = at(r, T.s);
-    let e = shift.find((q) => q.route === r.id); if (!e) shift.push(e = { route: r.id, id, x: Math.round(x), y: Math.round(y), w: 0, r: 200 });
+    // round 12: a target may set the weight's centre and radius (`at`, `r`): a 200 m bubble at the crest itself can
+    // split the road into three rooms when the crest moves far (ST01 → ST03 by 180 m)
+    const [A, B] = r.id.split('_'), id = T.s < c.s ? B : A, [x, y] = T.at ?? at(r, T.s);
+    let e = shift.find((q) => q.route === r.id); if (!e) shift.push(e = { route: r.id, id, x: Math.round(x), y: Math.round(y), w: 0, r: T.r ?? 200 });
+    e.x = Math.round(x); e.y = Math.round(y); e.r = T.r ?? 200;
     if (e.id !== id) { e.w = -e.w; e.id = id; }
     // bisection on the weight: more weight moves the boundary further away from the growing room's station
     let lo = 0, hi = 700, w0 = e.w;

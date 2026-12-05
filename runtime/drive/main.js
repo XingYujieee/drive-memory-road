@@ -63,7 +63,7 @@ const rangeVeg = new RangeVeg(scene, world.land, world, { mobile });            
 try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
-window.__drive = { get look() { return look; }, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+window.__drive = { get look() { return look; }, rangeVeg, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
     const tex = new Set(), geo = new Set(); let t = 0, g = 0;

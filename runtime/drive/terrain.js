@@ -74,7 +74,7 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float w1 = wa.x / ws, w2 = wa.y / ws, w3 = wa.z / ws, w4 = wa.w / ws, w5 = wb.x / ws, w6 = wb.y / ws, w7 = wb.z / ws;
     float z = w.y, slope = 1.0 - abs(wn.y), dist = distance(w, cameraPosition);
     float steep = smoothstep(0.22, 0.5, slope), crest = smoothstep(0.56, 0.8, rg.a), gully = smoothstep(0.35, 0.85, rg.g), scree = smoothstep(0.08, 0.6, rg.b);
-    float n1 = tfbm(b * 0.028), n2 = tfbm(b * 0.09 + 5.0), n3 = tfbm(b * 0.5 + 2.0);
+    float n1 = tfbm(b * 0.028), n2 = tfbm(b * 0.09 + 5.0);
     // sedimentary beds: Gansu thin dipping beds, Egypt thick benches; fading where a bed is under ~2 px
     float dz = z + b.x * 0.035 - b.y * 0.02 + (tfbm(b * 0.012) - 0.5) * 7.0, band = dz / 3.1, bi = floor(band), bf = fract(band);
     float aaS = 1.0 - smoothstep(0.25, 0.9, fwidth(band));
@@ -87,8 +87,37 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float lipB = smoothstep(0.0, 0.25, bbf) * (1.0 - smoothstep(0.75, 1.0, bbf));
     vec3 bench = mix(vec3(0.55, 0.44, 0.30), vec3(0.70, 0.60, 0.44), th(vec2(bbi, 1.3)));
     bench = mix(vec3(0.60, 0.50, 0.36), bench * (0.66 + 0.45 * lipB), aaB);
-    vec3 grey = vec3(0.27, 0.26, 0.24) * (0.78 + 0.4 * n3) * (0.85 + 0.3 * crest), lime = vec3(0.37, 0.35, 0.32) * (0.78 + 0.4 * tfbm(b * 0.3 + 3.0)) * (0.85 + 0.3 * crest);
+    // round 12: the grey-rock regions' cliffs (pasture, Yunnan, Beijing, Nanjing, Shanghai) at their own scale, sampled
+    // side-on (the round-11 noise ran in plan, so on a gorge wall it smeared into vertical grey streaks): beds ~2.6 m
+    // thick, dipping and warped, each its own tone (some iron-stained, some dark); vertical joints 3-6 m apart, offset
+    // from bed to bed; water stains down the face; the scanned rock (layer 4) at 16 m and 65 m for the grain (boulders and slabs at a cliff's scale); the top
+    // of each bed a ledge catching the sky, with grass and moss where the face eases
+    // the two side projections blended by the normal (a hard switch showed every 4 m facet of the wall)
+    float px = pow(abs(wn.x), 4.0), pz = pow(abs(wn.z), 4.0), pw = px / max(px + pz, 1e-4);
+    vec2 qa = vec2(b.y, z), qb = vec2(b.x, z), q = pw > 0.5 ? qa : qb;
+    float gz = z + b.x * 0.021 - b.y * 0.017 + (tfbm(b * 0.008) - 0.5) * 9.0 + (tn(b * 0.04 + 3.0) - 0.5) * 1.6;
+    float gb = gz / 2.4; gb += 0.33 * sin(gb * 1.7 + 2.0 * tn(vec2(gb * 0.1, 1.3)));                  // beds of uneven thickness (monotonic)
+    float gi = floor(gb), gf = fract(gb), aaG = (1.0 - smoothstep(0.25, 0.7, fwidth(gb))) * (1.0 - smoothstep(140.0, 420.0, dist));      // beds fade before they alias into dashes
+    float seam = (1.0 - smoothstep(0.0, 0.07, gf)) * aaG * (0.25 + 0.75 * th(vec2(gi, 8.8))), topG = smoothstep(0.74, 0.97, gf) * aaG;
+    // joints: sparse, jagged, in some beds only, each projection its own and blended
+    float sp = mix(4.0, 9.0, th(vec2(gi, 4.2))), jon = step(0.55, th(vec2(gi, 2.7)));
+    float ja = qa.x / sp + th(vec2(gi, 9.1)) * 7.0 + (tn(vec2(z * 0.45, gi)) - 0.5) * 0.18, jb = qb.x / sp + th(vec2(gi, 9.1)) * 7.0 + (tn(vec2(z * 0.45, gi)) - 0.5) * 0.18;
+    float jda = min(fract(ja), 1.0 - fract(ja)) * sp, jdb = min(fract(jb), 1.0 - fract(jb)) * sp;
+    float joint = mix((1.0 - smoothstep(0.04, 0.16, jdb)) * (1.0 - smoothstep(0.15, 0.6, fwidth(jb))), (1.0 - smoothstep(0.04, 0.16, jda)) * (1.0 - smoothstep(0.15, 0.6, fwidth(ja))), pw) * jon * aaG;
+    float stain = smoothstep(0.58, 0.88, mix(tn(vec2(qb.x * 0.55, z * 0.035) + 3.0), tn(vec2(qa.x * 0.55, z * 0.035) + 3.0), pw)) * (1.0 - smoothstep(60.0, 400.0, dist));
+    vec3 scanAvg = textureLod(tCol, vec3(0.5, 0.5, 4.0), 12.0).rgb + 1e-3;
+    float gfine = mix(dot(texture(tCol, vec3(qb * 0.062, 4.0)).rgb, vec3(0.2126, 0.7152, 0.0722)), dot(texture(tCol, vec3(qa * 0.062, 4.0)).rgb, vec3(0.2126, 0.7152, 0.0722)), pw);
+    float grain = gfine / dot(scanAvg, vec3(0.2126, 0.7152, 0.0722)) * 0.6 + dot(texture(tCol, vec3(q * 0.0155 + 0.3, 4.0)).rgb / scanAvg, vec3(0.2126, 0.7152, 0.0722)) * 0.4;
+    grain = mix(grain, 1.0, 0.25) * (0.86 + 0.28 * tn(b * 0.05 + vec2(0.0, z * 0.02)));                // broad patches of lighter and darker rock
+    vec3 bed = mix(vec3(0.29, 0.28, 0.26), vec3(0.37, 0.34, 0.30), th(vec2(gi, 1.7)));
+    bed = mix(bed, vec3(0.42, 0.33, 0.22), step(0.84, th(vec2(gi, 5.3))) * 0.8);                     // iron-stained beds
+    bed = mix(bed, vec3(0.20, 0.195, 0.185), step(0.9, th(vec2(gi, 6.1))) * 0.8);                   // dark beds
+    bed = mix(vec3(0.32, 0.30, 0.27), bed, aaG);
+    vec3 cliffR = bed * clamp(mix(1.0, grain, 0.45), 0.65, 1.35) * (1.0 - 0.38 * seam) * (1.0 + 0.08 * topG) * (1.0 - 0.38 * joint) * (1.0 - 0.25 * stain) * (0.85 + 0.3 * crest);
+    vec3 grey = cliffR * mix(vec3(1.0), vec3(0.9, 0.96, 1.06), w3 / max(w1 + w3 + w5 + w7 + 1e-3, 1e-3));   // Yunnan's granite cooler
+    vec3 lime = cliffR * vec3(1.06, 1.02, 0.96);
     vec3 rock = strata * w2 + bench * w6 + grey * (w1 + w3 + 0.6 * w7 + 0.5 * w5) + lime * (w4 + 0.4 * w7 + 0.5 * w5);
+    float wGrey = w1 + w3 + w4 + w5 + w7, ledge = smoothstep(0.62, 0.95, gf) * aaG * smoothstep(0.06, 0.32, abs(wn.y)) * smoothstep(0.3, 0.6, tn(q * 0.35 + 7.0)) * wGrey;
     // cover
     float cl = cellD(b * 0.2), clump = smoothstep(0.66, 0.2, cl), near = smoothstep(25.0, 70.0, dist);
     float stand = smoothstep(0.44, 0.58, n1 + gully * 0.3 - crest * 0.35 + (1.0 - steep) * 0.05);
@@ -101,12 +130,13 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float arid = w2 + w6;
     float bare = clamp(max(steep, crest * 0.85) + arid * smoothstep(0.1, 0.3, slope), 0.0, 1.0);
     bare = clamp(bare - stand * w3 * 0.6 - scree * 0.3, 0.0, 1.0);
+    rock = mix(rock, cover * 0.8, ledge);                     // grass and moss on the ledges where the face eases
     vec3 col = mix(cover, rock, bare);
     col = mix(col, rock * vec3(1.0, 0.95, 0.88) * (0.8 + 0.3 * tn(b * 1.4)), scree * (1.0 - 0.6 * arid) * 0.45 * bare + scree * 0.15);      // scree, talus
     col = mix(col, sand * 1.05, scree * arid * 0.8);                                                   // sand fans in the deserts
     col *= (1.0 - 0.4 * gully * (1.0 - 0.4 * arid)) * (0.85 + 0.3 * crest);
     float fine = 1.0 - smoothstep(250.0, 1200.0, dist);
-    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + (w1 + w3 + w4 + w7 + w5) * n3 * 0.9) * bare * fine
+    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + wGrey * ((1.0 - seam) * 0.55 + topG * 0.35 - joint * 0.3)) * bare * fine
         + (w3 * stand + w4 * clump + w5 * (1.0 - cl)) * (1.0 - bare) * 0.35 * fine * near;
     gRB *= onR;
     return mix(c, col, onR);

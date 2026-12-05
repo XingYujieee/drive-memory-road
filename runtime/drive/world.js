@@ -33,15 +33,22 @@ function tileGeometry(t, samples, step, hole, adj) {
 /* Round 12 · ST03's mountain backdrop seen from the roads (the ST01 → ST03 pass reveals it). It was built for the
    station's 100 mm hero camera (azimuth -5 +-7 deg from its observer): the ridge's northern half, which the pass road
    faces, has its summer rock colour, and the skirt that closes the ground under the ridge is one flat blue-grey.
-   · the ridge: snow above ~620 m on slopes that hold it, only beyond 10 deg north of the hero's view (the hero frame
+   · the ridge: snow above ~520 m on slopes that hold it, only beyond 10 deg north of the hero's view (the hero frame
      is unchanged)
-   · the skirt: a mountain flank, rock mottled and darker low, toward the ridge's colour at its top */
+   · the skirt (a ridge 2.5-5 km out, in front of the main one): dark rock and conifer forest on its flanks
+   · driving, about half the air in front of the ridge is cleared (BDU): at 5-12 km the dusk haze of the pass road
+     turned snow and rock the same grey; the hero cameras keep the air as it was */
+/** how much of the air in front of the backdrop ridge is cleared while driving (main.js sets 0 for the hero cameras) */
+export const BDU = { bdClear: { value: 0.55 } };
 function backdropLook(m, name, bd, origin) {
-  const ridge = name === 'ST03 · 中距山脊本色', skirt = name === '中脊接缝 · 岩底'; if (!ridge && !skirt) return;
+  const ridge = name === 'ST03 · 中距山脊本色', skirt = name === '中脊接缝 · 岩底', peaks = name === 'ST03 · 远峰积雪与岩体'; if (!ridge && !skirt && !peaks) return;
   const obs = [origin[0] + bd.observer_local[0], origin[1] + bd.observer_local[1]], own = m.onBeforeCompile;
-  m.customProgramCacheKey = () => 'backdrop12' + (ridge ? 'r' : 's');
+  m.customProgramCacheKey = () => 'backdrop12' + (ridge ? 'r' : skirt ? 's' : 'p');
   m.onBeforeCompile = function (sh, r) {
     own?.call(this, sh, r);
+    { sh.uniforms.bdClear = BDU.bdClear; const k = skirt ? '0.7 * bdClear' : 'bdClear';           // (the skirt, nearer, keeps more of its air)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', T.ShaderChunk.fog_fragment.replace('airSegmentV(aC, aP, sv, aT, aL);', `airSegmentV(aC, aP, sv, aT, aL); aT = mix(aT, vec3(1.0), ${k}); aL *= 1.0 - ${k};`))
+        .replace('#include <common>', '#include <common>\nuniform float bdClear;'); }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBdW; varying vec3 vBdN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vBdW = (modelMatrix * vec4(transformed, 1.0)).xyz; vBdN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -49,16 +56,18 @@ function backdropLook(m, name, bd, origin) {
       float bdh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float bdn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bdh(i), bdh(i + vec2(1, 0)), f.x), mix(bdh(i + vec2(0, 1)), bdh(i + vec2(1, 1)), f.x), f.y); }
       float bdf(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += bdn(p) * a; p *= 2.07; a *= 0.5; } return s / 0.97; }`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (ridge ? `{
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (peaks ? '' : ridge ? `{
         vec2 b = vec2(vBdW.x, -vBdW.z); float az = atan(b.y - ${obs[1].toFixed(1)}, b.x - ${obs[0].toFixed(1)});
         float north = smoothstep(0.14, 0.28, az);
-        float line = 620.0 + (bdf(b / 900.0) - 0.5) * 260.0 + (bdf(b / 160.0) - 0.5) * 60.0;
-        float snow = smoothstep(line - 40.0, line + 60.0, vBdW.y) * smoothstep(0.32, 0.62, vBdN.y) * north;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.83, 0.88) * (0.9 + 0.2 * bdn(b / 40.0)), snow);
+        float line = 520.0 + (bdf(b / 900.0) - 0.5) * 240.0 + (bdf(b / 160.0) - 0.5) * 70.0;
+        float snow = smoothstep(line - 40.0, line + 60.0, vBdW.y) * smoothstep(0.16, 0.46, vBdN.y) * north;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92) * (0.9 + 0.2 * bdn(b / 40.0)), snow);
       }` : `{
         vec2 b = vec2(vBdW.x, -vBdW.z); float h = clamp((vBdW.y - 60.0) / 500.0, 0.0, 1.0);
         float rk = bdf(vec2(b.x + b.y, vBdW.y * 2.5) / 120.0);
-        diffuseColor.rgb = mix(vec3(0.075, 0.085, 0.07), vec3(0.15, 0.15, 0.13), h) * (0.7 + 0.6 * rk);
+        float wood = smoothstep(0.35, 0.6, bdf(b / 260.0 + 4.0)) * (1.0 - smoothstep(0.55, 0.9, h));           // conifer forest on the lower flanks
+        vec3 fl = mix(mix(vec3(0.07, 0.08, 0.065), vec3(0.14, 0.14, 0.12), h) * (0.7 + 0.6 * rk), vec3(0.025, 0.045, 0.03) * (0.8 + 0.4 * rk), wood);
+        diffuseColor.rgb = mix(diffuseColor.rgb, fl, step(0.001, bdClear));                                    // (driving only: the hero frame unchanged)
       }`));
   };
   m.needsUpdate = true;

@@ -14,7 +14,7 @@ import { CSM } from 'three/addons/csm/CSM.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createRenderer } from './render.js';
 import { createSky, patchAir, patchIBL, AIRU } from './sky.js';
-import { World } from './world.js';
+import { World, BDU } from './world.js';
 import { Water } from './water.js';
 import { b2t, json } from './util.js';
 import { SkyOcclusion, patchOcclusion, OCC } from './occlusion.js';
@@ -171,6 +171,7 @@ async function placeHero(id) {
 const driving = !qs.has('cam');
 const camId = qs.get('cam') || '01';
 const hero = driving ? null : await placeHero(camId);
+if (hero) BDU.bdClear.value = 0;                                     // round 12: the hero cameras keep the backdrop's air as rendered before
 let driver = null, physics = null, carReady = false, spawn = null;
 if (driving) {
   controls.enabled = false;

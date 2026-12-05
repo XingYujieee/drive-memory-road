@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 const req=createRequire(process.env.DRIVE_NODE_PACKAGE || import.meta.url);
 const {NodeIO}=req('@gltf-transform/core');
 const {ALL_EXTENSIONS,EXTMeshoptCompression,KHRTextureBasisu,KHRMaterialsDiffuseTransmission}=req('@gltf-transform/extensions');
-const {dedup,instance,prune,simplify,weld}=req('@gltf-transform/functions');
+const {dedup,instance,prune,simplify,weld,weldPrimitive,simplifyPrimitive}=req('@gltf-transform/functions');
 const {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier}=await import(req.resolve('meshoptimizer'));
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,MeshoptSimplifier.ready]);
 const dir=process.argv[2],io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
@@ -59,7 +59,16 @@ try{
  for (const [lod,base,ratio] of [[0,'near',1],[1,'near',.33],[2,'far',0]]){
   const doc=await io.read(path.join(dir,base+'.raw.glb'));const root=doc.getRoot();
   if(!root.listMeshes().length){fs.copyFileSync(path.join(dir,base+'.raw.glb'),path.join(dir,'LOD'+lod+'.glb'));continue;}
-  if(lod===2){await farCards(doc,req('sharp'));await doc.transform(prune({keepAttributes:false}));}
+  if(lod===2){
+   // Round 12: objects marked far_mesh (ST07's skyline and Bund) keep real geometry with their textured materials at
+   // the far tier (a flat-coloured card read as a grey box in the haze), collapsed to far_ratio (default 0.12)
+   const fm=[];
+   for(const n of root.listNodes()){const m=n.getMesh(),x=n.getExtras();if(!m||!x.far_mesh)continue;let a=0,b=0;
+    for(const p of m.listPrimitives()){if(p.getMode()!==4)continue;a+=p.getIndices()?.getCount()??0;weldPrimitive(p);simplifyPrimitive(p,{simplifier:mediumSimplifier,ratio:+(x.far_ratio??.12),error:.3});const c=p.getIndices()?.getCount()??0;if(c<3){m.removePrimitive(p);p.dispose();}else b+=c;}
+    if(!m.listPrimitives().length)n.setMesh(null);
+    fm.push([n.getName(),a/3,b/3]);}
+   if(fm.length){fm.sort((p,q)=>q[2]-p[2]);console.log('far_mesh',fm.length,'nodes, triangles',fm.reduce((s,f)=>s+f[1],0),'->',fm.reduce((s,f)=>s+f[2],0),'; largest',fm.slice(0,6).map(f=>f[0].slice(0,14)+' '+f[1]+'->'+f[2]).join(', '));}
+   await farCards(doc,req('sharp'));await doc.transform(prune({keepAttributes:false}));}
   const bj04=new Set(root.listMaterials().filter(m=>m.getName().startsWith('BJ04 ·')).flatMap(m=>
    [m.getBaseColorTexture(),m.getNormalTexture(),m.getMetallicRoughnessTexture(),m.getOcclusionTexture()]).filter(Boolean));
   // Cutout colour maps (leaf cards, masked materials): their mips are built so alpha

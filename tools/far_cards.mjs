@@ -17,7 +17,7 @@ export async function farCards(doc,sharp){
  }
  for(const mesh of root.listMeshes()){
   const users=root.listNodes().filter(n=>n.getMesh()===mesh);
-  if(!users.length||users.some(n=>n.getExtras().species||n.getExtras().distant_card||n.getExtras().background_silhouette||n.getExtras().drive_role==='road'))continue;
+  if(!users.length||users.some(n=>n.getExtras().species||n.getExtras().distant_card||n.getExtras().background_silhouette||n.getExtras().far_mesh||n.getExtras().drive_role==='road'))continue; // round 12: far_mesh keeps its own (simplified, textured) mesh
   const parts=mesh.listPrimitives().filter(p=>p.getMode()===4&&p.getAttribute('POSITION'));if(!parts.length)continue;
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(const p of parts){const a=p.getAttribute('POSITION'),lo=a.getMin([]),hi=a.getMax([]);for(let k=0;k<3;k++){min[k]=Math.min(min[k],lo[k]);max[k]=Math.max(max[k],hi[k]);}}

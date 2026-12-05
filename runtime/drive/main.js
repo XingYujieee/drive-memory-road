@@ -2,7 +2,9 @@
    display transform follow the sun clock, each station at its hero phase.
    Default: drive the touring wagon (drive.js). ?auto drives the route tour by itself.
    ?cam=07 places a Blender hero camera instead (capture mode, used for browser-vs-Blender);
-   ?phase=0..4 forces a phase; ?q=low|high forces the quality tier; ?stats shows timings. */
+   ?phase=0..5 forces a phase; ?q=low|high forces the quality tier; ?stats shows timings.
+   Round 9: driving, the look follows the room the car is in (rooms.js: phase, palette, haze); ?nohaze
+   and ?nobanks switch off the room haze and the pass fog banks. */
 import * as T from 'three';
 import { CSM } from 'three/addons/csm/CSM.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -16,6 +18,7 @@ import { createPhysics } from './physics.js';
 import { Driver } from './drive.js';
 import { Roadside } from './land.js';
 import { Memories } from './memories.js';
+import { Rooms, REGION, setSkyTable } from './rooms.js';
 
 const qs = new URLSearchParams(location.search);
 const mobile = qs.get('q') ? qs.get('q') === 'low' : matchMedia('(pointer: coarse)').matches;
@@ -48,7 +51,7 @@ await world.warmGrounds(camera);
 const roadside = new Roadside(scene, world.land, world, world.scrubProtos, { mobile });
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
-window.__drive = { get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+window.__drive = { get look() { return look; }, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
     const tex = new Set(), geo = new Set(); let t = 0, g = 0;
@@ -76,23 +79,35 @@ window.__drive = { get memories() { return memories; }, ready: false, world, sce
   } };
 
 const ST04 = b2t(sky.meta.beijing_override.centre);
-let phase = -1, lut = 'global';
-async function applyPhase(ix, at) {
-  const p = sky.meta.phases[ix];
+const rooms = await new Rooms().init(world.routes);
+world.rooms = rooms;
+let phase = -1, look = null;
+const lerp = (a, b, t) => a + (b - a) * t, lerp3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
+/* The light, sky, haze and grade. Hero cameras (?cam): the camera's hero phase, no regional palette.
+   Driving (round 9): the region of the room the car is in, blended with the next room over ±45 m at the
+   pass (inside the fog bank), so each place keeps its own time of day and palette. */
+let destAt = null, dest = null;
+async function applyPhase(ix, at, { region = false } = {}) {
+  const b = [at.x, -at.z];
+  if (region && physics && (!destAt || Math.hypot(destAt[0] - b[0], destAt[1] - b[1]) > 5)) {      // the station the road ahead leads to
+    const f = physics.car.forward(); dest = rooms.destination(b[0], b[1], f[0], -f[2]); destAt = b;
+  }
+  const r = rooms.update(b[0], b[1], at.y, { haze: region && !qs.has('nohaze'), banks: region && !qs.has('nobanks'), dest: region ? dest : null });
+  let A = { phase: ix, wb: [1, 1, 1], sat: 1, ev: 0, fogTint: [1, 1, 1], fogExt: 1, clouds: 1 }, B = A, t = 0;
+  if (region) { A = REGION[r.A]; B = REGION[r.B]; t = r.t; if (qs.has('phase')) A = B = { ...A, phase: ix }; }
+  const pa = A.phase, pb = B.phase, P = sky.meta.phases;
   // Blender's ST04 dusk: within 100-310 m of the Beijing point the sky is replaced and the fog thinned
-  const dB = at.distanceTo(ST04), bj = ix === 2 ? T.MathUtils.clamp((310 - dB) / 210, 0, 1) : 0;
-  await sky.setPhase(ix, { beijing: bj, fogScale: qs.has('nofog') ? 0 : 1 - 0.85 * bj });
+  const dB = at.distanceTo(ST04), dusk = (pa === 2 ? 1 - t : 0) + (pb === 2 ? t : 0), bj = T.MathUtils.clamp((310 - dB) / 210, 0, 1) * dusk;
+  await sky.setBlend(pa, pb, t, { beijing: bj, fogScale: qs.has('nofog') ? 0 : 1 - 0.85 * bj,
+    fogTint: lerp3(A.fogTint, B.fogTint, t), fogExt: lerp(A.fogExt, B.fogExt, t), clouds: lerp(A.clouds, B.clouds, t) });
   const sd = sky.threeSunDir();
   csm.lightDirection.copy(sd).negate();
   for (const l of csm.lights) { l.color.copy(sky.sun.col); l.intensity = sky.sun.energy; }
-  if (ix !== phase) world.setPhase(ix);
-  phase = ix;
-  // grade: sealed stations keep their approved look
-  const near = world.nearest(at).entry?.r.id ?? '';
-  const sealed = sky.meta.grade.sealed[near.slice(2)];
-  lut = sealed ? 'sealed_' + near.slice(2) : 'global';
-  const exposure = p.grade.exposure + (sealed ? sealed.exposure_offset - sky.meta.grade.global.exposure_offset : 0);
-  R.setGrade(exposure, lut);
+  world.setPhase(pa, pb, t);
+  phase = t < 0.5 ? pa : pb;
+  look = { A: r.A, B: r.B, t: +t.toFixed(2), phases: [pa, pb], dest };
+  // phases.json exposures already include the global grade offset
+  R.setGrade(lerp(P[pa].grade.exposure, P[pb].grade.exposure, t) + lerp(A.ev, B.ev, t), 'global', lerp3(A.wb, B.wb, t), lerp(A.sat, B.sat, t));
 }
 
 function resize() {
@@ -122,8 +137,6 @@ const driving = !qs.has('cam');
 const camId = qs.get('cam') || '01';
 const hero = driving ? null : await placeHero(camId);
 let driver = null, physics = null, carReady = false, spawn = null;
-const phaseOf = new Map();                                     // station → hero phase (its cameras' hero_phase, else dusk)
-for (const e of world.entries) { const m = await world.meta(e); phaseOf.set(e.r.id, m.cameras.find((c) => c.hero_phase != null)?.hero_phase ?? 2); }
 if (driving) {
   controls.enabled = false;
   physics = await createPhysics();
@@ -156,7 +169,9 @@ if (hero?.type === 'ORTHO') {
   sky.dome.visible = false; scene.background = new T.Color(0.0406, 0.0473, 0.059);
   world.forceLod = 1; world.noBackdrop = true;                                          // the whole world at the medium tier, not far cards
 }
-await applyPhase(heroPhase, camera.position);
+if (driving) for (const ix of new Set([...Object.values(REGION).map((g) => g.phase), ...(qs.has('phase') ? [Number(qs.get('phase'))] : [])]))   // every region's sky, before the veil lifts
+  await setSkyTable(ix, (await sky.prepare(ix)).tab);
+await applyPhase(heroPhase, driving ? physics.car.pose(1).p : camera.position, { region: driving });
 
 /* loop */
 let lastSig = '', lastStream = 0, frames = 0, tAcc = 0, cpuAcc = 0, fps = 0, settled = 0;
@@ -170,9 +185,7 @@ renderer.setAnimationLoop(async (t) => {
     if (sig !== lastSig) { lastSig = sig; occ.dirty = true; }
     if (!world.busy) settled++; else settled = 0;
     if (driving && carReady) physics.car.unstick();
-    if (driving) {                                              // the sun clock follows the station you are at
-      const at = focus(), near = world.nearest(at).entry?.r.id, ix = Number(qs.get('phase') ?? phaseOf.get(near) ?? 2);
-      await applyPhase(ix, at);
+    if (driving) {
       if (settled > 3 && !window.__drive.ready) { window.__drive.ready = true; document.querySelector('#veil')?.classList.add('is-done'); }
     } else if (settled > 3 && !window.__drive.ready) { await applyPhase(heroPhase, camera.position); window.__drive.ready = true; }
   }
@@ -193,6 +206,7 @@ renderer.setAnimationLoop(async (t) => {
     if ((carReady || driver.frozen) && !paused && (window.__drive.ready || driver.frozen)) driver.update(dt, { auto: qs.has('auto') });
     { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
   }
+  if (driving) await applyPhase(Number(qs.get('phase') ?? 2), physics.car.pose(1).p, { region: true });   // the room the car is in
   if (controls.enabled) controls.update();
   world.tick(camera);
   if (!(hero?.type === 'ORTHO')) roadside.update(driving ? physics.car.pose(1).p : camera.position);
@@ -206,7 +220,7 @@ renderer.setAnimationLoop(async (t) => {
     window.__drive.stats = { fps, cpuMs: cpuAcc / frames, gpuMs: R.gpuMs(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
       stations: world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + ':L' + e.level).join(' ') };
-    if (qs.has('stats') || !hud.dataset.quiet) hud.textContent = `${world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + '·L' + e.level).join('  ')}   ${fps.toFixed(0)} fps   ${sky.meta.phases[phase]?.name ?? ''}${world.errors.length ? '  ⚠ ' + world.errors.at(-1) : ''}`;
+    if (qs.has('stats') || !hud.dataset.quiet) hud.textContent = `${world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + '·L' + e.level).join('  ')}   ${fps.toFixed(0)} fps   ${look ? `${look.A.slice(2)}${look.t > 0.01 ? '→' + look.B.slice(2) + ' ' + look.t : ''} ` : ''}${sky.meta.phases[phase]?.name ?? ''}${world.errors.length ? '  ⚠ ' + world.errors.at(-1) : ''}`;
     frames = 0; tAcc = 0; cpuAcc = 0;
   }
 });

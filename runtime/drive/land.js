@@ -8,6 +8,9 @@
                 blending back over 14 m, so the road is never buried or floating
      The same adjust() feeds the drawn tiles, the physics heightfields and the scatter, so the car,
      the ground and the rocks agree.
+   · the ranges between the stations (round 9, terrain/relief.png from tools/ranges): each station is a
+     room walled by sculpted ranges up to ~170 m, the roads pass through gorges; added on top of the above
+     (range()), so the drawn tiles, physics and scatter all carry them
    · the road between stations: a ribbon along routes.json (5.5 m asphalt, gravel shoulders, white
      edge lines, dashed centre line) drawn where the stations' own road meshes are not (keep < 0.6)
    · roadside scatter: rocks (three weathered shapes, triplanar scan texture, tinted by aridity) and
@@ -18,6 +21,8 @@ import { decodePNG } from './util.js';
 import { withAir } from './sky.js';
 
 const X0 = -1792, Y0 = -1280, CELL = 8, NX = 448, NY = 320;
+// round 9: the ranges between the stations (terrain/relief.png, .work tools design.mjs), 4 m grid in cm
+const RS = 4, RNX = 897, RNY = 641;
 // inside these radii of a station the station's own road meshes are trusted and its hero ground is
 // left as exported; beyond them the drawn road and its bed take over (ST04 keeps its paved axis)
 const ROAD_CORE = { ST01: 110, ST02: 150, ST03: 180, ST04: 260, ST05: 160, ST06: 200, ST07: 260 };
@@ -33,7 +38,9 @@ const fbm = (x, y) => vnoise(x, y) * 0.5 + vnoise(x * 2.03 + 5.1, y * 2.03 - 3.7
 export class Land {
   async init(routes, stations) {
     this.cores = stations.map((s) => [s.origin[0], s.origin[1], ROAD_CORE[s.id] ?? 150]);
-    const img = await decodePNG(new URL('./terrain/land.png', import.meta.url));
+    const [img, rel] = await Promise.all([decodePNG(new URL('./terrain/land.png', import.meta.url)), decodePNG(new URL('./terrain/relief.png', import.meta.url))]);
+    this.rel = new Float32Array(RNX * RNY);
+    for (let r = 0; r < RNY; r++) for (let x = 0; x < RNX; x++) this.rel[(RNY - 1 - r) * RNX + x] = rel.data[r * RNX + x] / 100;
     this.ar = new Float32Array(NX * NY); this.keep = new Float32Array(NX * NY);
     for (let r = 0; r < NY; r++) for (let x = 0; x < NX; x++) {                // PNG row 0 = north
       const s = (r * NX + x) * img.ch, o = (NY - 1 - r) * NX + x;
@@ -97,10 +104,17 @@ export class Land {
     const dunes = ridge * (6 + 5 * fbm(x / 200 + 3, y / 200)) * sm(0.72, 0.9, a);
     return roll * (1 - 0.7 * sm(0.72, 0.9, a)) + dunes;
   }
+  /** the ranges between the stations (m above the adjusted ground; 0 in the gorges, cores and hero views) */
+  range(x, y) {
+    const fx = (x - X0) / RS, fy = (y - Y0) / RS; if (fx < 0 || fy < 0 || fx >= RNX - 1 || fy >= RNY - 1) return 0;
+    const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * RNX + i, g = this.rel;
+    return g[k] * (1 - u) * (1 - v) + g[k + 1] * u * (1 - v) + g[k + RNX] * (1 - u) * v + g[k + RNX + 1] * u * v;
+  }
   /** the drawn / simulated terrain height at Blender world (x, y), given the exported height h */
-  adjust(x, y, h) {
+  adjust(x, y, h) { return this.ground(x, y, h) + this.range(x, y); }
+  ground(x, y, h) {
     const free = this.free(x, y), out = this.outside(x, y); if (free < 0.002 && out < 0.002) return h;
-    const r = this.road(x, y); if (free < 0.002 && r.d > 18) return h;
+    const r = this.road(x, y); if (free < 0.002 && r.d > 10 && r.d > 10 + Math.abs(r.z - h) + 8) return h;
     // the stage-1 tiles rise into 40-50 m 'curtain' walls along the world's south and west edges; outside
     // the station cores they are pressed down to rounded ridges (excess over the road level x 0.35)
     const edge = Math.min(x - X0, y - Y0, -X0 - x, -Y0 - y), ex = h - (r.z + 10);
@@ -109,7 +123,10 @@ export class Land {
     // the road bed: also under kept trees beside the road, not in cores. Its width grows with the cut or fill
     // depth so the bank is at most ~1:2.5 (a fixed 14 m blend left 40 deg faceted walls where the route
     // runs through a hill)
-    const dz = Math.abs(r.z - 0.15 - z), bed = (1 - sm(4, 4 + Math.max(14, 2.5 * dz), r.d)) * out;
+    // in the kept ground around a station's objects the bank is ~1:1 (a cut-off there stood as a 50 m vertical
+    // slab where the stage-1 mountain road into ST03 runs above its valley floor, survey #34, rounds 8-9)
+    const dz = Math.abs(r.z - 0.15 - z), wide = 1 - sm(4, 4 + Math.max(14, 2.5 * dz), r.d), steep = 1 - sm(10, 10 + Math.max(8, dz), r.d);
+    const bed = out * (steep + (wide - steep) * sm(0, 1, free));      // kept ground: a ~1:1 bank, never a wall
     return z + (r.z - 0.15 - z) * bed;
   }
 }
@@ -210,17 +227,20 @@ export class Roadside {
     for (let k = 0; k < 90; k++) {
       const x = (cx + hash2(cx * 7 + k, cy * 3)) * 64, y = (cy + hash2(cx * 5, cy * 11 + k * 3)) * 64, r = hash2(x, y);
       const free = L.free(x, y); if (free < 0.6) continue;
+      if (L.range(x, y) > 1.5) continue;                     // not on the ranges (their faces are rock; coarse tiers would float them)
       const rd = L.sample(L.rd, x, y); if (rd < 7 || rd > 160) continue;
       const a = L.aridity(x, y), near = 1 - sm(40, 160, rd) * 0.6;
       const pRock = (0.05 + 0.18 * sm(0.4, 0.65, a) * (1 - sm(0.82, 0.95, a)) + 0.04 * sm(0.85, 0.95, a)) * near;
       const pScrub = (0.32 * sm(0.12, 0.35, a) * (1 - sm(0.6, 0.85, a)) + 0.12 * (1 - sm(0.2, 0.35, a)) + 0.05 * sm(0.8, 0.9, a)) * near;
       const yaw = hash2(k, x) * 6.283;
+      // round 9: the region's palette (rooms.js): greener and cooler in Yunnan and Nanjing, gold toward the deserts
+      const tn = this.world.rooms?.tint(x, y) ?? [1, 0.82, 0.62, 0.3], tm = (tn[0] + tn[1] + tn[2]) / 3, rt = [tn[0] / tm, tn[1] / tm, tn[2] / tm];
       if (r < pRock) out.push({ kind: 'rock', i: k % 3, x, y, s: 0.35 + Math.pow(hash2(y, k), 3) * 2.2, yaw,
-        col: new T.Color().setRGB(1.0, 0.92 - 0.18 * a, 0.86 - 0.32 * a) });
+        col: new T.Color().setRGB(1.0, (0.92 - 0.18 * a) * (1 - 0.12 * tn[3]), (0.86 - 0.32 * a) * (1 - 0.2 * tn[3])) });
       else if (r < pRock + pScrub) {
         const dry = sm(0.15, 0.55, a);
         out.push({ kind: 'scrub', i: k % this.scrub.length, x, y, s: 0.9 + hash2(x, k) * 0.9 + dry * 0.4, yaw,
-          col: new T.Color().setRGB(1.0 + 0.5 * dry, 1.0 + 0.15 * dry, 1.0 - 0.25 * dry) });
+          col: new T.Color().setRGB((1.0 + 0.5 * dry) * rt[0], (1.0 + 0.15 * dry) * rt[1], (1.0 - 0.25 * dry) * rt[2]) });
       }
     }
     return out;

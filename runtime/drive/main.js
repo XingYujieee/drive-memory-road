@@ -119,6 +119,8 @@ async function applyPhase(ix, at, { region = false, air = true } = {}) {
   // the intro's overview sees every station from above: no room haze, no pass banks (air = false)
   const r = rooms.update(b[0], b[1], at.y, { haze: air && region && !qs.has('nohaze'), banks: air && region && !qs.has('nobanks'), dest: region ? dest : null, light: regionLight });
   let A = { phase: ix, wb: [1, 1, 1], sat: 1, ev: 0, fogTint: [1, 1, 1], fogExt: 1, clouds: 1 }, B = A, t = 0;
+  // round 14: a hero camera takes its station's palette too (white balance, saturation, haze colour), at its own phase
+  if (!region && heroStation && REGION[heroStation] && !qs.has('noregion')) { const g = REGION[heroStation]; A = B = { ...g, phase: ix, ev: 0, fogExt: Math.min(g.fogExt, 1.2) }; }
   if (region) {
     // round 11: on a road, the change runs along the whole road between the two stations (eased over ~1.5 s
     // when the road or direction changes); off the roads, across the boundary as in round 9
@@ -145,7 +147,8 @@ async function applyPhase(ix, at, { region = false, air = true } = {}) {
   phase = tp < 0.5 ? pa : pb;
   look = { A: region ? look.A : r.A, B: region ? look.B : r.B, t: +t.toFixed(2), phases: [pa, pb, +tp.toFixed(2)], dest, road: r.road?.route ?? null };
   // phases.json exposures already include the global grade offset
-  R.setGrade(lerp(P[pa].grade.exposure, P[pb].grade.exposure, tp) + lerp(A.ev, B.ev, t), 'global', lerp3(A.wb, B.wb, t), lerp(A.sat, B.sat, t), lookOf(pa, pb, tp));
+  const LK = lookOf(pa, pb, tp); BDU.alpen.value = LK.alpen; BDU.mist.value = LK.mist;
+  R.setGrade(lerp(P[pa].grade.exposure, P[pb].grade.exposure, tp) + lerp(A.ev, B.ev, t), 'global', lerp3(A.wb, B.wb, t), lerp(A.sat, B.sat, t), LK);
 }
 
 function resize() {
@@ -155,7 +158,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /* camera: a Blender hero camera, or a free orbit view */
-let heroPhase = Number(qs.get('phase') ?? 2);
+let heroPhase = Number(qs.get('phase') ?? 2), heroStation = null;
 const controls = new OrbitControls(camera, canvas);
 async function placeHero(id) {
   for (const e of world.entries) {
@@ -168,6 +171,7 @@ async function placeHero(id) {
     if (c.shift_y) camera.setViewOffset(innerWidth, innerHeight, 0, -c.shift_y * innerWidth, innerWidth, innerHeight);
     camera.updateProjectionMatrix(); controls.update();
     heroPhase = qs.has('phase') ? Number(qs.get('phase')) : (c.hero_phase ?? 2);
+    heroStation = e.r.id;
     return c;
   }
 }

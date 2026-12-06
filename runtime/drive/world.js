@@ -39,16 +39,23 @@ function tileGeometry(t, samples, step, hole, adj) {
    · driving, about half the air in front of the ridge is cleared (BDU): at 5-12 km the dusk haze of the pass road
      turned snow and rock the same grey; the hero cameras keep the air as it was */
 /** how much of the air in front of the backdrop ridge is cleared while driving (main.js sets 0 for the hero cameras) */
-export const BDU = { bdClear: { value: 0.55 } };
+export const BDU = { bdClear: { value: 0.55 }, alpen: { value: 0 }, mist: { value: 0 } };
+/* Round 14 (target H03): alpenglow on the upper snow (pink-gold, per phase: look.js alpen), finer rock gullies so the
+   low-poly peaks are not broken into blotches, mist lying in the valleys between the ridges (look.js mist), and the
+   conifer forest on the near hill for the hero camera too */
 function backdropLook(m, name, bd, origin) {
   const ridge = name === 'ST03 · 中距山脊本色', skirt = name === '中脊接缝 · 岩底', peaks = name === 'ST03 · 远峰积雪与岩体'; if (!ridge && !skirt && !peaks) return;
   const obs = [origin[0] + bd.observer_local[0], origin[1] + bd.observer_local[1]], own = m.onBeforeCompile;
   m.customProgramCacheKey = () => 'backdrop12' + (ridge ? 'r' : skirt ? 's' : 'p');
   m.onBeforeCompile = function (sh, r) {
     own?.call(this, sh, r);
-    { sh.uniforms.bdClear = BDU.bdClear; const k = skirt ? '0.7 * bdClear' : 'bdClear';           // (the skirt, nearer, keeps more of its air)
-      sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', T.ShaderChunk.fog_fragment.replace('airSegmentV(aC, aP, sv, aT, aL);', `airSegmentV(aC, aP, sv, aT, aL); aT = mix(aT, vec3(1.0), ${k}); aL *= 1.0 - ${k};`))
-        .replace('#include <common>', '#include <common>\nuniform float bdClear;'); }
+    { sh.uniforms.bdClear = BDU.bdClear; sh.uniforms.alpen = BDU.alpen; sh.uniforms.mist = BDU.mist; const k = skirt ? '0.7 * bdClear' : 'bdClear';           // (the skirt, nearer, keeps more of its air)
+      const mistLo = skirt ? '60.0' : ridge ? '300.0' : '900.0', mistHi = skirt ? '420.0' : ridge ? '1000.0' : '2600.0';
+      sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', T.ShaderChunk.fog_fragment.replace('airSegmentV(aC, aP, sv, aT, aL);', `airSegmentV(aC, aP, sv, aT, aL); aT = mix(aT, vec3(1.0), ${k}); aL *= 1.0 - ${k};`)
+          + `\n{ float mz = (1.0 - smoothstep(${mistLo}, ${mistHi}, vBdW.y + (bdf(vec2(vBdW.x, vBdW.z) / 700.0) - 0.5) * ${skirt ? '160.0' : '420.0'})) * mist;      // valley mist
+             mz *= 0.55 + 0.45 * bdf(vec2(vBdW.x * 0.5, vBdW.z) / 300.0 + 2.0);
+             gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(fAmb, vec3(0.2126, 0.7152, 0.0722))) * fAmbK * vec3(0.82, 0.95, 1.25) * 4.5, clamp(mz, 0.0, 0.85)); }`)
+        .replace('#include <common>', '#include <common>\nuniform float bdClear, alpen, mist;'); }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBdW; varying vec3 vBdN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vBdW = (modelMatrix * vec4(transformed, 1.0)).xyz; vBdN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -56,7 +63,17 @@ function backdropLook(m, name, bd, origin) {
       float bdh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float bdn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bdh(i), bdh(i + vec2(1, 0)), f.x), mix(bdh(i + vec2(0, 1)), bdh(i + vec2(1, 1)), f.x), f.y); }
       float bdf(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += bdn(p) * a; p *= 2.07; a *= 0.5; } return s / 0.97; }`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (peaks ? '' : ridge ? `{
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { float hs = ${peaks ? 'smoothstep(4800.0, 9000.0, vBdW.y + (bdf(vec2(vBdW.z, vBdW.x) / 900.0) - 0.5) * 1200.0)' : ridge ? '0.0' : '0.0'};
+          float face = clamp(dot(vBdN, normalize(vec3(-0.75, 0.75, 0.15))) * 0.8 + 0.35, 0.0, 1.0);
+          float snowy = smoothstep(0.45, 0.7, dot(diffuseColor.rgb, vec3(0.333)));
+          totalEmissiveRadiance += vec3(1.0, 0.4, 0.24) * alpen * hs * hs * face * mix(0.35, 1.0, snowy) * 8.0; }`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (peaks ? `{
+        vec2 b = vec2(vBdW.x, -vBdW.z);           // rock ribs and gullies down the faces, finer than the mesh
+        vec2 rq = vec2(b.y / 230.0 + (bdf(vec2(b.y, vBdW.y) / 1400.0) - 0.5) * 3.0, vBdW.y / 700.0);
+        float g = abs(bdf(rq + 3.0) - 0.5) * 2.0, rib = smoothstep(0.7, 0.9, 1.0 - g) * smoothstep(0.15, 0.6, 1.0 - vBdN.y) * smoothstep(0.35, 0.65, bdf(rq * 0.6 + 9.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb * 1.1, vec3(0.17, 0.18, 0.2), rib * 0.6 * smoothstep(1500.0, 3500.0, vBdW.y));
+      }` : ridge ? `{
         vec2 b = vec2(vBdW.x, -vBdW.z); float az = atan(b.y - ${obs[1].toFixed(1)}, b.x - ${obs[0].toFixed(1)});
         float north = smoothstep(0.14, 0.28, az);
         float line = 520.0 + (bdf(b / 900.0) - 0.5) * 240.0 + (bdf(b / 160.0) - 0.5) * 70.0;
@@ -67,7 +84,7 @@ function backdropLook(m, name, bd, origin) {
         float rk = bdf(vec2(b.x + b.y, vBdW.y * 2.5) / 120.0);
         float wood = smoothstep(0.35, 0.6, bdf(b / 260.0 + 4.0)) * (1.0 - smoothstep(0.55, 0.9, h));           // conifer forest on the lower flanks
         vec3 fl = mix(mix(vec3(0.07, 0.08, 0.065), vec3(0.14, 0.14, 0.12), h) * (0.7 + 0.6 * rk), vec3(0.025, 0.045, 0.03) * (0.8 + 0.4 * rk), wood);
-        diffuseColor.rgb = mix(diffuseColor.rgb, fl, step(0.001, bdClear));                                    // (driving only: the hero frame unchanged)
+        diffuseColor.rgb = mix(diffuseColor.rgb, fl, step(0.001, bdClear) * 0.0 + 1.0);                       // round 14: the hero camera too (target H03: spruce on the near hill)
       }`));
   };
   m.needsUpdate = true;
@@ -125,6 +142,74 @@ function foliage(m, d) {
   m.needsUpdate = true;
 }
 
+/* Round 14 · per-material adjustments toward the concept targets (审计/效果图/目标), applied as the stations load:
+   gold     [r, g, b, k]  leaves pushed toward a luminous autumn gold (H04's ginkgo)
+   lift     brightness multiplier
+   leaves   scattered fallen ginkgo leaves over a surface (density 0..1, world-space cells)
+   mottle   plane-tree bark: cream, olive and grey patches where the outer bark has flaked (H05)
+   weather  vertical rain streaks, darker damp foot and moss (H05's city wall, H01's barn)
+   trans    light through the leaves (diffuse only), for back-lit canopies
+   air      share of the haze in front of it removed (H04's corner tower card, 3 km off)
+   cut      alpha-test threshold (lower: a fuller canopy) */
+const TWEAKS = {
+  'ST04|PBR / leaf_ginkgo / near / Cards': { gold: [1.0, 0.66, 0.1, 0.9], lift: 1.45, trans: 0.55 }, 'BJ04 · 秋銀杏': { gold: [1.0, 0.66, 0.1, 0.85], lift: 1.35, trans: 0.5 },
+  'BJ04 · 地面扇叶0': { gold: [1.0, 0.62, 0.1, 0.8], lift: 1.4 }, 'BJ04 · 地面扇叶1': { gold: [1.0, 0.6, 0.1, 0.8], lift: 1.4 }, 'BJ04 · 地面扇叶2': { gold: [0.95, 0.55, 0.1, 0.8], lift: 1.3 },
+  'BJ04 · 树池风积落叶': { gold: [1.0, 0.62, 0.12, 0.6], lift: 1.2, leaves: 0.7 },
+  'BJ04 · 林下落葉土': { gold: [0.9, 0.58, 0.14, 0.5], lift: 1.15, leaves: 0.85 },
+  'BJ04 · 細粒路面': { leaves: 0.3 }, 'BJ04 · 行道灰石': { leaves: 0.4 },
+  'BJ04 · 角樓攝影遠景': { air: 0.6, lift: 1.25 },
+  'VEG · 悬铃木斑驳树皮': { mottle: 1 },
+  'VEG · 悬铃木叶团': { trans: 0.45, cut: 0.32, lift: 1.1 },
+  'NJ05 · 中华门城砖': { weather: 1 }, 'NJ05 · 压顶旧石': { weather: 0.8 },
+  'PBR / barn / near / Meter.001 / ao_00': { weather: 0.7 },
+};
+function tweak(m, o) {
+  const own = m.onBeforeCompile;
+  if (o.cut !== undefined && m.alphaTest > 0) m.alphaTest = o.cut;
+  m.customProgramCacheKey = () => 'tweak14' + JSON.stringify(o);
+  m.onBeforeCompile = function (sh, r) {
+    own.call(this, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTwW; varying vec3 vTwN;').replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      { vec4 tw = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          tw = instanceMatrix * tw;
+        #endif
+        vTwW = (modelMatrix * tw).xyz; vTwN = normalize(mat3(modelMatrix) * objectNormal); }`);
+    const F = (x) => Number(x).toFixed(4);
+    let col = '';
+    if (o.gold) col += `{ float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(diffuseColor.rgb, l * vec3(${o.gold.slice(0, 3).map(F)}) / dot(vec3(${o.gold.slice(0, 3).map(F)}), vec3(0.2126, 0.7152, 0.0722)), ${F(o.gold[3])}); }\n`;
+    if (o.mottle) col += `{ vec2 q = vec2(vTwW.x + vTwW.z, vTwW.y * 0.7) * 1.6; float a = twN(q), b2 = twN(q * 2.3 + 5.0);
+        vec3 bark = diffuseColor.rgb;
+        bark = mix(bark, vec3(0.42, 0.40, 0.31), smoothstep(0.6, 0.66, a) * 0.6);             // cream inner bark
+        bark = mix(bark, vec3(0.20, 0.22, 0.14), smoothstep(0.6, 0.66, b2) * 0.6);            // olive
+        bark = mix(bark, bark * 0.7, smoothstep(0.45, 0.5, twN(q * 0.7 + 9.0)) * 0.5);
+        diffuseColor.rgb = bark; }\n`;
+    if (o.weather) col += `{ float st = smoothstep(0.55, 0.9, twN(vec2((vTwW.x - vTwW.z) * 0.9, vTwW.y * 0.06))) * ${F(o.weather)};      // rain streaks down the face
+        float foot = (1.0 - smoothstep(0.0, 2.5, vTwW.y - twFloor(vTwW))) * ${F(o.weather)};
+        float moss = smoothstep(0.5, 0.75, twN(vec2(vTwW.x + vTwW.z, vTwW.y) * 0.45 + 3.0)) * (0.35 + 0.65 * foot) * ${F(o.weather)};
+        diffuseColor.rgb *= (1.0 - 0.35 * st) * (1.0 - 0.25 * foot);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.11, 0.04), moss * 0.6); }\n`;
+    if (o.leaves) col += `{ vec2 q = vec2(vTwW.x, vTwW.z) * 3.2; vec2 i = floor(q), f = fract(q) - 0.5; float h = twH(i);
+        vec2 c2 = vec2(twH(i + 3.1), twH(i + 7.7)) - 0.5; float ang = twH(i + 1.3) * 6.2832, ca = cos(ang), sa = sin(ang);
+        vec2 d = f - c2 * 0.6; d = vec2(ca * d.x - sa * d.y, sa * d.x + ca * d.y);
+        float leaf = (1.0 - smoothstep(0.13, 0.17, length(d * vec2(1.0, 1.6)))) * step(1.0 - ${F(o.leaves)}, h);
+        float cl = smoothstep(0.35, 0.7, twN(vec2(vTwW.x, vTwW.z) * 0.15)) * 0.6 + 0.4;          // drifts: more in some places
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.40, 0.05) * (0.75 + 0.5 * twH(i + 5.5)), leaf * cl * (1.0 - smoothstep(25.0, 70.0, distance(vTwW, cameraPosition)))); }\n`;
+    if (o.lift) col += `diffuseColor.rgb *= ${F(o.lift)};\n`;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vTwW; varying vec3 vTwN;
+      float twH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float twN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(twH(i), twH(i + vec2(1, 0)), f.x), mix(twH(i + vec2(0, 1)), twH(i + vec2(1, 1)), f.x), f.y); }
+      float twFloor(vec3 w){ return ${o.weather ? 'floor(w.y / 40.0) * 0.0 + 0.0' : '0.0'}; }`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + col);
+    if (o.trans) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', T.ShaderChunk.lights_physical_pars_fragment.replace(
+      'vec3 irradiance = dotNL * directLight.color;',
+      `vec3 irradiance = dotNL * directLight.color;
+       reflectedLight.directDiffuse += ${F(o.trans)} * saturate( 0.25 - dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );`));
+    if (o.air) sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', T.ShaderChunk.fog_fragment.replace('airSegmentV(aC, aP, sv, aT, aL);', `airSegmentV(aC, aP, sv, aT, aL); aT = mix(aT, vec3(1.0), ${F(o.air)}); aL *= ${F(1 - o.air)};`));
+  };
+  m.needsUpdate = true;
+}
 /** round 14: a material's colour pulled toward grey (sat 0..1) and tinted */
 function regrade(m, sat, tint) {
   const own = m.onBeforeCompile;
@@ -284,7 +369,7 @@ export class World {
     const L = this.emissionLists[m.userData.emitKey], b = this.phase2 ?? this.phase, t = this.phaseT ?? 0;
     m.emissiveIntensity = m.userData.emitBase * ((L[this.phase] * (1 - t) + L[b] * t) / L[2]);
   }
-  classify(model, lod, cut = {}) {
+  classify(model, lod, cut = {}, sid = '') {
     model.traverse((o) => {
       if (!o.isMesh) return;
       o.receiveShadow = true;
@@ -303,7 +388,8 @@ export class World {
         }
         if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
         if (this.procedural[nm]) foliage(m, this.procedural[nm]);
-        if (nm === 'ROAD · 砂砾路肩') regrade(m, 0.3, [0.9, 0.9, 0.92]);           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)
+        if (nm === 'ROAD · 砂砾路肩') regrade(m, 0.3, [0.9, 0.9, 0.92]);
+        { const tw = TWEAKS[sid + '|' + nm] ?? TWEAKS[nm]; if (tw) tweak(m, tw); }           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)
         // far silhouette cards are flat quads: light them as if they faced the sun a little, so a pyramid
         // or skyline seen edge-on to the light is not a black cut-out (the card colour carries baked shading)
         if (nm === 'Distant clay cards') cardLight(m);
@@ -324,7 +410,7 @@ export class World {
     g.position.copy(e.origin); g.rotation.y = T.MathUtils.degToRad(e.r.heading_deg); g.name = e.r.id;
     try {
       const model = await this.gltf.loadAsync(new URL(m.lods[lod], base).href);
-      this.classify(model.scene, lod, cut); g.add(model.scene);
+      this.classify(model.scene, lod, cut, e.r.id); g.add(model.scene);
       // terrain
       let mat = this.splat;
       // one ground material per station for the whole session: LOD switches reuse it (no texture

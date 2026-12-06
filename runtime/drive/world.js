@@ -40,6 +40,8 @@ function tileGeometry(t, samples, step, hole, adj) {
      turned snow and rock the same grey; the hero cameras keep the air as it was */
 /** how much of the air in front of the backdrop ridge is cleared while driving (main.js sets 0 for the hero cameras) */
 export const BDU = { bdClear: { value: 0.55 }, alpen: { value: 0 }, mist: { value: 0 } };
+/** round 14: how lit the city is (look.js lights: blue hour and night 1, dusk partly): procedural lit floors, lamps */
+export const LIGHTS = { value: 0 };
 /* Round 14 (target H03): alpenglow on the upper snow (pink-gold, per phase: look.js alpen), finer rock gullies so the
    low-poly peaks are not broken into blotches, mist lying in the valleys between the ridges (look.js mist), and the
    conifer forest on the near hill for the hero camera too */
@@ -162,6 +164,20 @@ const TWEAKS = {
   'VEG · 悬铃木叶团': { trans: 0.45, cut: 0.32, lift: 1.1 },
   'NJ05 · 中华门城砖': { weather: 1 }, 'NJ05 · 压顶旧石': { weather: 0.8 },
   'PBR / barn / near / Meter.001 / ao_00': { weather: 0.7 },
+  'SH07 · 楼群立面 grey 0': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 grey 1': { floors: [3.8, 2.4, 1, 1.5] },
+  'SH07 · 楼群立面 grey 2': { floors: [3.8, 2.4, 2, 1.5] },
+  'SH07 · 楼群立面 blue 0': { floors: [3.8, 2.4, 3, 1.5] },
+  'SH07 · 楼群立面 blue 1': { floors: [3.8, 2.4, 4, 1.5] },
+  'SH07 · 楼群立面 blue 2': { floors: [3.8, 2.4, 5, 1.5] },
+  'SH07 · 楼群立面 green 0': { floors: [3.8, 2.4, 6, 1.5] },
+  'SH07 · 楼群立面 green 1': { floors: [3.8, 2.4, 7, 1.5] },
+  'SH07 · 楼群立面 green 2': { floors: [3.8, 2.4, 8, 1.5] },
+  'SH07 · 楼群立面 stone 0': { floors: [3.8, 2.4, 9, 1.5] },
+  'SH07 · 楼群立面 stone 1': { floors: [3.8, 2.4, 10, 1.5] },
+  'SH07 · 楼群立面 stone 2': { floors: [3.8, 2.4, 11, 1.5] },
+  'SH07 · 上海中心双层玻璃': { floors: [4.4, 3.0, 21, 0.6] }, 'SH07 · 环球金融中心深色玻璃': { floors: [4.2, 3.0, 22, 0.55] }, 'SH07 · 金茂银灰金属竖肋': { floors: [4.0, 2.6, 23, 0.55] },
+  'LAMP|PBR / plasterPale / near / Meter': { glow: [1.0, 0.58, 0.26, 0.55], lift: 0.5 },
 };
 function tweak(m, o) {
   const own = m.onBeforeCompile;
@@ -169,6 +185,7 @@ function tweak(m, o) {
   m.customProgramCacheKey = () => 'tweak14' + JSON.stringify(o);
   m.onBeforeCompile = function (sh, r) {
     own.call(this, sh, r);
+    sh.uniforms.lightsK = LIGHTS;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTwW; varying vec3 vTwN;').replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       { vec4 tw = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -197,11 +214,26 @@ function tweak(m, o) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.40, 0.05) * (0.75 + 0.5 * twH(i + 5.5)), leaf * cl * (1.0 - smoothstep(25.0, 70.0, distance(vTwW, cameraPosition)))); }\n`;
     if (o.lift) col += `diffuseColor.rgb *= ${F(o.lift)};\n`;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vTwW; varying vec3 vTwN;
+      varying vec3 vTwW; varying vec3 vTwN; uniform float lightsK;
       float twH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float twN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(twH(i), twH(i + vec2(1, 0)), f.x), mix(twH(i + vec2(0, 1)), twH(i + vec2(1, 1)), f.x), f.y); }
       float twFloor(vec3 w){ return ${o.weather ? 'floor(w.y / 40.0) * 0.0 + 0.0' : '0.0'}; }`)
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + col);
+    let em = '';
+    if (o.floors) em += `if (lightsK > 0.0) {                       // lit floors in clusters, window by window (they average out where a window is under ~2 px)
+        vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.4, 0.7, abs(n.y));
+        float u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, fh = vTwW.y / ${F(o.floors[0])}, fu = u / ${F(o.floors[1])};
+        float fl = floor(fh), cu = floor(fu); vec2 f = fract(vec2(fu, fh));
+        float win = step(0.16, f.x) * step(f.x, 0.84) * step(0.22, f.y) * step(f.y, 0.86);
+        float bld = twH(floor(vec2(vTwW.x, vTwW.z) / 45.0) + ${F(o.floors[2] ?? 0)});
+        float lit = step(0.56, twN(vec2(fl * 0.3 + bld * 17.0, cu * 0.07 + bld * 5.0))) * step(0.3, twH(vec2(fl, cu) + bld)) + step(0.95, twH(vec2(cu, fl) * 1.7 + bld));
+        float aa = 1.0 - smoothstep(0.18, 0.5, max(fwidth(fu), fwidth(fh)));
+        float cov = mix(0.12, win * min(lit, 1.0), aa);
+        vec3 wc = mix(vec3(1.0, 0.68, 0.36), vec3(0.8, 0.88, 1.0), step(0.78, twH(vec2(fl, bld * 3.0))));
+        totalEmissiveRadiance += wc * cov * side * lightsK * ${F(o.floors[3] ?? 3.0)};
+      }\n`;
+    if (o.glow) em += `totalEmissiveRadiance += vec3(${o.glow.slice(0, 3).map(F)}) * ${F(o.glow[3])} * lightsK;\n`;
+    if (em) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + em);
     if (o.trans) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', T.ShaderChunk.lights_physical_pars_fragment.replace(
       'vec3 irradiance = dotNL * directLight.color;',
       `vec3 irradiance = dotNL * directLight.color;
@@ -379,6 +411,10 @@ export class World {
       const leafy = [].concat(o.material).some((m) => m.alphaTest > 0 || m.transparent) || /spruce|poplar|plane|palm|ginkgo|fir|tree|树/i.test(o.name);
       o.castShadow = lod === 0 && r > 0.6 && !(leafy && cut.noFoliageShadows);
       if ([].concat(o.material).some((m) => this.procedural[m.name]) && !o.geometry.getAttribute('aH')) bladeHeight(o.geometry);
+      // round 14: the cast-iron lamps' panes (a material shared with plaster elsewhere): their own glowing copy
+      if (/铸铁灯|路灯/.test(o.name) && !Array.isArray(o.material) && o.material.name === 'PBR / plasterPale / near / Meter') {
+        o.material = this.lampPane ??= (() => { const c = o.material.clone(); c.userData = { lampPane: true }; return c; })();
+      }
       for (const m of [].concat(o.material)) {
         if (m.userData.prepped) continue; m.userData.prepped = true;
         const nm = m.name || '';
@@ -389,7 +425,7 @@ export class World {
         if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
         if (this.procedural[nm]) foliage(m, this.procedural[nm]);
         if (nm === 'ROAD · 砂砾路肩') regrade(m, 0.3, [0.9, 0.9, 0.92]);
-        { const tw = TWEAKS[sid + '|' + nm] ?? TWEAKS[nm]; if (tw) tweak(m, tw); }           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)
+        { const tw = m.userData.lampPane ? TWEAKS['LAMP|' + nm] : TWEAKS[sid + '|' + nm] ?? TWEAKS[nm]; if (tw) tweak(m, tw); }           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)
         // far silhouette cards are flat quads: light them as if they faced the sun a little, so a pyramid
         // or skyline seen edge-on to the light is not a black cut-out (the card colour carries baked shading)
         if (nm === 'Distant clay cards') cardLight(m);

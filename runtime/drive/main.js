@@ -14,8 +14,8 @@ import { CSM } from 'three/addons/csm/CSM.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createRenderer } from './render.js';
 import { createSky, patchAir, patchIBL, AIRU } from './sky.js';
-import { World, BDU } from './world.js';
-import { Water } from './water.js';
+import { World, BDU, LIGHTS } from './world.js';
+import { Water, U as WATERU } from './water.js';
 import { b2t, json } from './util.js';
 import { SkyOcclusion, patchOcclusion, OCC } from './occlusion.js';
 import { createPhysics } from './physics.js';
@@ -26,6 +26,7 @@ import { Rooms, REGION, setSkyTable } from './rooms.js';
 import { Intro, patchIntro, introMode } from './intro.js';
 import { lookOf } from './look.js';
 import { Meadow } from './veg.js';
+import { WET } from './terrain.js';
 
 const qs = new URLSearchParams(location.search);
 const mobile = qs.get('q') ? qs.get('q') === 'low' : matchMedia('(pointer: coarse)').matches;
@@ -93,6 +94,9 @@ window.__drive = { get look() { return look; }, rangeVeg, meadow, get rooms() { 
     return [...px.slice(0, 3)].map(T.DataUtils.fromHalfFloat);
   } };
 
+// round 14: weather. 'afterrain': the Bund's ground wet and mirroring the lights (target R05); dry otherwise (default)
+const setWeather = (w) => { WET.wetK.value = w === 'afterrain' ? 1 : 0; };
+setWeather(qs.get('weather') ?? 'dry'); window.__drive.setWeather = setWeather;
 const ST04 = b2t(sky.meta.beijing_override.centre);
 const rooms = await new Rooms().init(world.routes);
 world.rooms = rooms;
@@ -147,7 +151,7 @@ async function applyPhase(ix, at, { region = false, air = true } = {}) {
   phase = tp < 0.5 ? pa : pb;
   look = { A: region ? look.A : r.A, B: region ? look.B : r.B, t: +t.toFixed(2), phases: [pa, pb, +tp.toFixed(2)], dest, road: r.road?.route ?? null };
   // phases.json exposures already include the global grade offset
-  const LK = lookOf(pa, pb, tp); BDU.alpen.value = LK.alpen; BDU.mist.value = LK.mist;
+  const LK = lookOf(pa, pb, tp); BDU.alpen.value = LK.alpen; BDU.mist.value = LK.mist; LIGHTS.value = LK.lights; WATERU.streak.value = LK.lights;
   R.setGrade(lerp(P[pa].grade.exposure, P[pb].grade.exposure, tp) + lerp(A.ev, B.ev, t), 'global', lerp3(A.wb, B.wb, t), lerp(A.sat, B.sat, t), LK);
 }
 

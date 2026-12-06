@@ -26,6 +26,9 @@ import { AIRU } from './sky.js';
 import { decodePNG } from './util.js';
 import { ROAD_GLSL } from './land.js';
 import { LANES } from './veg.js';
+import { U as WATERU } from './water.js';
+/** round 14: the after-rain state (decision on target R05): the Bund's ground wet within r0..r1 m of c (Blender x, y) */
+export const WET = { wetK: { value: 0 }, wetC: { value: new T.Vector2(700, -755) }, wetR: { value: new T.Vector2(300, 480) } };
 
 const TER = new URL('./terrain/', import.meta.url);
 let shared = null;
@@ -232,10 +235,20 @@ export function groundMaterial(tex, opts = {}) {
   const U = { tBiome: { value: tex.biome }, tVar: { value: tex.variation }, tRoad: { value: tex.road }, tCol: { value: tex.col }, tNor: { value: tex.nor }, tOrm: { value: tex.orm }, tRange: { value: tex.range } };
   if (opts.overlay) Object.assign(U, { tOver: { value: opts.overlay.map }, overRect: { value: new T.Vector4(...opts.overlay.rect) }, overFade: { value: opts.overlay.fade ?? 60 }, tRoadD: { value: opts.overlay.roadDist ?? null } });
   if (opts.sand) Object.assign(U, { tSand: { value: opts.sand.col }, tSandN: { value: opts.sand.nor }, sandC: { value: new T.Vector2(...opts.sand.centre) }, sandR: { value: new T.Vector2(opts.sand.r0, opts.sand.r1) } });
+  const wet = !opts.overlay && !opts.sand;          // round 14: only the world splat (ST01's ground is at the texture-unit limit)
   return withAir(m, (sh) => {
     Object.assign(sh.uniforms, U);
+    if (wet) Object.assign(sh.uniforms, WET, { tRefl: WATERU.tRefl, reflMatrix: WATERU.reflMatrix, reflOn: WATERU.reflOn });
     WORLDPOS(sh);
     let pars = SPLAT_GLSL, colour = 'vec3 gc = splat(vTW, vTN);', post = '';
+    if (wet) {
+      pars += '\nuniform float wetK, reflOn; uniform vec2 wetC, wetR; uniform sampler2D tRefl; uniform mat4 reflMatrix; float gWet = 0.0;';
+      colour += `
+        if (wetK > 0.0) { vec2 b = vec2(vTW.x, -vTW.z);
+          gWet = wetK * (1.0 - smoothstep(wetR.x, wetR.y, distance(b, wetC))) * smoothstep(0.85, 0.97, vTN.y);
+          float pud = smoothstep(0.45, 0.62, tn(b * 0.35) * 0.7 + tn(b * 1.7) * 0.3);                  // puddles where the paving dips
+          gWet *= 0.75 + 0.25 * pud; gc *= mix(1.0, 0.38, gWet); }`;
+    }
     if (opts.overlay) {
       pars += '\nuniform sampler2D tOver, tRoadD; uniform vec4 overRect; uniform float overFade;\n' + ROAD_GLSL;
       colour += `
@@ -274,9 +287,15 @@ export function groundMaterial(tex, opts = {}) {
         }`;
     }
     sh.fragmentShader = sh.fragmentShader.replaceAll('RE_Direct( directLight,', 'directLight.color *= gSunVis; RE_Direct( directLight,');
+    if (wet) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      if (gWet > 0.01 && reflOn > 0.5) {         // wet paving mirrors the facades and lamps (the river's reflection), drawn out by the film of water
+        vec4 rp = reflMatrix * vec4(vTW, 1.0); vec2 ruv = rp.xy / rp.w; vec3 acc = texture(tRefl, ruv).rgb, mx = acc;
+        for (int i = 1; i <= 6; i++) { float o = float(i) * 0.01; vec3 a = texture(tRefl, ruv + vec2(0.0, o)).rgb, c2 = texture(tRefl, ruv - vec2(0.0, o)).rgb; acc += a + c2; mx = max(mx, max(a, c2) * (1.0 - float(i) / 8.0)); }
+        radiance = mix(radiance, mix(acc / 13.0, mx, 0.6), gWet);
+      }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + pars)
       .replace('#include <map_fragment>', colour + '\ndiffuseColor.rgb = gc;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sR, 0.72, 1.0);   // bare ground never reads wet: no sheen toward a low sun')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sR, 0.72, 1.0);   // bare ground never reads wet: no sheen toward a low sun' + (wet ? '\n roughnessFactor = mix(roughnessFactor, 0.06, gWet);' : ''))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) + sN); normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }
         if (gRB > 0.0) {                                              // round 11: ledges, outcrops and clumps on the ranges

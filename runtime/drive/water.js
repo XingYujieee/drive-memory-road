@@ -5,7 +5,7 @@
    With no reflection (quality off, or no water in view) the image-based light stands in. */
 import * as T from 'three';
 
-const U = { tRefl: { value: null }, reflMatrix: { value: new T.Matrix4() }, reflOn: { value: 0 } };
+export const U = { tRefl: { value: null }, reflMatrix: { value: new T.Matrix4() }, reflOn: { value: 0 }, streak: { value: 0 } };
 
 export function patchWater(m) {
   if (m.userData.waterPatched) return; m.userData.waterPatched = true;
@@ -16,13 +16,18 @@ export function patchWater(m) {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW; uniform sampler2D tRefl; uniform mat4 reflMatrix; uniform float reflOn;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW; uniform sampler2D tRefl; uniform mat4 reflMatrix; uniform float reflOn, streak;')
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         if (reflOn > 0.5) {
           vec4 rp = reflMatrix * vec4(vWW, 1.0);
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
           vec2 ruv = rp.xy / rp.w + wn.xz * 0.04;
           radiance = texture2D(tRefl, ruv).rgb;
+          // round 14 (target H07): lit windows and lamps drawn out into vertical streaks by the ripples
+          if (streak > 0.0) { vec3 mx = radiance; float wob = sin(vWW.x * 1.7 + sin(vWW.z * 0.9) * 2.0) * 0.004;
+            for (int i = 1; i <= 7; i++) { float o = float(i) * 0.012 * streak; vec3 a = texture2D(tRefl, ruv + vec2(wob * float(i), o)).rgb, b = texture2D(tRefl, ruv - vec2(wob * float(i), o)).rgb;
+              mx = max(mx, max(a, b) * (1.0 - float(i) / 9.0)); }
+            radiance = mix(radiance, max(radiance, mx), 0.85 * step(0.5, fract(vWW.x * 0.37 + sin(vWW.z * 0.21)) + 0.6)); }
         }`);
   };
   m.needsUpdate = true;

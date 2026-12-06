@@ -33,7 +33,7 @@ const qs = new URLSearchParams(location.search);
 const mobile = qs.get('q') ? qs.get('q') === 'low' : matchMedia('(pointer: coarse)').matches;
 const Q = mobile
   ? { ratio: Math.min(devicePixelRatio, 1.25), cascades: 2, shadow: 1024, shadowFar: 260, reflect: 0.25 }
-  : { ratio: Math.min(devicePixelRatio, 1.5), cascades: 3, shadow: 2048, shadowFar: 600, reflect: 0.5 };
+  : { ratio: Math.min(Math.max(devicePixelRatio, 1), 1.25), cascades: 2, shadow: 2048, shadowFar: 320, reflect: 0.4 };   // round 15: DPR 1.0-1.25 (was 1.5), two cascades to 320 m (were three to 600 m)
 const canvas = document.querySelector('canvas'), hud = document.querySelector('#hud');
 patchAir(); patchIBL();
 const R = await createRenderer(canvas, { mobile });
@@ -52,10 +52,14 @@ const occ = new SkyOcclusion(renderer, scene, { size: mobile ? 512 : 1024, span:
 //   ST03 the spruce forest drawn again into every shadow cascade (4.9 M triangles) → foliage casts no shadows;
 //        driving up the valley the forest at full detail is 1.5 M triangles → full detail only within 120 m
 //   ST06 the Nile mirror re-renders palms, reeds and village (≈1.2 M triangles) → large silhouettes only
+// round 15 · the desktop budget while driving (~1 M triangles, < 400 draw calls a frame): ST01's carpet within 32 m, thinned
+// (it drew 5.2 M triangles at the station), its 0.25 m detail patch at 0.5 m (590k), small things kept out of the water mirror;
+// a hero camera (static) still draws everything
 const CUTS = mobile ? { ST01: { carpetNear: 8, carpetFar: 30, carpetCap: 0.3, detailStep: 2, noFoliageShadows: true }, ST03: { noFoliageShadows: true, lod0Radius: 120 },
-  ST06: { reflectMinRadius: 12 } } : {};
+  ST06: { reflectMinRadius: 12 } } : qs.has('cam') ? {} : Object.fromEntries(['ST01', 'ST02', 'ST03', 'ST04', 'ST05', 'ST06', 'ST07'].map((id) => [id, {
+    carpetNear: 8, carpetFar: 32, carpetCap: 0.22, noCarpetShadows: true, reflectMinRadius: 3, ...(id === 'ST01' ? { detailStep: 2 } : {}) }]));
 const world = await new World(scene, renderer, { csm, mobile, cuts: CUTS }).init(sky.meta.emission_by_phase);
-const water = new Water(scene, renderer, world, { scale: Q.reflect });
+const water = new Water(scene, renderer, world, { scale: Q.reflect });   // (Q.reflect: 0.4 of the drawing buffer on desktop)
 world.camera = camera;
 await world.warmGrounds(camera);
 // the intro is the loader: the landing and the overview start streaming now, under the title, while the
@@ -63,7 +67,7 @@ await world.warmGrounds(camera);
 if (!qs.has('cam') && introMode(qs) !== 'off') world.update(b2t((await json(new URL('./intro/timeline.json', import.meta.url))).land.at));
 const roadside = new Roadside(scene, world.land, world, world.scrubProtos, { mobile });
 const rangeVeg = new RangeVeg(scene, world.land, world, { mobile });                // round 11: the ranges' regional cover
-const meadow = mobile || qs.has('nomeadow') ? null : new Meadow(scene, world.land, world, world.grassProtos);   // round 14: grass along the roads and slopes (desktop)
+const meadow = mobile || qs.has('nomeadow') ? null : new Meadow(scene, world.land, world, world.grassProtos, { radius: 44, cap: 5000 });   // round 14: grass along the roads and slopes (desktop)
 // their shaders now (with the scene's lights), not on the frame a first tree or rock appears (a phone stalled ~60-180 ms)
 try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
@@ -241,8 +245,34 @@ if (!intro) overlay?.classList.add('is-plain');
 /* loop */
 let lastSig = '', lastStream = 0, frames = 0, tAcc = 0, cpuAcc = 0, fps = 0, settled = 0;
 const clock = new T.Timer();
+/* Round 15 · the power budget. The page rendered on every animation frame: 120 times a second on a ProMotion panel,
+   saturating the GPU. Now
+   · a frame cap: 60 fps, or 30 in battery saver (automatic on battery where the Battery API says so; ?saver forces it,
+     ?fps=N sets the cap; key P toggles)
+   · no rendering while the tab is hidden or the window is not focused (?nopause keeps it running)
+   · dynamic resolution: the scene's render scale (0.6-1.0 of the 1.0-1.25 pixel ratio) follows the GPU time, aiming at
+     ~9 ms a frame (60 fps) or ~14 ms (30 fps), so a slower GPU drops pixels, not frames */
+const POWER = { cap: +(qs.get('fps') || 60), saver: qs.has('saver'), last: -1e9, scale: 1, tune: 0, paused: false };
+const capNow = () => (POWER.saver ? Math.min(30, POWER.cap) : POWER.cap);
+navigator.getBattery?.().then((b) => { const f = () => { if (!qs.has('saver') && !qs.has('fps')) POWER.saver = !b.charging; }; f(); b.addEventListener('chargingchange', f); }).catch(() => {});
+addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat) POWER.saver = !POWER.saver; });
+const pauseCheck = () => { const p = !qs.has('nopause') && (document.hidden || POWER.blurred); if (p === POWER.paused) return; POWER.paused = p; if (!p) { clock.reset?.(); POWER.resume = true; } };
+document.addEventListener('visibilitychange', pauseCheck);
+addEventListener('blur', () => { POWER.blurred = true; pauseCheck(); }); addEventListener('focus', () => { POWER.blurred = false; pauseCheck(); });
+function tuneResolution(dt) {
+  if ((POWER.tune += dt) < 1) return; POWER.tune = 0;
+  const g = R.gpuMs(), want = POWER.saver ? 14 : 9; if (g == null) return;
+  const s = g > want * 1.15 ? POWER.scale - 0.07 : g < want * 0.7 ? POWER.scale + 0.04 : POWER.scale;
+  const n = Math.min(1, Math.max(0.6, +s.toFixed(2))); if (n !== POWER.scale && !qs.has('fixres')) { POWER.scale = n; R.setScale(n); }
+}
+window.__drive.power = POWER;
 renderer.setAnimationLoop(async (t) => {
+  if (POWER.paused) return;
+  if (t - POWER.last < 1000 / capNow() - 2) return;                     // the frame cap
+  POWER.last = t;
   clock.update(t); let dt = clock.getDelta(); const c0 = performance.now(); frameDt = dt;
+  if (POWER.resume) { dt = Math.min(dt, 1 / 30); POWER.resume = false; }   // back from a pause: no jump
+  tuneResolution(dt);
   const PT = PROF ? { t0: c0 } : null, mark = PROF ? (k) => { const n = performance.now(); PT[k] = +(n - (PT.last ?? c0)).toFixed(1); PT.last = n; } : () => {};
   if (intro?.manual && !intro.done) dt = intro.takeStep();            // frame-exact capture
   if (t - lastStream > 400) {
@@ -304,7 +334,7 @@ renderer.setAnimationLoop(async (t) => {
     window.__drive.stats = { fps, cpuMs: cpuAcc / frames, gpuMs: R.gpuMs(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
       stations: world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + ':L' + e.level).join(' ') };
-    if (qs.has('stats') || !hud.dataset.quiet) hud.textContent = `${world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + '·L' + e.level).join('  ')}   ${fps.toFixed(0)} fps   ${look ? `${look.A.slice(2)}${look.t > 0.01 ? '→' + look.B.slice(2) + ' ' + look.t : ''} ` : ''}${sky.meta.phases[phase]?.name ?? ''}${world.errors.length ? '  ⚠ ' + world.errors.at(-1) : ''}`;
+    if (qs.has('stats') || !hud.dataset.quiet) hud.textContent = `${world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + '·L' + e.level).join('  ')}   ${fps.toFixed(0)} fps${POWER.saver ? ' (saver)' : ''} ×${POWER.scale.toFixed(2)}   ${look ? `${look.A.slice(2)}${look.t > 0.01 ? '→' + look.B.slice(2) + ' ' + look.t : ''} ` : ''}${sky.meta.phases[phase]?.name ?? ''}${world.errors.length ? '  ⚠ ' + world.errors.at(-1) : ''}`;
     frames = 0; tAcc = 0; cpuAcc = 0;
   }
 });

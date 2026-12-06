@@ -258,13 +258,13 @@ function rockMaterial(tex) {
 export class Roadside {
   constructor(scene, land, world, protos, { mobile }) {
     Object.assign(this, { scene, land, world, mobile });
-    this.cells = new Map(); this.R = mobile ? 220 : 340;
+    this.cells = new Map(); this.R = mobile ? 220 : 240;
     this.rocks = [0, 1, 2].map((k) => { const im = new T.InstancedMesh(rockGeometry(k + 1), rockMaterial(world.terrainTex), 1500);
       im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'roadside rocks'; world.prep(im.material); scene.add(im); return im; });
     this.scrub = [];
     for (const src of protos) {
       const meshes = src.isMesh ? [src] : src.children.filter((o) => o.isMesh);
-      const parts = meshes.map((m) => { const im = new T.InstancedMesh(m.geometry, m.material, mobile ? 2500 : 5000); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.name = 'roadside scrub'; scene.add(im); return im; });
+      const parts = meshes.map((m) => { const im = new T.InstancedMesh(m.geometry, m.material, mobile ? 2500 : 3000); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.name = 'roadside scrub'; scene.add(im); return im; });
       for (const q of parts.slice(1)) q.instanceMatrix = parts[0].instanceMatrix;
       this.scrub.push(parts);
     }
@@ -319,7 +319,7 @@ export class Roadside {
     if (this.last && Math.hypot(fx - this.last[0], fy - this.last[1]) < 24) return;
     this.last = [fx, fy];
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0);
-    const n = { rock: [0, 0, 0], scrub: this.scrub.map(() => 0) }, cap = { rock: 1500, scrub: this.mobile ? 2500 : 5000 };
+    const n = { rock: [0, 0, 0], scrub: this.scrub.map(() => 0) }, cap = { rock: 1500, scrub: this.mobile ? 2500 : 3000 };
     let budget = 4;
     const R = this.R, c0x = Math.floor((fx - R) / 64), c1x = Math.floor((fx + R) / 64), c0y = Math.floor((fy - R) / 64), c1y = Math.floor((fy + R) / 64);
     for (let cx = c0x; cx <= c1x; cx++) for (let cy = c0y; cy <= c1y; cy++) {
@@ -388,23 +388,23 @@ const VEG = {   // per region: [kind, density per candidate, colours (linear), h
 export class RangeVeg {
   constructor(scene, land, world, { mobile }) {
     Object.assign(this, { scene, land, world, mobile });
-    this.R = mobile ? 420 : 760; this.cells = new Map(); this.last = null;
+    this.R = mobile ? 420 : 520; this.cells = new Map(); this.last = null;            // round 15: 760 → 520 m on desktop
     const cap = mobile ? 0.4 : 1, mk = (geo, n, name) => {
       const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }); m.name = 'RANGE VEG · ' + name; m.customProgramCacheKey = () => 'rangeveg';
       withAir(m); world.prep(m);
-      const im = new T.InstancedMesh(geo, m, Math.round(n * cap)); im.count = 0; im.frustumCulled = false; im.castShadow = !mobile; im.receiveShadow = true;
+      const im = new T.InstancedMesh(geo, m, Math.round(n * cap)); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true;                                   // (round 15: far, low-poly: no shadows)
       im.name = 'range ' + name; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(im.count * 3 || Math.round(n * cap) * 3), 3); scene.add(im); return im;
     };
     this.kinds = { spruce: mk(spruceGeometry(), 9000, 'spruce'), broad: mk(broadleafGeometry(3), 9000, 'broadleaf'), scrub: mk(scrubGeometry(), 7000, 'scrub') };
     // round 14: within NEAR m the card trees (veg.js) take over: real canopies with holes, needle tiers, leafy shrubs
-    this.NEAR = mobile ? 0 : 230; this.near = {};
+    this.NEAR = mobile ? 0 : 150; this.near = {};                                        // round 15: 230 → 150 m
     if (this.NEAR) {
       const leaf = leafTexture('broad', 1), frond = frondTexture(2), mkc = (geo, map, n, name, tr) => {
         const m = cardMaterial(map, name, { translucent: tr }); const own = m.onBeforeCompile; withAir(m, own); world.prep(m);
         const im = new T.InstancedMesh(geo, m, n); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.name = 'range card ' + name;
         im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); scene.add(im); return im;
       };
-      this.near = { spruce: mkc(cardSpruce(2), frond, 4500, 'spruce', 0.2), broad: mkc(cardBroadleaf(3), leaf, 3500, 'broadleaf', 0.35), scrub: mkc(cardShrub(5), leaf, 3500, 'shrub', 0.3) };
+      this.near = { spruce: mkc(cardSpruce(2, { tiers: 9 }), frond, 1800, 'spruce', 0.2), broad: mkc(cardBroadleaf(3, { cards: 52 }), leaf, 1500, 'broadleaf', 0.35), scrub: mkc(cardShrub(5, 18), leaf, 1500, 'shrub', 0.3) };
     }
   }
   /** round 15: trunk capsules for the trees within 90 m of the focus (the near card trees' trunks; far, low-poly spruces

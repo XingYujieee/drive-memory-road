@@ -286,6 +286,41 @@ function bakedAO(m) {
   };
 }
 
+/* Round 15 · distance LOD for a station's instanced trees (poplars, spruces, ginkgos, plane trees, palms: their trunks with
+   branches are 2-5k triangles a tree, the leaves another 2-3k, ~0.5 M a station at LOD0). Beyond NEAR m of the camera a tree
+   is drawn with a coarser copy: trunks clustered on a grid (~1/24 of their size), leaf cards every other one. */
+const TREE_NEAR = 70;
+function coarse(geo, cards) {
+  const idx = geo.index ? geo.index.array : Uint32Array.from({ length: geo.attributes.position.count }, (_, i) => i), out = [];
+  if (cards) { for (let t = 0; t < idx.length; t += 6) if ((t / 6) % 2 === 0) for (let k = 0; k < 6 && t + k < idx.length; k++) out.push(idx[t + k]);
+    const g = geo.clone(); g.setIndex(out); return g; }
+  geo.computeBoundingBox(); const sz = geo.boundingBox.getSize(new T.Vector3()), cell = Math.max(sz.x, sz.y, sz.z) / 24, P = geo.attributes.position, rep = new Map(), map = new Int32Array(P.count);
+  for (let i = 0; i < P.count; i++) { const k = Math.floor(P.getX(i) / cell) + ',' + Math.floor(P.getY(i) / cell) + ',' + Math.floor(P.getZ(i) / cell); let r = rep.get(k); if (r === undefined) rep.set(k, r = i); map[i] = r; }
+  for (let t = 0; t < idx.length; t += 3) { const a = map[idx[t]], b = map[idx[t + 1]], c = map[idx[t + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+  const g = geo.clone(); g.setIndex(out); return g;
+}
+function treeLods(group) {
+  const out = [];
+  group.traverse((o) => {
+    if (!o.isInstancedMesh || o.count < 6 || o.userData.lodFar) return;
+    const per = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; if (per < 500) return;
+    const cards = [].concat(o.material).some((m) => m.alphaTest > 0), far = new T.InstancedMesh(coarse(o.geometry, cards), o.material, o.count);
+    far.userData.lodFar = true; far.castShadow = o.castShadow; far.receiveShadow = o.receiveShadow; far.frustumCulled = false; far.name = o.name + ' far'; far.count = 0;
+    const all = new Float32Array(o.instanceMatrix.array), n = o.count, pos = new Float32Array(n * 3), m = new T.Matrix4();
+    for (let i = 0; i < n; i++) { m.fromArray(all, i * 16); m.premultiply(o.matrixWorld); pos[i * 3] = m.elements[12]; pos[i * 3 + 1] = m.elements[13]; pos[i * 3 + 2] = m.elements[14]; }
+    o.parent.add(far); o.frustumCulled = false; out.push({ near: o, far, all, pos, n, at: null });
+  });
+  return out;
+}
+function updateTreeLods(lods, cam) {
+  for (const L of lods) {
+    if (L.at && L.at.distanceToSquared(cam) < 15 * 15) continue; L.at = cam.clone();
+    let a = 0, b = 0; const na = L.near.instanceMatrix.array, fa = L.far.instanceMatrix.array;
+    for (let i = 0; i < L.n; i++) { const d = Math.hypot(L.pos[i * 3] - cam.x, L.pos[i * 3 + 2] - cam.z); if (d < TREE_NEAR) na.set(L.all.subarray(i * 16, i * 16 + 16), (a++) * 16); else fa.set(L.all.subarray(i * 16, i * 16 + 16), (b++) * 16); }
+    L.near.count = a; L.far.count = b; L.near.instanceMatrix.needsUpdate = true; L.far.instanceMatrix.needsUpdate = true;
+  }
+}
+
 /* Render-only carpets: one InstancedMesh per prototype, refilled from the cells near the camera. */
 class Carpet {
   constructor(meta, protos, bins, group, opts) {
@@ -556,6 +591,7 @@ export class World {
           hf.push({ x0: t.xy_local[0] + a * unit, z0: -(t.xy_local[1] + d * unit), step: unit, w, h, data: out });
         }
       }
+      if (!this.heroCarpet) { g.updateMatrixWorld(true); g.userData.treeLods = treeLods(model.scene); }      // round 15 (driving; a hero camera keeps the trees whole)
       if (lod === 0) {
         // 'distribution' scatters (grass/stone/weed/litter points) instance an empty point mesh in Blender,
         // so they do not render there; their clay stand-ins from export/ground.glb are not drawn here either.
@@ -565,7 +601,8 @@ export class World {
             ...sm.prototypes.map(async (p) => (await fetchOK(new URL('scatter/' + p.file, base))).arrayBuffer())]);
           this.classify(protos.scene, 0);
           const cg = new T.Group(); cg.name = 'carpet'; g.add(cg);
-          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : this.heroCarpet ? { near: 300, far: 600, floor: 0, cap: 1 } : { near: 28, far: 95, floor: 0, cap: 1 });      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)
+          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.heroCarpet ? { near: 300, far: 600, floor: 0, cap: 1 } : this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : { near: cut.carpetNear ?? 28, far: cut.carpetFar ?? 95, floor: 0, cap: cut.carpetCap ?? 1 });
+          if (cut.noCarpetShadows) cg.traverse((o) => { o.castShadow = false; });      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)
         }
       }
       return g;
@@ -599,6 +636,7 @@ export class World {
   }
   tick(camera) {
     const v = new T.Vector3();
+    for (const e of this.entries) if (e.group?.userData.treeLods) updateTreeLods(e.group.userData.treeLods, camera.position);
     for (const e of this.entries) {
       const c = e.group?.userData.carpet; if (!c) continue;
       v.copy(camera.position); e.group.worldToLocal(v);

@@ -95,7 +95,7 @@ function trunkCapsule(pos) {
   const top = Math.max(2.4, (y1 - y0) * 0.6);                                 // the stem to 60 % of the tree's height (a car on higher ground beside it meets it higher up)
   const lo = band(0, 0.9), hi = band(top - 1.0, top), cen = (v) => v.length ? [v.reduce((s, q) => s + q[0], 0) / v.length, v.reduce((s, q) => s + q[1], 0) / v.length] : null;
   const c0 = cen(lo), c1 = cen(hi) ?? c0; if (!c0) return null;
-  const rs = lo.map((q) => Math.hypot(q[0] - c0[0], q[1] - c0[1])).sort((a, b) => a - b), r = (rs[Math.floor(rs.length * 0.97)] || 0.2) + 0.03;   // (the widest of the trunk's base, flare included)
+  const rs = lo.map((q) => Math.hypot(q[0] - c0[0], q[1] - c0[1])).sort((a, b) => a - b), r = (rs[Math.floor(rs.length * 0.85)] || 0.2) + 0.02;   // (the trunk's base, not its root flare: wider, a car stopped short of a ginkgo)
   return [c0[0], y0 + 0.45, c0[1], c1[0], y0 + top - 0.5, c1[1], Math.max(0.12, Math.min(1.2, r))];
 }
 
@@ -122,14 +122,14 @@ for (const sid of process.argv.slice(2)) {
     const cs = components(wp, idx).filter((c) => { const z = bbox(c.pos).getSize(new T.Vector3()); return Math.max(z.x, z.y, z.z) >= 0.2; });
     if (!cs.length) return;
     const whole = merge(cs);
-    if (Math.min(S.x, S.y, S.z) > 0.08 && convexEnough(whole, B, Math.max(S.x, S.z) > 40 || roof ? 0.3 : 0.06)) return hullShape(whole, k, name);
+    if (Math.min(S.x, S.y, S.z) > 0.08 && convexEnough(whole, B, roof || /金字塔|pyramid/i.test(name) ? 0.3 : Math.max(S.x, S.y, S.z) > 8 ? 0.02 : 0.06)) return hullShape(whole, k, name);
     const rest = [], hanging = /经幡|麻绳|彩旗|flag/i.test(name);
     for (const c of cs) { const b = bbox(c.pos), z = b.getSize(new T.Vector3()), big = Math.max(z.x, z.y, z.z);
       if (hanging && Math.min(z.x, z.y, z.z) < 0.15) continue;                                          // prayer flags and their rope: a car goes through (their posts stop it)
       if (Math.min(z.x, z.y, z.z) < 0.06 && !roof) { rest.push(c); continue; }                         // flat panels: the mesh
       if (big < 4 && (roof || big < 1 || convexEnough(c, b))) { small.push([c, k, name]); continue; }         // small parts: per node (below); a frame with an opening is not one
       if (big < 4) { rest.push(c); continue; }
-      if (roof || convexEnough(c, b, big > 40 ? 0.3 : 0.06)) hullShape(c, k, name); else rest.push(c); }   // a roof sheet is open: its hull is the roof's solid wedge
+      if (roof || convexEnough(c, b, /金字塔|pyramid/i.test(name) ? 0.3 : big > 8 ? 0.02 : 0.06)) hullShape(c, k, name); else rest.push(c); }   // (a big hull bridges grooves: a car stopped in mid-air beside a yardang)   // a roof sheet is open: its hull is the roof's solid wedge
     if (rest.length) meshShape(merge(rest), k, name, 0.05);
   };
   const geomCache = new Map();

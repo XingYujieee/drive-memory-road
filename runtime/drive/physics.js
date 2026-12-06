@@ -109,9 +109,23 @@ export async function createPhysics() {
       for (let iz = 0; iz < J.n; iz++) fill((i) => J.data[i * J.n + iz], (i, v) => { if (!J.ok[i * J.n + iz]) { J.data[i * J.n + iz] = v; J.ok[i * J.n + iz] = 2; } }, (i) => J.ok[i * J.n + iz] > 0, J.n);
       const body = world.createRigidBody(R.RigidBodyDesc.fixed());
       names.set(world.createCollider(R.ColliderDesc.heightfield(J.n - 1, J.n - 1, J.data, { x: this.size, y: 1, z: this.size }, R.HeightFieldFlags.FIX_INTERNAL_EDGES).setTranslation(J.cx, 0, J.cz).setFriction(0.9).setCollisionGroups(GRP.ground), body).handle, 'ground (drawn)');
+      const next = { body, cx: J.cx, cz: J.cz, n: J.n, data: J.data };
+      // the ground drawn under the car can change between two patches (a station switched LOD, a tile streamed in): if the
+      // new one is higher under the car, lift the car by the difference, or it starts inside the ground and stops dead
+      // (a 'phantom' stop at 24 m/s on ST01 → ST04, round 15) or drops through it
+      if (this.patch) { const t = chassis.translation(); let lift = 0, below = Infinity;
+        for (const [dx, dz] of [[0, 0], [2.3, 1.1], [2.3, -1.1], [-2.3, 1.1], [-2.3, -1.1]]) { const a = this.sample(next, t.x + dx, t.z + dz), b = this.sample(this.patch, t.x + dx, t.z + dz);
+          if (a !== null && b !== null) { lift = Math.max(lift, a - b); below = Math.min(below, t.y - b); } }
+        if (lift > 0.02 && below < 2.5) chassis.setTranslation({ x: t.x, y: t.y + lift + 0.02, z: t.z }, true); }
       if (this.patch) world.removeRigidBody(this.patch.body);
-      this.patch = { body, cx: J.cx, cz: J.cz }; this.job = null;
+      this.patch = next; this.job = null;
       return true;
+    },
+    /** a patch's height at (x, z), bilinear over its samples (as built: column ix along x, row iz along z); null outside */
+    sample(P, x, z) {
+      const h0 = this.size / 2, fx = (x - P.cx + h0) / this.step, fz = (z - P.cz + h0) / this.step; if (fx < 0 || fz < 0 || fx > P.n - 1 || fz > P.n - 1) return null;
+      const i = Math.min(P.n - 2, Math.floor(fx)), j = Math.min(P.n - 2, Math.floor(fz)), u = fx - i, v = fz - j, d = P.data, n = P.n;
+      return (d[i * n + j] * (1 - u) + d[(i + 1) * n + j] * u) * (1 - v) + (d[i * n + j + 1] * (1 - u) + d[(i + 1) * n + j + 1] * u) * v;
     },
     /** keep a patch around (x, z), moving with velocity (vx, vz): start the next one well before the car leaves this one */
     update(x, z, vx = 0, vz = 0, budget = 3) {

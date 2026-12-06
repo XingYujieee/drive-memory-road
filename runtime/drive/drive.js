@@ -96,11 +96,13 @@ export class Driver {
     const now = performance.now();
     if (!this.lastMove || p.distanceTo(this.lastMove.p) > 3) this.lastMove = { p: p.clone(), t: now };
     else if (now - this.lastMove.t > 3000) { P.i = P.pts.length; this.lastMove = null; }
-    while (P.i < P.pts.length - 1 && P.pts[P.i].distanceTo(p) < 14) P.i++;
-    if (P.i >= P.pts.length - 1 || P.pts[P.pts.length - 1].distanceTo(p) < 12) {
+    // (horizontal: in a station's core the surveyed line can run metres above the ground drawn there, ST03 → ST04)
+    const hd = (a) => Math.hypot(a.x - p.x, a.z - p.z);
+    while (P.i < P.pts.length - 1 && hd(P.pts[P.i]) < 14) P.i++;
+    if (P.i >= P.pts.length - 1 || hd(P.pts[P.pts.length - 1]) < 12) {
       this.leg = (this.leg + 1) % this.tour.length; const l = this.tour[this.leg];
       const r = this.routes.find((x) => x.id === l.id); this.path = { pts: l.rev ? [...r.pts].reverse() : r.pts, i: 1, id: r.id };
-      if (this.path.pts[0].distanceTo(p) > 40 || !this.lastMove) this.start(l.id, l.rev);
+      if (hd(this.path.pts[0]) > 40 || !this.lastMove) this.start(l.id, l.rev);
       this.lastMove = null;
       return;
     }

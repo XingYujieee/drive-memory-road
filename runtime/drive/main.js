@@ -24,6 +24,7 @@ import { Roadside, RangeVeg } from './land.js';
 import { Memories } from './memories.js';
 import { Rooms, REGION, setSkyTable } from './rooms.js';
 import { Intro, patchIntro, introMode } from './intro.js';
+import { lookOf } from './look.js';
 
 const qs = new URLSearchParams(location.search);
 const mobile = qs.get('q') ? qs.get('q') === 'low' : matchMedia('(pointer: coarse)').matches;
@@ -142,7 +143,7 @@ async function applyPhase(ix, at, { region = false, air = true } = {}) {
   phase = tp < 0.5 ? pa : pb;
   look = { A: region ? look.A : r.A, B: region ? look.B : r.B, t: +t.toFixed(2), phases: [pa, pb, +tp.toFixed(2)], dest, road: r.road?.route ?? null };
   // phases.json exposures already include the global grade offset
-  R.setGrade(lerp(P[pa].grade.exposure, P[pb].grade.exposure, tp) + lerp(A.ev, B.ev, t), 'global', lerp3(A.wb, B.wb, t), lerp(A.sat, B.sat, t));
+  R.setGrade(lerp(P[pa].grade.exposure, P[pb].grade.exposure, tp) + lerp(A.ev, B.ev, t), 'global', lerp3(A.wb, B.wb, t), lerp(A.sat, B.sat, t), lookOf(pa, pb, tp));
 }
 
 function resize() {

@@ -48,16 +48,17 @@ vec2 eqUV(vec3 d){ return vec2(0.5 + atan(-d.y, d.x) * 0.15915494, 0.5 + asin(cl
 export const SKY = /* glsl */`
 uniform sampler2D skyCam, skyNish, skyCamB, skyNishB; uniform float skyMix;   // camera sky without the cloud layer; raw Nishita colour; a second phase mixed in by skyMix (round 9)
 uniform vec3 cSunDir, cSunCol, cFloor, sunDir, sunDiscCol; uniform float cStrength, cOn, beijing, sunDiscCos;
+uniform vec4 skyLk, skyLk2; uniform vec3 skyZen, skyHor, skySunC;        // round 14 (look.js): (blend, zenith luminance, horizon exponent, sun warmth); chroma at the zenith, horizon, toward the sun
 ${EQ}
 vec3 cloudLayer(vec3 d, vec3 clear, out float density){
   float zc = d.z + 0.15;                                      // round 7: no streaks at the horizon
   vec3 cu = vec3(d.x / zc, d.y / zc, 0.0) * 1.5;
-  float cuD = clamp((bNoise3(cu, 0.6, 5, 0.55) - 0.50) / 0.10, 0.0, 1.0);
+  float cuD = clamp((bNoise3(cu, 0.6, 5, 0.55) - 0.50 - skyLk2.y) / 0.10, 0.0, 1.0);        // round 14: skyLk2.y thins the cover (look.js)
   float shD = clamp((bNoise3(cu + cSunDir * 0.35, 0.6, 5, 0.55) - 0.46) / 0.16, 0.0, 1.0);
   vec3 ci = vec3(d.x / zc, d.y / zc, 0.0) * 8.0 * vec3(0.55, 1.5, 1.0);
   float cr = cos(2.0943951), sr = sin(2.0943951);
   ci = vec3(cr * ci.x - sr * ci.y, sr * ci.x + cr * ci.y, ci.z);
-  float ciD = clamp((bNoise3(ci, 0.35, 3, 0.6) - 0.55) / 0.2, 0.0, 1.0) * 0.30;
+  float ciD = clamp((bNoise3(ci, 0.35, 3, 0.6) - 0.55 - skyLk2.y * 0.5) / 0.2, 0.0, 1.0) * 0.30;
   float cov = 1.0 - (1.0 - cuD) * (1.0 - ciD);
   density = cov * smoothstep(0.02, 0.12, d.z) * cOn;
   vec3 nish = mix(texture(skyNish, eqUV(d)).rgb, texture(skyNishB, eqUV(d)).rgb, skyMix);
@@ -70,6 +71,11 @@ vec3 cloudLayer(vec3 d, vec3 clear, out float density){
 }
 vec3 skyRadiance(vec3 d){
   vec3 clear = mix(texture(skyCam, eqUV(d)).rgb, texture(skyCamB, eqUV(d)).rgb, skyMix);
+  if (skyLk.x > 0.0) {   // round 14: the clear sky's brightness as rendered, its colour from the phase's gradient (a clean, saturated sky)
+    float l = dot(clear, vec3(0.2126, 0.7152, 0.0722)), f = pow(1.0 - clamp(d.z, 0.0, 1.0), skyLk.z);
+    vec3 ch = mix(skyZen, skyHor, f); ch = mix(ch, skySunC, pow(max(dot(d, sunDir), 0.0), 5.0) * skyLk.w * (0.4 + 0.6 * f));
+    clear = mix(clear, ch * l * mix(skyLk.y, 1.0, f) * skyLk2.x, skyLk.x);               // skyLk2.x: the sky's brightness against the land
+  }
   float dens; vec3 cl = cloudLayer(d, clear, dens);
   vec3 c = mix(clear, cl, dens);
   if (beijing > 0.0) {
@@ -85,7 +91,7 @@ vec3 skyRadiance(vec3 d){
 // so warm light scatters more), anisotropy g, single scattering of sun + sky. Returns
 // (transmittance, in-scattered radiance) for the segment from the camera to world point p.
 export const AIR = /* glsl */`
-uniform float fExt, fH, fG, fScale, fSunK, fAmbK; uniform vec3 fTint, fAlbedo, fSunCol, fAmb, fBoxMin, fBoxMax, fSunDir;
+uniform float fExt, fH, fG, fScale, fSunK, fAmbK, fNear; uniform vec3 fTint, fAlbedo, fSunCol, fAmb, fBoxMin, fBoxMax, fSunDir;
 float fDepth(float z0, float dz, float len){                      // integral of exp(-z/H) ds along the segment
   float k = dz / max(len, 1e-3);
   if (abs(k) < 1e-4) return len * exp(-z0 / fH);
@@ -102,6 +108,7 @@ void airSegmentV(vec3 cam, vec3 p, float sunVis, out vec3 T, out vec3 L){
   float tin = max(max(min(t0.x, t1.x), min(t0.y, t1.y)), max(min(t0.z, t1.z), 0.0));
   float tout = min(min(max(t0.x, t1.x), max(t0.y, t1.y)), min(max(t0.z, t1.z), len));
   T = vec3(1.0); L = vec3(0.0); gAirSat = fAmb * fAmbK * fTint;
+  tin = max(tin, min(fNear, tout));                              // round 14: clear air for the first fNear metres (haze only in the distance)
   if (tout <= tin) return;
   vec3 a = cam + d * tin; float seg = tout - tin;
   float tau = fExt * fScale * fDepth(a.z, d.z * seg, seg);

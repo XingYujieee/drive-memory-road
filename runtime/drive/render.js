@@ -23,13 +23,14 @@ export async function createRenderer(canvas, { mobile }) {
   // round 11: a pass between the scene and the grade (the intro's volumetric clouds): post(renderer, target) draws
   // into its own half-resolution target, composited here as scene x transmittance + in-scattered light
   const U = { src: { value: target.texture }, lut: { value: luts.global.tex }, exposure: { value: 0 }, lutN: { value: meta.size },
-              dither: { value: 1 }, wb: { value: new T.Vector3(1, 1, 1) }, sat: { value: 1 }, tPost: { value: null }, postOn: { value: 0 } };
+              dither: { value: 1 }, wb: { value: new T.Vector3(1, 1, 1) }, sat: { value: 1 }, tPost: { value: null }, postOn: { value: 0 },
+              gCon: { value: 0 }, gBlk: { value: 0 }, gSh: { value: new T.Vector3(1, 1, 1) }, gHi: { value: new T.Vector3(1, 1, 1) }, gVig: { value: 0 } };
   const grade = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     uniforms: U, depthTest: false, depthWrite: false, glslVersion: T.GLSL3,
     vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */`
       precision highp float; precision highp sampler3D;
-      uniform sampler2D src, tPost; uniform sampler3D lut; uniform float exposure, lutN, dither, sat, postOn; uniform vec3 wb; in vec2 vUv; out vec4 outColor;
+      uniform sampler2D src, tPost; uniform sampler3D lut; uniform float exposure, lutN, dither, sat, postOn, gCon, gBlk, gVig; uniform vec3 wb, gSh, gHi; in vec2 vUv; out vec4 outColor;
       void main(){
         vec3 c = max(texture(src, vUv).rgb, 0.0);
         if (postOn > 0.5) { vec4 p = texture(tPost, vUv); c = c * p.a + p.rgb; }
@@ -38,6 +39,11 @@ export async function createRenderer(canvas, { mobile }) {
         c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat), 0.0);
         vec3 x = clamp((log2(max(c, vec3(exp2(${lo.toFixed(5)})))) - ${lo.toFixed(5)}) / ${(hi - lo).toFixed(5)}, 0.0, 1.0);
         vec3 o = texture(lut, x * ((lutN - 1.0) / lutN) + 0.5 / lutN).rgb;
+        // round 14 (look.js): the photographic grade after the view transform: black point, S-curve, split toning, vignette
+        o = clamp((o - gBlk) / (1.0 - gBlk), 0.0, 1.0);
+        o = mix(o, o * o * (3.0 - 2.0 * o), gCon);
+        o *= mix(gSh, gHi, smoothstep(0.08, 0.7, dot(o, vec3(0.2126, 0.7152, 0.0722))));
+        { vec2 v = vUv - 0.5; o *= 1.0 - gVig * smoothstep(0.15, 1.0, dot(v, v) * 2.0); }
         // 8-bit output: a little triangular dither so smooth skies do not band
         float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) + fract(sin(dot(gl_FragCoord.xy, vec2(39.3468, 11.135))) * 24634.6345) - 1.0;
         outColor = vec4(o + n * dither / 255.0, 1.0);
@@ -76,7 +82,8 @@ export async function createRenderer(canvas, { mobile }) {
     },
     setScale(s) { scale = s; const d = renderer.getDrawingBufferSize(new T.Vector2()); target.setSize(Math.round(d.x * s), Math.round(d.y * s)); },
     /** exposure: Blender view exposure (phase exposure + grade offset); lut: 'global' | 'sealed_04' */
-    setGrade(exposure, lut = 'global', wb = [1, 1, 1], sat = 1) { U.exposure.value = exposure; U.lut.value = luts[lut].tex; U.wb.value.set(...wb); U.sat.value = sat; },
+    setGrade(exposure, lut = 'global', wb = [1, 1, 1], sat = 1, look = null) { U.exposure.value = exposure; U.lut.value = luts[lut].tex; U.wb.value.set(...wb); U.sat.value = sat * (look?.gsat ?? 1);
+      U.gCon.value = look?.con ?? 0; U.gBlk.value = look?.blk ?? 0; U.gSh.value.fromArray(look?.sh ?? [1, 1, 1]); U.gHi.value.fromArray(look?.hi ?? [1, 1, 1]); U.gVig.value = look?.vig ?? 0; },
     render(scene, camera) {
       timer.begin();
       renderer.setRenderTarget(target); renderer.render(scene, camera);

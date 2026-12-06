@@ -7,10 +7,11 @@
 import * as T from 'three';
 import { NOISE, SKY, AIR } from './glsl.js';
 import { json, loadRGBE, floatTexture, b2t } from './util.js';
+import { lookOf } from './look.js';
 
 const ENV = new URL('./env/', import.meta.url);
 export const AIRU = {
-  fExt: { value: 0.0009 }, fH: { value: 95 }, fG: { value: 0.7 }, fScale: { value: 1 }, fSunK: { value: 2.75 }, fAmbK: { value: 1 }, fTint: { value: new T.Vector3(1, 1, 1) }, fAlbedo: { value: new T.Vector3(1, 0.86, 0.72) },
+  fNear: { value: 0 }, fExt: { value: 0.0009 }, fH: { value: 95 }, fG: { value: 0.7 }, fScale: { value: 1 }, fSunK: { value: 2.75 }, fAmbK: { value: 1 }, fTint: { value: new T.Vector3(1, 1, 1) }, fAlbedo: { value: new T.Vector3(1, 0.86, 0.72) },
   fSunCol: { value: new T.Vector3() }, fAmb: { value: new T.Vector3() }, fSunDir: { value: new T.Vector3(0, 0, 1) },
   fBoxMin: { value: new T.Vector3(-1775, -1350, -10) }, fBoxMax: { value: new T.Vector3(1775, 1350, 840) },
   // round 9: room haze and pass fog banks (glsl.js)
@@ -25,6 +26,7 @@ export const SKYU = {
   skyCam: { value: null }, skyNish: { value: null }, skyCamB: { value: null }, skyNishB: { value: null }, skyMix: { value: 0 }, cSunDir: { value: new T.Vector3(0, 0, 1) }, cSunCol: { value: new T.Vector3(1, 1, 1) },
   cFloor: { value: new T.Vector3() }, cStrength: { value: 0 }, cOn: { value: 1 }, beijing: { value: 0 },
   sunDir: { value: new T.Vector3(0, 0, 1) }, sunDiscCol: { value: new T.Vector3() }, sunDiscCos: { value: 2 },
+  skyLk: { value: new T.Vector4(0, 1, 3, 0) }, skyLk2: { value: new T.Vector4(1, 0, 0, 0) }, skyZen: { value: new T.Vector3(1, 1, 1) }, skyHor: { value: new T.Vector3(1, 1, 1) }, skySunC: { value: new T.Vector3(1, 1, 1) },
 };
 
 /** Replace three's fog with the Blender volume (call before anything compiles; needs scene.fog set). */
@@ -176,16 +178,18 @@ export async function createSky(renderer, scene) {
   function setUniforms(A, B, t, { beijing = 0, fogScale = 1, fogTint = [1, 1, 1], fogExt = 1, clouds = 1 } = {}) {
     last = [A, B, t, { beijing, fogScale, fogTint, fogExt, clouds }];
     const pa = A.p, pb = B.p, ka = keyOf(pa), kb = keyOf(pb);
+    const lk = lookOf(A.ix, B.ix, t);                              // round 14: the phase look (look.js)
+    SKYU.skyLk.value.set(lk.sky, lk.zl, lk.hexp, lk.sunw); SKYU.skyLk2.value.set(lk.lum, lk.cov, 0, 0); SKYU.skyZen.value.fromArray(lk.zen); SKYU.skyHor.value.fromArray(lk.hor); SKYU.skySunC.value.fromArray(lk.sun); AIRU.fNear.value = lk.near;
     SKYU.skyCam.value = A.tCam; SKYU.skyNish.value = A.tNish; SKYU.skyCamB.value = B.tCam; SKYU.skyNishB.value = B.tNish; SKYU.skyMix.value = t;
     SKYU.sunDir.value.fromArray(lerp3(pa.sun.dir, pb.sun.dir, t)).normalize();
     const disc = (pa.sun.disc ? 1 - t : 0) + (pb.sun.disc ? t : 0);
     SKYU.sunDiscCos.value = disc > 0 ? Math.cos((pa.sun.disc ? pa : pb).sun.disc_deg * Math.PI / 360) : 2;
     SKYU.sunDiscCol.value.fromArray((pa.sun.disc ? pa : pb).sun.colour).multiplyScalar((pa.sun.disc ? pa : pb).sun.energy * 60 * disc);
     SKYU.cSunDir.value.fromArray(lerp3(pa.cloud.sun_dir, pb.cloud.sun_dir, t)).normalize(); SKYU.cSunCol.value.fromArray(lerp3(pa.cloud.sun_colour, pb.cloud.sun_colour, t));
-    SKYU.cStrength.value = lerp(pa.cloud.strength, pb.cloud.strength, t) * clouds; SKYU.cFloor.value.fromArray(lerp3(pa.cloud.floor, pb.cloud.floor, t));
+    SKYU.cStrength.value = lerp(pa.cloud.strength, pb.cloud.strength, t) * clouds * lk.clouds; SKYU.cFloor.value.fromArray(lerp3(pa.cloud.floor, pb.cloud.floor, t));
     SKYU.beijing.value = beijing;
     sun.dir.fromArray(lerp3(ka.dir, kb.dir, t)).normalize(); sun.col.setRGB(...lerp3(ka.colour, kb.colour, t)); sun.energy = lerp(ka.energy, kb.energy, t);
-    AIRU.fExt.value = lerp(pa.fog.extinction, pb.fog.extinction, t) * fogExt; AIRU.fH.value = pa.fog.scale_height_m; AIRU.fG.value = lerp(pa.fog.anisotropy, pb.fog.anisotropy, t);
+    AIRU.fExt.value = lerp(pa.fog.extinction, pb.fog.extinction, t) * fogExt * lk.ext; AIRU.fH.value = pa.fog.scale_height_m; AIRU.fG.value = lerp(pa.fog.anisotropy, pb.fog.anisotropy, t);
     // the region's haze: its colour on the scattered light (normalised to keep brightness), a little on the extinction
     { const m = (fogTint[0] + fogTint[1] + fogTint[2]) / 3; AIRU.fTint.value.set(fogTint[0] / m, fogTint[1] / m, fogTint[2] / m); }
     AIRU.fAlbedo.value.fromArray(lerp3(pa.fog.albedo, pb.fog.albedo, t)).multiply(new T.Vector3(...fogTint)); AIRU.fScale.value = fogScale;

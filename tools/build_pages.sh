@@ -12,9 +12,13 @@ mkdir -p "$OUT"
 rsync -a --delete --exclude '.git' --exclude '.DS_Store' --exclude '.*-*' \
   "$SRC/runtime" "$SRC/export" "$SRC/world_manifest.json" "$OUT/"
 touch "$OUT/.nojekyll"
+# round 15: the redirect keeps the query and hash (?intro=full, ?weather=afterrain …); the meta refresh is only the
+# no-script fallback (it dropped them)
 cat > "$OUT/index.html" <<'H'
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drive · 一条穿过记忆的路</title><meta http-equiv="refresh" content="0; url=runtime/drive/">
+<title>Drive · 一条穿过记忆的路</title>
+<script>location.replace('runtime/drive/' + location.search + location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0; url=runtime/drive/"></noscript>
 <a href="runtime/drive/">Drive · 开车 →</a>
 H
 du -sh "$OUT"

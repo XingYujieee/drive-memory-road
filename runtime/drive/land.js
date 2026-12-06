@@ -116,6 +116,14 @@ export class Land {
   }
   /** the drawn / simulated terrain height at Blender world (x, y), given the exported height h */
   adjust(x, y, h) { return this.ground(x, y, h) + this.range(x, y); }
+  /** round 15: the road bed in a station's detail patch (the fine grid around its core, drawn from the exported heights,
+      which adjust() never sees): outside the road core only, the ~1:1 bank of kept ground. A dune in ST02's patch stood
+      27 m over the road to ST03 and the car met a wall of sand (it used to drive on an invisible ribbon through it) */
+  bed(x, y, z) {
+    const out = this.outside(x, y); if (out < 0.002) return z;
+    const r = this.road(x, y), dz = Math.abs(r.z - 0.15 - z), steep = 1 - sm(10, 10 + Math.max(8, dz), r.d);
+    return z + (r.z - 0.15 - z) * Math.min(1, out * 2) * steep;
+  }
   ground(x, y, h) {
     const free = this.free(x, y), out = this.outside(x, y); if (free < 0.002 && out < 0.002) return h;
     const r = this.road(x, y); if (free < 0.002 && r.d > 10 && r.d > 10 + Math.abs(r.z - h) + 8) return h;
@@ -130,7 +138,9 @@ export class Land {
     // in the kept ground around a station's objects the bank is ~1:1 (a cut-off there stood as a 50 m vertical
     // slab where the stage-1 mountain road into ST03 runs above its valley floor, survey #34, rounds 8-9)
     const dz = Math.abs(r.z - 0.15 - z), wide = 1 - sm(4, 4 + Math.max(14, 2.5 * dz), r.d), steep = 1 - sm(10, 10 + Math.max(8, dz), r.d);
-    const bed = out * (steep + (wide - steep) * sm(0, 1, free));      // kept ground: a ~1:1 bank, never a wall
+    // (round 15: the whole bed from half-way up the core's ramp, where the ribbon starts (roadGeometry: outside >= 0.5);
+    // with out alone the ground came up to the road only at the core's edge and the ribbon's first metres hung in the air)
+    const bed = Math.min(1, out * 2) * (steep + (wide - steep) * sm(0, 1, free));      // kept ground: a ~1:1 bank, never a wall
     return z + (r.z - 0.15 - z) * bed;
   }
 }

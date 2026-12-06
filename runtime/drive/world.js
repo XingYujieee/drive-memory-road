@@ -546,14 +546,19 @@ export class World {
       const hf = []; g.userData.terrain = hf;                       // heightfields for the physics (station-local three)
       if (detail) {
         const { data } = await decodePNG(new URL(detail.file, base)), [w, h] = detail.shape_xy;
-        { const d = new Float32Array(w * h), [lo, hi] = detail.z_range_m; for (let i = 0; i < w * h; i++) d[i] = lo + (hi - lo) * data[i] / 65535;
+        const d = new Float32Array(w * h);
+        { const [lo, hi] = detail.z_range_m; let t0 = performance.now();
+          for (let iy = 0; iy < h; iy++) {                                         // rows north to south; the road bed outside the core (land.bed)
+            const ly = detail.xy_local[1] + (h - 1 - iy) * detail.step_m + oy;
+            for (let ix = 0; ix < w; ix++) { const i = iy * w + ix; d[i] = this.land.bed(detail.xy_local[0] + ix * detail.step_m + ox, ly, lo + (hi - lo) * data[i] / 65535); }
+            if (performance.now() - t0 > 4) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); } }
           hf.push({ x0: detail.xy_local[0], z0: -detail.xy_local[1] - (h - 1) * detail.step_m, step: detail.step_m, w, h, data: d }); }
         const k = cut.detailStep ?? 1, sw = Math.floor((w - 1) / k), sh = Math.floor((h - 1) / k);   // phones: coarser grid
         // round 11: built straight into typed arrays (positions, normals from the heights, index), in slices of ~4 ms;
         // the generic plane + rotate + translate + computeVertexNormals took 50-80 ms in one task (ST01's 0.25 m patch)
         const [lo, hi] = detail.z_range_m, st = k * detail.step_m, x0 = detail.xy_local[0], z0 = -detail.xy_local[1] - (h - 1) * detail.step_m;
         const nv = (sw + 1) * (sh + 1), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(sw * sh * 6);
-        const Hd = (ix, iy) => lo + (hi - lo) * data[Math.min(sh, Math.max(0, iy)) * k * w + Math.min(sw, Math.max(0, ix)) * k] / 65535;
+        const Hd = (ix, iy) => d[Math.min(sh, Math.max(0, iy)) * k * w + Math.min(sw, Math.max(0, ix)) * k];
         let t0 = performance.now();
         for (let iy = 0; iy <= sh; iy++) {
           for (let ix = 0; ix <= sw; ix++) {

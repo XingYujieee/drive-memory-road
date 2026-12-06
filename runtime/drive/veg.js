@@ -184,7 +184,7 @@ export class Meadow {
       const zx = W.heightAt(x + 1.5, y), zy = W.heightAt(x, y + 1.5); if (zx === null || zy === null) return null;
       const slope = Math.hypot(zx - z, zy - z) / 1.5; if (slope > 0.9) continue;                       // cliffs stay rock
       const tn = W.rooms?.tint(x, y) ?? [1, 0.82, 0.62, 0.3], tm = (tn[0] + tn[1] + tn[2]) / 3, dry = sm(0.15, 0.6, a);
-      const v = 1.15 + 0.5 * rnd(y * 1.7 + k);
+      const v = 0.95 + 0.45 * rnd(y * 1.7 + k);
       out.push({ i: k % this.kinds.length, x, y, z, r, s: (1.1 + 0.9 * rnd(x * 2.9 + k)) * (1 + 0.3 * dry) * (slope > 0.5 ? 0.7 : 1), yaw: rnd(k * 3.1 + x) * 6.283,
         col: [v * (1.0 + 0.55 * dry) * tn[0] / tm, v * (1.0 + 0.12 * dry) * tn[1] / tm, v * (1.0 - 0.3 * dry) * tn[2] / tm] });
     }

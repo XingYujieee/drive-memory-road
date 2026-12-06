@@ -102,7 +102,7 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float gi = floor(gb), gf = fract(gb), aaG = (1.0 - smoothstep(0.15, 0.45, fwidth(gb))) * (1.0 - smoothstep(140.0, 420.0, dist));      // beds fade before they alias into dashes
     float seam = (1.0 - smoothstep(0.0, 0.12, gf)) * aaG * (0.25 + 0.75 * th(vec2(gi, 8.8))), topG = smoothstep(0.74, 0.97, gf) * aaG;
     // joints: sparse, jagged, in some beds only, each projection its own and blended
-    float sp = mix(4.0, 9.0, th(vec2(gi, 4.2))), jon = step(0.55, th(vec2(gi, 2.7)));
+    float sp = mix(1.6, 4.2, th(vec2(gi, 4.2))), jon = mix(0.55, 1.0, step(0.4, th(vec2(gi, 2.7))));     // round 14: blocky beds (joints 1.6-4 m)
     float ja = qa.x / sp + th(vec2(gi, 9.1)) * 7.0 + (tn(vec2(z * 0.45, gi)) - 0.5) * 0.18, jb = qb.x / sp + th(vec2(gi, 9.1)) * 7.0 + (tn(vec2(z * 0.45, gi)) - 0.5) * 0.18;
     float jda = min(fract(ja), 1.0 - fract(ja)) * sp, jdb = min(fract(jb), 1.0 - fract(jb)) * sp;
     float joint = mix((1.0 - smoothstep(0.04, 0.16, jdb)) * (1.0 - smoothstep(0.15, 0.6, fwidth(jb))), (1.0 - smoothstep(0.04, 0.16, jda)) * (1.0 - smoothstep(0.15, 0.6, fwidth(ja))), pw) * jon * aaG;
@@ -111,11 +111,13 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float gfine = mix(dot(texture(tCol, vec3(qb * 0.062, 4.0)).rgb, vec3(0.2126, 0.7152, 0.0722)), dot(texture(tCol, vec3(qa * 0.062, 4.0)).rgb, vec3(0.2126, 0.7152, 0.0722)), pw);
     float grain = gfine / dot(scanAvg, vec3(0.2126, 0.7152, 0.0722)) * 0.6 + dot(texture(tCol, vec3(q * 0.0155 + 0.3, 4.0)).rgb / scanAvg, vec3(0.2126, 0.7152, 0.0722)) * 0.4;
     grain = mix(grain, 1.0, 0.25) * (0.86 + 0.28 * tn(b * 0.05 + vec2(0.0, z * 0.02)));                // broad patches of lighter and darker rock
-    vec3 bed = mix(vec3(0.29, 0.28, 0.26), vec3(0.37, 0.34, 0.30), th(vec2(gi, 1.7)));
-    bed = mix(bed, vec3(0.42, 0.33, 0.22), step(0.84, th(vec2(gi, 5.3))) * 0.8);                     // iron-stained beds
-    bed = mix(bed, vec3(0.20, 0.195, 0.185), step(0.9, th(vec2(gi, 6.1))) * 0.8);                   // dark beds
-    bed = mix(vec3(0.32, 0.30, 0.27), bed, aaG);
-    vec3 cliffR = bed * clamp(mix(1.0, grain, 0.45), 0.65, 1.35) * (1.0 - 0.38 * seam) * (1.0 + 0.08 * topG) * (1.0 - 0.38 * joint) * (1.0 - 0.25 * stain) * (0.85 + 0.3 * crest);
+    // round 14 (targets R04, R06): warmer, paler limestone; each bed undercut (a dark band under its lip) with a lit lip on top
+    vec3 bed = mix(vec3(0.40, 0.36, 0.29), vec3(0.50, 0.44, 0.34), th(vec2(gi, 1.7)));
+    bed = mix(bed, vec3(0.52, 0.38, 0.24), step(0.8, th(vec2(gi, 5.3))) * 0.8);                      // iron-stained beds
+    bed = mix(bed, vec3(0.26, 0.25, 0.22), step(0.9, th(vec2(gi, 6.1))) * 0.7);                      // dark beds
+    bed = mix(vec3(0.42, 0.38, 0.31), bed, aaG);
+    float under = (1.0 - smoothstep(0.0, 0.22, gf)) * aaG;
+    vec3 cliffR = bed * clamp(mix(1.0, grain, 0.8), 0.55, 1.45) * (1.0 - 0.5 * under) * (1.0 - 0.3 * seam) * (1.0 + 0.22 * topG) * (1.0 - 0.45 * joint) * (1.0 - 0.3 * stain) * (0.85 + 0.3 * crest);
     vec3 grey = cliffR * mix(vec3(1.0), vec3(0.9, 0.96, 1.06), w3 / max(w1 + w3 + w5 + w7 + 1e-3, 1e-3));   // Yunnan's granite cooler
     vec3 lime = cliffR * vec3(1.06, 1.02, 0.96);
     vec3 rock = strata * w2 + bench * w6 + grey * (w1 + w3 + 0.6 * w7 + 0.5 * w5) + lime * (w4 + 0.4 * w7 + 0.5 * w5);
@@ -124,7 +126,10 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     // region's vegetation colour (dark green; autumn red-brown in Beijing), fading out with distance
     float lc = cellD(q * vec2(0.45, 0.8) + vec2(gi * 3.7, 0.0)), clumpL = smoothstep(0.62, 0.3, lc);
     float ledge = smoothstep(0.6, 0.92, gf) * aaG * smoothstep(0.18, 0.42, abs(wn.y)) * clumpL * smoothstep(0.25, 0.55, tn(q * 0.12 + 7.0)) * wGrey * (1.0 - smoothstep(180.0, 380.0, dist));
-    vec3 ledgeC = mix(mix(vec3(0.045, 0.075, 0.03), vec3(0.1, 0.12, 0.045), tn(q * 0.7)), vec3(0.3, 0.12, 0.05), w4 / max(wGrey, 1e-3) * 0.8);
+    // round 14: green on the walls themselves too: bushes and creepers along the bed tops, patches hanging down the face
+    float creep = smoothstep(0.52, 0.72, tn(q * vec2(0.09, 0.22) + vec2(gi * 1.3, 2.0)) + 0.25 * smoothstep(0.55, 0.95, gf)) * smoothstep(0.3, 0.6, cellD(q * vec2(0.7, 1.1)) * -1.0 + 1.0);
+    ledge = max(ledge, creep * wGrey * (1.0 - w4 * 0.5) * 0.85 * (1.0 - smoothstep(220.0, 450.0, dist)));
+    vec3 ledgeC = mix(mix(vec3(0.035, 0.065, 0.022), vec3(0.09, 0.12, 0.04), tn(q * 0.9)), vec3(0.3, 0.12, 0.05), w4 / max(wGrey, 1e-3) * 0.8);
     // cover
     float cl = cellD(b * 0.2), clump = smoothstep(0.66, 0.2, cl), near = smoothstep(25.0, 70.0, dist);
     float stand = smoothstep(0.44, 0.58, n1 + gully * 0.3 - crest * 0.35 + (1.0 - steep) * 0.05);
@@ -146,7 +151,7 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     col = mix(col, sand * 1.05, scree * arid * 0.8);                                                   // sand fans in the deserts
     col *= (1.0 - 0.4 * gully * (1.0 - 0.4 * arid)) * (0.85 + 0.3 * crest);
     float fine = 1.0 - smoothstep(250.0, 1200.0, dist);
-    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + wGrey * (ledge * 0.8 - joint * 0.2)) * bare * fine      // (grey rock: no seams in the bump, thin ones alias into dotted lines)
+    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + wGrey * (smoothstep(0.0, 0.3, gf) * aaG * 0.9 - joint * 0.25)) * bare * fine      // (grey rock: the bed profile, smooth; thin seams alias into dotted lines)
         + (w3 * stand + w4 * clump + w5 * (1.0 - cl)) * (1.0 - bare) * 0.35 * fine * near;
     gRB *= onR;
     return mix(c, col, onR);

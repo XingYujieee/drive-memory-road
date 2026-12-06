@@ -175,6 +175,8 @@ const TWEAKS = {
   'VEG · 悬铃木斑驳树皮': { mottle: 1 },
   'VEG · 悬铃木叶团': { trans: 0.45, cut: 0.32, lift: 1.1 },
   'NJ05 · 中华门城砖': { weather: 1 }, 'NJ05 · 压顶旧石': { weather: 0.8 },
+  'GZ06 · 金字塔叠石': { stone: [0.62, 0.48, 0.32] },
+  'GZ06 · 土坯抹泥': { adobe: 1 }, 'GZ06 · 石灰刷白': { adobe: 0.001 },
   'PBR / barn / near / Meter.001 / ao_00': { weather: 0.7 },
   'SH07 · 楼群立面 grey 0': { floors: [3.8, 2.4, 0, 1.5] },
   'SH07 · 楼群立面 grey 1': { floors: [3.8, 2.4, 0, 1.5] },
@@ -224,6 +226,31 @@ function tweak(m, o) {
         float leaf = (1.0 - smoothstep(0.13, 0.17, length(d * vec2(1.0, 1.6)))) * step(1.0 - ${F(o.leaves)}, h);
         float cl = smoothstep(0.35, 0.7, twN(vec2(vTwW.x, vTwW.z) * 0.15)) * 0.6 + 0.4;          // drifts: more in some places
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.40, 0.05) * (0.75 + 0.5 * twH(i + 5.5)), leaf * cl * (1.0 - smoothstep(25.0, 70.0, distance(vTwW, cameraPosition)))); }\n`;
+    // round 15: things the car can drive up to hold at 5 m. adobe: the west-bank village (boxes): lime plaster, patched and
+    // flaking to mud brick, small recessed windows per floor, rain streaks; ashlar: the Bund blocks' sides and backs (they were
+    // black boxes with flat window quads at blue hour): rusticated joints, a cornice per floor, and (emission) the warm wash of
+    // floodlights from below and lit windows in clusters
+    if (o.adobe) col += `{ vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.45, 0.75, abs(n.y)), u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, y = vTwW.y;
+        float big = twN(vec2(u, y) * 0.6), fine = twN(vec2(u, y) * 4.0), flake = smoothstep(0.7, 0.76, twN(vec2(u, y) * 1.7 + 4.0) * 0.7 + twN(vec2(u, y) * 0.35) * 0.3) * side;
+        vec3 base = mix(diffuseColor.rgb, vec3(0.50, 0.38, 0.26), ${F(o.adobe)} * 0.75);
+        vec3 plaster = base * (0.84 + 0.28 * big) * (0.93 + 0.14 * fine);
+        float cy = fract(y / 0.22), cx = fract(u / 0.42 + 0.5 * step(0.5, fract(y / 0.44))), joint = max(1.0 - smoothstep(0.0, 0.12, min(cy, 1.0 - cy)), 1.0 - smoothstep(0.0, 0.06, min(cx, 1.0 - cx)));
+        vec3 brick = vec3(0.33, 0.23, 0.15) * (0.85 + 0.3 * twH(floor(vec2(u / 0.42, y / 0.22)))) * (1.0 - 0.45 * joint);
+        vec3 c = mix(plaster, brick, flake);
+        float wy = fract((y - 1.1) / 3.3), wu = fract(u / 3.1 + 0.37 * floor((y - 1.1) / 3.3)), wn = step(0.3, twH(vec2(floor(u / 3.1), floor((y - 1.1) / 3.3)) + 3.0));
+        float win = step(0.28, wy) * step(wy, 0.62) * step(0.38, wu) * step(wu, 0.62) * wn * side;
+        float frame = (step(0.25, wy) * step(wy, 0.65) * step(0.35, wu) * step(wu, 0.65) * wn * side) * (1.0 - win);
+        c = mix(c, c * 1.18 + 0.03, frame); c = mix(c, vec3(0.035, 0.03, 0.025), win);
+        c *= 1.0 - 0.22 * smoothstep(0.55, 0.9, twN(vec2(u * 1.3, y * 0.08))) * side;                       // rain streaks
+        if (n.y > 0.6) c = diffuseColor.rgb * vec3(0.95, 0.88, 0.75) * (0.75 + 0.4 * twN(vec2(vTwW.x, vTwW.z) * 0.8));   // mud and straw roofs
+        diffuseColor.rgb = c; }\n`;
+    if (o.ashlar) col += `{ vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.45, 0.75, abs(n.y)), u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, y = vTwW.y - ${F(o.ashlar)};
+        float ry = fract(y / 0.62), rx = fract(u / 1.24 + 0.5 * step(0.5, fract(y / 1.24))), aa = 1.0 - smoothstep(0.08, 0.3, fwidth(y / 0.62));
+        float joint = max(1.0 - smoothstep(0.0, 0.05, min(ry, 1.0 - ry)), 1.0 - smoothstep(0.0, 0.03, min(rx, 1.0 - rx))) * aa * side;
+        float cor = smoothstep(0.0, 0.04, fract(y / 4.2)) * (1.0 - smoothstep(0.1, 0.16, fract(y / 4.2))) * side;   // a cornice band per floor
+        diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.16, 0.15, 0.13)) * (1.0 - 0.35 * joint) * (1.0 + 0.35 * cor) * (0.9 + 0.2 * twN(vec2(u, y) * 0.35)); }\n`;
+    if (o.stone) col += `{ vec2 q = vec2(vTwW.x + vTwW.z * 0.7, vTwW.y + vTwW.z * 0.3); float n1 = twN(q * 0.9), n2 = twN(q * 4.3 + 2.0), pit = smoothstep(0.68, 0.8, twN(q * 2.1 + 7.0));
+        diffuseColor.rgb = vec3(${o.stone.map(F)}) * (0.78 + 0.32 * n1) * (0.9 + 0.2 * n2) * (1.0 - 0.3 * pit); }\n`;   // fallen sandstone blocks (they came white)
     if (o.lift) col += `diffuseColor.rgb *= ${F(o.lift)};\n`;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vTwW; varying vec3 vTwN; uniform float lightsK;
@@ -232,6 +259,9 @@ function tweak(m, o) {
       float twFloor(vec3 w){ return ${o.weather ? 'floor(w.y / 40.0) * 0.0 + 0.0' : '0.0'}; }`)
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + col);
     let em = '';
+    if (o.ashlar) em += `if (lightsK > 0.0) { vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.45, 0.75, abs(n.y)), u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, y = vTwW.y - ${F(o.ashlar)};
+        float cone = exp(-max(y, 0.0) / 7.0) * (0.55 + 0.45 * smoothstep(0.2, 0.0, abs(fract(u / 4.6) - 0.5) - 0.18));   // floodlights from below, a pool per bay
+        totalEmissiveRadiance += vec3(1.0, 0.68, 0.38) * diffuseColor.rgb * cone * side * lightsK * 2.2; }\n`;
     if (o.floors) em += `if (lightsK > 0.0) {                       // lit floors in clusters, window by window (they average out where a window is under ~2 px)
         vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.4, 0.7, abs(n.y));
         float u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, fh = vTwW.y / ${F(o.floors[0])}, fu = u / ${F(o.floors[1])};
@@ -469,7 +499,7 @@ export class World {
         if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
         if (this.procedural[nm]) foliage(m, this.procedural[nm]);
         if (nm === 'ROAD · 砂砾路肩') regrade(m, 0.3, [0.9, 0.9, 0.92]);
-        { const tw = m.userData.lampPane ? TWEAKS['LAMP|' + nm] : TWEAKS[sid + '|' + nm] ?? TWEAKS[nm];
+        { const tw = m.userData.lampPane ? TWEAKS['LAMP|' + nm] : TWEAKS[sid + '|' + nm] ?? TWEAKS[nm] ?? (sid === 'ST07' && /^PBR \/ granite \/ near \/ Meter\.001 \/ ao_/.test(nm) ? { ashlar: 36.7 } : null);
           // phones: only the city's lights (each adjusted material is one more shader to compile as a station streams in;
           // a phone without parallel compilation stalls on them), the rest as round 12
           if (tw && (!this.mobile || tw.floors || tw.glow)) tweak(m, tw); }           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)

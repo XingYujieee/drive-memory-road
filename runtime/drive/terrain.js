@@ -24,6 +24,11 @@ import { NOISE, FAR_GLSL } from './glsl.js';
 import { roomAtlas } from './rooms.js';
 import { AIRU } from './sky.js';
 import { decodePNG } from './util.js';
+import { ROAD_GLSL } from './land.js';
+import { LANES } from './veg.js';
+import { U as WATERU } from './water.js';
+/** round 14: the after-rain state (decision on target R05): the Bund's ground wet within r0..r1 m of c (Blender x, y) */
+export const WET = { wetK: { value: 0 }, wetC: { value: new T.Vector2(700, -755) }, wetR: { value: new T.Vector2(300, 480) } };
 
 const TER = new URL('./terrain/', import.meta.url);
 let shared = null;
@@ -100,7 +105,7 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float gi = floor(gb), gf = fract(gb), aaG = (1.0 - smoothstep(0.15, 0.45, fwidth(gb))) * (1.0 - smoothstep(140.0, 420.0, dist));      // beds fade before they alias into dashes
     float seam = (1.0 - smoothstep(0.0, 0.12, gf)) * aaG * (0.25 + 0.75 * th(vec2(gi, 8.8))), topG = smoothstep(0.74, 0.97, gf) * aaG;
     // joints: sparse, jagged, in some beds only, each projection its own and blended
-    float sp = mix(4.0, 9.0, th(vec2(gi, 4.2))), jon = step(0.55, th(vec2(gi, 2.7)));
+    float sp = mix(1.6, 4.2, th(vec2(gi, 4.2))), jon = mix(0.55, 1.0, step(0.4, th(vec2(gi, 2.7))));     // round 14: blocky beds (joints 1.6-4 m)
     float ja = qa.x / sp + th(vec2(gi, 9.1)) * 7.0 + (tn(vec2(z * 0.45, gi)) - 0.5) * 0.18, jb = qb.x / sp + th(vec2(gi, 9.1)) * 7.0 + (tn(vec2(z * 0.45, gi)) - 0.5) * 0.18;
     float jda = min(fract(ja), 1.0 - fract(ja)) * sp, jdb = min(fract(jb), 1.0 - fract(jb)) * sp;
     float joint = mix((1.0 - smoothstep(0.04, 0.16, jdb)) * (1.0 - smoothstep(0.15, 0.6, fwidth(jb))), (1.0 - smoothstep(0.04, 0.16, jda)) * (1.0 - smoothstep(0.15, 0.6, fwidth(ja))), pw) * jon * aaG;
@@ -109,11 +114,13 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float gfine = mix(dot(texture(tCol, vec3(qb * 0.062, 4.0)).rgb, vec3(0.2126, 0.7152, 0.0722)), dot(texture(tCol, vec3(qa * 0.062, 4.0)).rgb, vec3(0.2126, 0.7152, 0.0722)), pw);
     float grain = gfine / dot(scanAvg, vec3(0.2126, 0.7152, 0.0722)) * 0.6 + dot(texture(tCol, vec3(q * 0.0155 + 0.3, 4.0)).rgb / scanAvg, vec3(0.2126, 0.7152, 0.0722)) * 0.4;
     grain = mix(grain, 1.0, 0.25) * (0.86 + 0.28 * tn(b * 0.05 + vec2(0.0, z * 0.02)));                // broad patches of lighter and darker rock
-    vec3 bed = mix(vec3(0.29, 0.28, 0.26), vec3(0.37, 0.34, 0.30), th(vec2(gi, 1.7)));
-    bed = mix(bed, vec3(0.42, 0.33, 0.22), step(0.84, th(vec2(gi, 5.3))) * 0.8);                     // iron-stained beds
-    bed = mix(bed, vec3(0.20, 0.195, 0.185), step(0.9, th(vec2(gi, 6.1))) * 0.8);                   // dark beds
-    bed = mix(vec3(0.32, 0.30, 0.27), bed, aaG);
-    vec3 cliffR = bed * clamp(mix(1.0, grain, 0.45), 0.65, 1.35) * (1.0 - 0.38 * seam) * (1.0 + 0.08 * topG) * (1.0 - 0.38 * joint) * (1.0 - 0.25 * stain) * (0.85 + 0.3 * crest);
+    // round 14 (targets R04, R06): warmer, paler limestone; each bed undercut (a dark band under its lip) with a lit lip on top
+    vec3 bed = mix(vec3(0.40, 0.36, 0.29), vec3(0.50, 0.44, 0.34), th(vec2(gi, 1.7)));
+    bed = mix(bed, vec3(0.52, 0.38, 0.24), step(0.8, th(vec2(gi, 5.3))) * 0.8);                      // iron-stained beds
+    bed = mix(bed, vec3(0.26, 0.25, 0.22), step(0.9, th(vec2(gi, 6.1))) * 0.7);                      // dark beds
+    bed = mix(vec3(0.42, 0.38, 0.31), bed, aaG);
+    float under = (1.0 - smoothstep(0.0, 0.22, gf)) * aaG;
+    vec3 cliffR = bed * clamp(mix(1.0, grain, 0.8), 0.55, 1.45) * (1.0 - 0.5 * under) * (1.0 - 0.3 * seam) * (1.0 + 0.22 * topG) * (1.0 - 0.45 * joint) * (1.0 - 0.3 * stain) * (0.85 + 0.3 * crest);
     vec3 grey = cliffR * mix(vec3(1.0), vec3(0.9, 0.96, 1.06), w3 / max(w1 + w3 + w5 + w7 + 1e-3, 1e-3));   // Yunnan's granite cooler
     vec3 lime = cliffR * vec3(1.06, 1.02, 0.96);
     vec3 rock = strata * w2 + bench * w6 + grey * (w1 + w3 + 0.6 * w7 + 0.5 * w5) + lime * (w4 + 0.4 * w7 + 0.5 * w5);
@@ -122,7 +129,10 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     // region's vegetation colour (dark green; autumn red-brown in Beijing), fading out with distance
     float lc = cellD(q * vec2(0.45, 0.8) + vec2(gi * 3.7, 0.0)), clumpL = smoothstep(0.62, 0.3, lc);
     float ledge = smoothstep(0.6, 0.92, gf) * aaG * smoothstep(0.18, 0.42, abs(wn.y)) * clumpL * smoothstep(0.25, 0.55, tn(q * 0.12 + 7.0)) * wGrey * (1.0 - smoothstep(180.0, 380.0, dist));
-    vec3 ledgeC = mix(mix(vec3(0.045, 0.075, 0.03), vec3(0.1, 0.12, 0.045), tn(q * 0.7)), vec3(0.3, 0.12, 0.05), w4 / max(wGrey, 1e-3) * 0.8);
+    // round 14: green on the walls themselves too: bushes and creepers along the bed tops, patches hanging down the face
+    float creep = smoothstep(0.52, 0.72, tn(q * vec2(0.09, 0.22) + vec2(gi * 1.3, 2.0)) + 0.25 * smoothstep(0.55, 0.95, gf)) * smoothstep(0.3, 0.6, cellD(q * vec2(0.7, 1.1)) * -1.0 + 1.0);
+    ledge = max(ledge, creep * wGrey * (1.0 - w4 * 0.5) * 0.85 * (1.0 - smoothstep(220.0, 450.0, dist)));
+    vec3 ledgeC = mix(mix(vec3(0.035, 0.065, 0.022), vec3(0.09, 0.12, 0.04), tn(q * 0.9)), vec3(0.3, 0.12, 0.05), w4 / max(wGrey, 1e-3) * 0.8);
     // cover
     float cl = cellD(b * 0.2), clump = smoothstep(0.66, 0.2, cl), near = smoothstep(25.0, 70.0, dist);
     float stand = smoothstep(0.44, 0.58, n1 + gully * 0.3 - crest * 0.35 + (1.0 - steep) * 0.05);
@@ -131,6 +141,9 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     vec3 bj = mix(vec3(0.27, 0.21, 0.12), aut, clump * 0.9);
     vec3 nj = mix(vec3(0.06, 0.14, 0.04), vec3(0.13, 0.22, 0.07), n2) * (0.7 + 0.4 * smoothstep(0.65, 0.15, cl));
     vec3 sand = mix(vec3(0.62, 0.43, 0.24), vec3(0.66, 0.53, 0.35), w6 / max(w2 + w6, 1e-3));
+    { float ff = 1.0 - smoothstep(35.0, 150.0, dist), gv = mix(0.5, tn(b * 1.6 + 2.0), ff) * 0.35 + tn(b * 0.4 + 9.0) * 0.35 + tn(b * 0.12 + 1.0) * 0.3;   // round 14: the same patchiness
+      float gk = 0.66 + 0.68 * gv; yun *= gk; nj *= gk; bj *= mix(1.0, gk, 0.7);
+      nj = mix(nj, nj * vec3(1.35, 1.15, 0.6), smoothstep(0.58, 0.82, tn(b * 0.05 + 4.0)) * 0.5); }
     vec3 cover = c * w1 + sand * (w2 + w6) + yun * w3 + bj * w4 + nj * w5 + mix(nj, vec3(0.1, 0.12, 0.1), 0.4) * w7;
     float arid = w2 + w6;
     float bare = clamp(max(steep, crest * 0.85) + arid * smoothstep(0.1, 0.3, slope), 0.0, 1.0);
@@ -141,7 +154,7 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     col = mix(col, sand * 1.05, scree * arid * 0.8);                                                   // sand fans in the deserts
     col *= (1.0 - 0.4 * gully * (1.0 - 0.4 * arid)) * (0.85 + 0.3 * crest);
     float fine = 1.0 - smoothstep(250.0, 1200.0, dist);
-    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + wGrey * (ledge * 0.8 - joint * 0.2)) * bare * fine      // (grey rock: no seams in the bump, thin ones alias into dotted lines)
+    gRB = (w2 * lipS * aaS * 1.3 + w6 * lipB * aaB * 1.8 + wGrey * (smoothstep(0.0, 0.3, gf) * aaG * 0.9 - joint * 0.25)) * bare * fine      // (grey rock: the bed profile, smooth; thin seams alias into dotted lines)
         + (w3 * stand + w4 * clump + w5 * (1.0 - cl)) * (1.0 - bare) * 0.35 * fine * near;
     gRB *= onR;
     return mix(c, col, onR);
@@ -179,6 +192,12 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float tint = mix(0.45, 1.3, clamp((tfbm(b * 0.02) - 0.35) / 0.3, 0.0, 1.0));
     c *= (0.83 + 0.31 * va.a) * tint * mix(reg.rgb * 2.0, vec3(1.0, 0.86, 0.74), cliff * 0.6);
     c *= 1.0 - 0.4 * cliff * (1.0 - reg.a);       // grey cliffs are weathered rock, not the pale limestone scan (it read as snow at blue hour)
+    // round 14: grass reads as grass from the car: light and dark patches at ~0.6, 2.5 and 9 m (the finest fading before it
+    // aliases), straw-dry patches, so a slope is no longer one flat olive
+    { float gw = clamp(sw[0] + sw[1], 0.0, 1.0), dist = distance(w, cameraPosition), ff = 1.0 - smoothstep(35.0, 150.0, dist);
+      float gv = mix(0.5, tn(b * 1.6), ff) * 0.35 + tn(b * 0.4 + 7.0) * 0.35 + tn(b * 0.11 + 3.0) * 0.3;
+      c *= mix(1.0, 0.66 + 0.68 * gv, gw);
+      c = mix(c, c * vec3(1.3, 1.1, 0.6), smoothstep(0.55, 0.8, tn(b * 0.045 + 11.0)) * gw * 0.55); }
     sN = vec3(0.86 * (n.x - 0.5), 0.0, -0.86 * (n.y - 0.5));      // Blender adds it to the world normal (x, y)
     sR = r; gRB = 0.0;
     // round 11: the ranges' long shadows (room atlas tile 3), beyond the cascaded shadows' reach (the intro's overview)
@@ -214,21 +233,36 @@ export function groundMaterial(tex, opts = {}) {
   const key = 'ground11' + (opts.overlay ? '-ov' : '') + (opts.sand ? '-sand' : '');
   m.customProgramCacheKey = () => key;
   const U = { tBiome: { value: tex.biome }, tVar: { value: tex.variation }, tRoad: { value: tex.road }, tCol: { value: tex.col }, tNor: { value: tex.nor }, tOrm: { value: tex.orm }, tRange: { value: tex.range } };
-  if (opts.overlay) Object.assign(U, { tOver: { value: opts.overlay.map }, overRect: { value: new T.Vector4(...opts.overlay.rect) }, overFade: { value: opts.overlay.fade ?? 60 } });
+  if (opts.overlay) Object.assign(U, { tOver: { value: opts.overlay.map }, overRect: { value: new T.Vector4(...opts.overlay.rect) }, overFade: { value: opts.overlay.fade ?? 60 }, tRoadD: { value: opts.overlay.roadDist ?? null } });
   if (opts.sand) Object.assign(U, { tSand: { value: opts.sand.col }, tSandN: { value: opts.sand.nor }, sandC: { value: new T.Vector2(...opts.sand.centre) }, sandR: { value: new T.Vector2(opts.sand.r0, opts.sand.r1) } });
+  const wet = !opts.overlay && !opts.sand;          // round 14: only the world splat (ST01's ground is at the texture-unit limit)
   return withAir(m, (sh) => {
     Object.assign(sh.uniforms, U);
+    if (wet) Object.assign(sh.uniforms, WET, { tRefl: WATERU.tRefl, reflMatrix: WATERU.reflMatrix, reflOn: WATERU.reflOn });
     WORLDPOS(sh);
     let pars = SPLAT_GLSL, colour = 'vec3 gc = splat(vTW, vTN);', post = '';
+    if (wet) {
+      pars += '\nuniform float wetK, reflOn; uniform vec2 wetC, wetR; uniform sampler2D tRefl; uniform mat4 reflMatrix; float gWet = 0.0;';
+      colour += `
+        if (wetK > 0.0) { vec2 b = vec2(vTW.x, -vTW.z);
+          gWet = wetK * (1.0 - smoothstep(wetR.x, wetR.y, distance(b, wetC))) * smoothstep(0.85, 0.97, vTN.y);
+          float pud = smoothstep(0.45, 0.62, tn(b * 0.35) * 0.7 + tn(b * 1.7) * 0.3);                  // puddles where the paving dips
+          gWet *= 0.75 + 0.25 * pud; gc *= mix(1.0, 0.38, gWet); }`;
+    }
     if (opts.overlay) {
-      pars += '\nuniform sampler2D tOver; uniform vec4 overRect; uniform float overFade;';
+      pars += '\nuniform sampler2D tOver, tRoadD; uniform vec4 overRect; uniform float overFade;\n' + ROAD_GLSL;
       colour += `
         { vec2 b = vec2(vTW.x, -vTW.z), q = (b - overRect.xy) / overRect.zw;
           vec2 e = min(b - overRect.xy, overRect.xy + overRect.zw - b);
           float wo = smoothstep(0.0, overFade, min(e.x, e.y));
           // the meadow image is 0.23 m/px but flat: borrow the grass scan's light/dark and relief
           vec3 gs = texture(tCol, vec3(vec2(b.x, 1.0 - b.y), 0.0)).rgb; float det = clamp(dot(gs, vec3(0.333)) / 0.22, 0.6, 1.5);
-          gc = mix(gc, texture(tOver, vec2(q.x, 1.0 - q.y)).rgb * mix(1.0, det, 0.5), wo); sN *= 1.0 - 0.5 * wo; sR = mix(sR, 0.9, wo); }`;
+          vec3 ov = texture(tOver, vec2(q.x, 1.0 - q.y)).rgb;
+          // round 14: the painted beige road becomes meadow, and the dirt track is drawn from the distance to the route
+          // centreline (the drive's road ribbon draws the same track beyond the station core: land.js ROAD_GLSL)
+          ov = mix(ov, vec3(0.150, 0.220, 0.061), smoothstep(-0.03, 0.04, ov.r - ov.g));
+          gc = mix(gc, ov * mix(1.0, det, 0.5), wo); sN *= 1.0 - 0.5 * wo; sR = mix(sR, 0.9, wo);
+          vec4 dt = dirtTrack(b, texture(tRoadD, q).r * 8.0, tCol); gc = mix(gc, dt.rgb, dt.a * wo); sN *= 1.0 - dt.a * wo * 0.6; }`;
     }
     if (opts.sand) {
       pars += '\nuniform sampler2D tSand, tSandN; uniform vec2 sandC, sandR; float wSand;\n' + NOISE + RIPPLE_GLSL;
@@ -253,9 +287,15 @@ export function groundMaterial(tex, opts = {}) {
         }`;
     }
     sh.fragmentShader = sh.fragmentShader.replaceAll('RE_Direct( directLight,', 'directLight.color *= gSunVis; RE_Direct( directLight,');
+    if (wet) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      if (gWet > 0.01 && reflOn > 0.5) {         // wet paving mirrors the facades and lamps (the river's reflection), drawn out by the film of water
+        vec4 rp = reflMatrix * vec4(vTW, 1.0); vec2 ruv = rp.xy / rp.w; vec3 acc = texture(tRefl, ruv).rgb, mx = acc;
+        for (int i = 1; i <= 6; i++) { float o = float(i) * 0.01; vec3 a = texture(tRefl, ruv + vec2(0.0, o)).rgb, c2 = texture(tRefl, ruv - vec2(0.0, o)).rgb; acc += a + c2; mx = max(mx, max(a, c2) * (1.0 - float(i) / 8.0)); }
+        radiance = mix(radiance, mix(acc / 13.0, mx, 0.6), gWet);
+      }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + pars)
       .replace('#include <map_fragment>', colour + '\ndiffuseColor.rgb = gc;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sR, 0.72, 1.0);   // bare ground never reads wet: no sheen toward a low sun')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(sR, 0.72, 1.0);   // bare ground never reads wet: no sheen toward a low sun' + (wet ? '\n roughnessFactor = mix(roughnessFactor, 0.06, gWet);' : ''))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 wn = normalize(inverseTransformDirection(normal, viewMatrix) + sN); normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }
         if (gRB > 0.0) {                                              // round 11: ledges, outcrops and clumps on the ranges
@@ -267,8 +307,30 @@ export function groundMaterial(tex, opts = {}) {
 }
 export const splatMaterial = (tex) => groundMaterial(tex);
 
+/** squared Euclidean distance (texels) from each texel to the nearest texel whose mask is != v (Felzenszwalb) */
+function edt(M, n, v) {
+  const INF = 1e12, f = new Float64Array(n * n), d = new Float64Array(n), z = new Float64Array(n + 1), g = new Int32Array(n), row = new Float64Array(n);
+  for (let q = 0; q < n * n; q++) f[q] = M[q] === v ? INF : 0;
+  const pass = (get, set) => {
+    for (let a = 0; a < n; a++) {
+      for (let i = 0; i < n; i++) row[i] = get(a, i);
+      let kk = 0; g[0] = 0; z[0] = -INF; z[1] = INF;
+      for (let q = 1; q < n; q++) {
+        let sv = ((row[q] + q * q) - (row[g[kk]] + g[kk] * g[kk])) / (2 * q - 2 * g[kk]);
+        while (sv <= z[kk]) { kk--; sv = ((row[q] + q * q) - (row[g[kk]] + g[kk] * g[kk])) / (2 * q - 2 * g[kk]); }
+        kk++; g[kk] = q; z[kk] = sv; z[kk + 1] = INF;
+      }
+      kk = 0; for (let q = 0; q < n; q++) { while (z[kk + 1] < q) kk++; d[q] = (q - g[kk]) * (q - g[kk]) + row[g[kk]]; }
+      for (let i = 0; i < n; i++) set(a, i, d[i]);
+    }
+  };
+  pass((a, i) => f[a * n + i], (a, i, x) => { f[a * n + i] = x; });
+  pass((a, i) => f[i * n + a], (a, i, x) => { f[i * n + a] = x; });
+  return f;
+}
+
 /** a station's own ground, blended into the world splat outside the area it was made for */
-export async function stationGround(ktx, tex, station, base, meta, origin) {
+export async function stationGround(ktx, tex, station, base, meta, origin, land = null) {
   if (station === 'ST02') {
     const g = await (await fetch(new URL('ground/ground.json', base))).json();
     const load = (k) => ktx.loadAsync(new URL('ground/' + g.maps[k].file, base).href);
@@ -281,7 +343,25 @@ export async function stationGround(ktx, tex, station, base, meta, origin) {
     const map = await new T.TextureLoader().loadAsync(new URL(meta.terrain_color.file, base).href);
     map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.userData.shared = true;
     const L = meta.terrain_color;
-    return groundMaterial(tex, { name: 'Färlev · 牧草和碎石路', overlay: { map, rect: [origin[0] + L.xy_min[0], origin[1] + L.xy_min[1], L.xy_size[0], L.xy_size[1]], fade: 60 } });
+    const rect = [origin[0] + L.xy_min[0], origin[1] + L.xy_min[1], L.xy_size[0], L.xy_size[1]];
+    // round 14: distance to the nearest route centreline over the image (0.94 m texels, 8 m full scale), for the dirt track
+    // the station's own lanes are painted into the image (beige bands ~4.2 m wide, not routes): their centreline distance is
+    // 2.1 m + the signed distance to the band's edge (a distance transform of the paint mask); the routes leave from their ends
+    let roadDist = null;
+    if (land) {
+      const img = await decodePNG(new URL(meta.terrain_color.file, base)), n = 1024, k = img.w / n, M = new Uint8Array(n * n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = ((n - 1 - j) * k * img.w + i * k) * img.ch; M[j * n + i] = img.data[o] - img.data[o + 1] > 6 ? 1 : 0; }
+      const px = rect[2] / n, dIn = edt(M, n, 1), dOut = edt(M, n, 0), d = new Uint8Array(n * n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const q = j * n + i, sd = M[q] ? -Math.sqrt(dIn[q]) * px : Math.sqrt(dOut[q]) * px;
+        let au = 2.1 + sd;
+        if (au > 1.5) au = Math.min(au, land.road(rect[0] + (i + 0.5) * px, rect[1] + (j + 0.5) * px).d);
+        d[q] = Math.round(255 * Math.min(1, Math.max(0, au) / 8));
+      }
+      Object.assign(LANES, { rect, n, d });
+      roadDist = new T.DataTexture(d, n, n, T.RedFormat, T.UnsignedByteType); roadDist.magFilter = roadDist.minFilter = T.LinearFilter; roadDist.needsUpdate = true; roadDist.userData.shared = true;
+    }
+    return groundMaterial(tex, { name: 'Färlev · 牧草和碎石路', overlay: { map, rect, fade: 60, roadDist } });
   }
   return null;
 }

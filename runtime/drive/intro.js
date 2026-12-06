@@ -181,6 +181,36 @@ export class Intro {
             float near = 1.0 - smoothstep(0.03, 0.12, max(fwidth(p.z / 1.3), fwidth(p.x / 1.7)));      // lines only where a panel is several px wide
             diffuseColor.rgb *= mix(1.0, tone, near) * (1.0 - 0.32 * line * near) * (1.0 - grime); }`);
     });
+    // round 14 (target I03): quilted insulation on the walls and ceiling, olive-drab crates under lashing straps, a tread-plate
+    // floor that catches the sunset from the ramp, bare metal on the rollers and ducts (object space: z along the fuselage)
+    const OBJ = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vQP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQP;\nfloat qh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }'); };
+    const BUMP = `{ vec2 dh = vec2(dFdx(qH), dFdy(qH)); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+        float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`;
+    if (/insulation blanket|wall liner|hold wall/.test(n)) chain(m, 'quilt', (sh) => { OBJ(sh);
+      const big = /hold wall/.test(n) ? '1.4' : '1.0';
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat qH = 0.0;').replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 q = vec2(vQP.z / (0.4 * ${big}), (vQP.y + abs(vQP.x) * 0.85) / (0.34 * ${big})); vec2 c = floor(q), f = fract(q) - 0.5;
+          float pil = (1.0 - pow(abs(2.0 * f.x), 4.0)) * (1.0 - pow(abs(2.0 * f.y), 4.0)), w = fwidth(q.x) + fwidth(q.y);
+          float st = (1.0 - smoothstep(0.0, 0.06 + w, 0.5 - max(abs(f.x), abs(f.y)))) * (1.0 - smoothstep(0.15, 0.4, w));
+          qH = pil * 0.04 * (1.0 - smoothstep(0.1, 0.35, w));
+          diffuseColor.rgb *= (0.8 + 0.2 * pil) * (1.0 - 0.4 * st) * (0.9 + 0.2 * qh(c)); }`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP);
+    });
+    if (/crates/.test(n)) chain(m, 'crates', (sh) => { OBJ(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.095, 0.05), 0.75);                       // olive drab
+          float s1 = abs(fract(vQP.z / 1.15 + 0.25) - 0.5), s2 = abs(fract(vQP.y / 0.9 + 0.1) - 0.5), w = fwidth(vQP.z / 1.15) + 0.004;
+          float strap = max(1.0 - smoothstep(0.035, 0.035 + w, s1), (1.0 - smoothstep(0.03, 0.03 + w, s2)) * 0.8);
+          diffuseColor.rgb = mix(diffuseColor.rgb * (0.85 + 0.3 * qh(floor(vQP.xz * 1.3))), vec3(0.16, 0.15, 0.08), strap); }`);
+    });
+    if (/floor/.test(n)) { m.metalness = 0.65; m.roughness = 0.38; chain(m, 'tread', (sh) => { OBJ(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat qH = 0.0;').replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 q = vec2(vQP.x + vQP.z, vQP.x - vQP.z) * 9.0, f = fract(q) - 0.5, w = vec2(fwidth(q.x), fwidth(q.y));
+          float d = 1.0 - smoothstep(0.08, 0.16, abs(f.x) * 0.35 + abs(f.y) * 0.08); qH = d * 0.004 * (1.0 - smoothstep(0.2, 0.5, w.x));
+          diffuseColor.rgb *= 0.9 + 0.2 * qh(floor(vQP.xz * 0.8)); }`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP); }); }
+    if (/rollers|ducts/.test(n)) { m.metalness = 0.8; m.roughness = 0.3; }
     this.world.prep(m);
   }
   /** round 11: the sunset pouring in through the open ramp, with dust turning in it: a soft shaft along the hold (an
@@ -352,7 +382,7 @@ export class Intro {
     HOLDU.hlCol.value.set(0.5, 0.56, 0.7); HOLDU.hlAmb.value = 0.012 * (1 - open);
     this.lamps.forEach((l, i) => { const p = l.getWorldPosition(new T.Vector3()); HOLDU.hlPos.value[i].set(p.x, p.y, p.z, i < 2 ? 1.6 * (green ? 0.8 : 1) : 0.35); });
     { const p = this.door.getWorldPosition(new T.Vector3()), s = AIRU.fSunCol.value;   // gold pouring in through the ramp as it opens
-      HOLDU.hlDoor.value.set(p.x, p.y, p.z, 1.3 * open * open); HOLDU.hlDoorCol.value.set(s.x * 0.2, s.y * 0.17, s.z * 0.13); }
+      HOLDU.hlDoor.value.set(p.x, p.y, p.z, 2.6 * open * open); HOLDU.hlDoorCol.value.set(s.x * 0.28, s.y * 0.19, s.z * 0.1); }      // round 14: the sunset fills the hold (target I03)
     if (this.lampMat) { this.lampMat.emissive.set(0.6, 0.68, 0.8); this.lampMat.emissiveIntensity = inHold ? 0.22 : 0.15; }
     if (this.jumpMat) { this.jumpMat.emissive.set(...jc); this.jumpMat.emissiveIntensity = inHold ? 9 : 1; }
     if (this.beaconMat) this.beaconMat.emissiveIntensity = (INTROU.uTime.value % 1.3) < 0.1 ? 40 : 0;
@@ -364,7 +394,7 @@ export class Intro {
     INTROU.uFlutter.value = sm(10.6, 12.0, t) * (1 - sm(22.3, 23, t));
     // exposure per shot on top of ST01's dusk grade: into the low sun the sky and the cloud tops are far
     // brighter than the ground the grade was set for; the hold is darker
-    { const EV = { 2: -0.55, 3: 0.35, 4: -0.7, 5: 0.25, 6: -0.45, 7: 0, 8: 0 }, e = EV[shot.n] ?? 0;
+    { const EV = { 2: -0.85, 3: 0.35, 4: -0.85, 5: 0.15, 6: -0.45, 7: 0, 8: 0 }, e = EV[shot.n] ?? 0;
       this.R.U.exposure.value += e * (shot.n === 8 ? 0 : 1); }
     // touchdown: the body settles on its wheels
     const u = t - tl.land.touch;
@@ -373,7 +403,7 @@ export class Intro {
     if (t > (this.cue.chute_release ?? 27.35) && this.harness?.parent) this.harness.visible = false;
     // clouds: the deck and the low layer fade away before the player takes over
     this.clouds?.setFloorHole?.(t > 15.5);
-    if (this.vol) { this.vol.enable(t < 23.2 && !this.done); this.vol.set(INTROU.uTime.value, 1 - sm(22.8, 23.0, t), 1 - sm(22.8, 23.0, t), 0.5 * (1 - sm(15.0, 16.6, t)), 0.85 * (1 - sm(15.0, 16.6, t))); }      // round 12: a closed deck under the plane (its gaps showed flat ground)
+    if (this.vol) { this.vol.enable(t < 23.2 && !this.done); this.vol.set(INTROU.uTime.value, 1 - sm(22.8, 23.0, t), 1 - sm(22.8, 23.0, t), 0.2 * (1 - sm(15.0, 16.6, t)), 0.85 * (1 - sm(15.0, 16.6, t))); }      // round 14: 0.5 → 0.2: billows, not a slab      // round 12: a closed deck under the plane (its gaps showed flat ground)
     // phones: the far tiers' clay cards (made to face the ground cameras) read as planks from the air
     if (this.mobile) { const air = shot.n === 5 || shot.n === 6; if (air !== this.cardsHidden) { this.cardsHidden = air; this.world.entries.forEach((e) => e.group?.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === 'Distant clay cards') o.visible = !air; })); } }
     if (this.clouds) {

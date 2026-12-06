@@ -22,6 +22,7 @@
 import * as T from 'three';
 import { decodePNG } from './util.js';
 import { withAir } from './sky.js';
+import { cardBroadleaf, cardSpruce, cardShrub, cardMaterial, leafTexture, frondTexture } from './veg.js';
 
 const X0 = -1792, Y0 = -1280, CELL = 8, NX = 448, NY = 320;
 // round 9: the ranges between the stations (terrain/relief.png, .work tools design.mjs), 4 m grid in cm
@@ -135,25 +136,70 @@ export class Land {
 }
 
 /* ---------- the road between stations ---------- */
+/* Round 14 (toward 审计/效果图/目标): worn asphalt (polished wheel paths, darker patches, sealed cracks, broad tone
+   changes), a grey gravel shoulder whose outer edge frays into the verge (the ribbon is cut away there and the
+   ground shows through), and around the pasture (ST01) a two-track dirt road: two compacted ruts with grass up the
+   middle, its edge ragged, giving way to the asphalt 170-215 m out. ROAD_GLSL is shared with ST01's ground, which
+   draws the same dirt track inside the station from a distance-to-centreline map (terrain.js). */
+export const ROAD_GLSL = /* glsl */`
+  float rdH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float rdN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rdH(i), rdH(i + vec2(1, 0)), f.x), mix(rdH(i + vec2(0, 1)), rdH(i + vec2(1, 1)), f.x), f.y); }
+  // the pasture's dirt track at |u| m from the centreline (b: Blender x, y); alpha 0 beyond its ragged edge
+  vec4 dirtTrack(vec2 b, float au, highp sampler2DArray tc){
+    float edge = 2.05 + (rdN(b * 0.35) - 0.5) * 0.55 + (rdN(b * 2.1) - 0.5) * 0.2;
+    float gl = dot(texture(tc, vec3(b * 0.45, 6.0)).rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.25;
+    vec3 soil = vec3(0.30, 0.19, 0.105) * mix(1.0, clamp(gl, 0.6, 1.5), 0.35) * (0.82 + 0.36 * rdN(b * 0.35)) * (0.92 + 0.16 * rdN(b * 2.3));
+    float rut = smoothstep(0.36, 0.12, abs(au - 0.86 - (rdN(b * 0.08) - 0.5) * 0.16));
+    vec3 c = mix(soil, soil * vec3(0.82, 0.8, 0.8) * mix(1.0, clamp(gl, 0.8, 1.2), 0.3), rut);           // ruts: compacted, darker, smoother
+    float med = smoothstep(0.32, 0.12, au) * smoothstep(0.3, 0.6, rdN(b * 5.0 + 3.0));
+    vec3 grass = vec3(0.12, 0.15, 0.045) * (0.8 + 0.4 * rdN(b * 6.0));
+    c = mix(c, grass, med * 0.75);                                                                     // a thin grassy strip up the middle
+    c = mix(c, grass * 0.95, smoothstep(edge - 0.3, edge, au) * smoothstep(0.4, 0.7, rdN(b * 5.5)) * 0.8);   // grass creeping in at the edge
+    return vec4(c, 1.0 - smoothstep(edge - 0.04, edge + 0.04, au));
+  }`;
 export function roadMaterial(tex) {
   const m = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   m.name = 'ROAD · 站间公路';
-  m.customProgramCacheKey = () => 'road8';
+  m.customProgramCacheKey = () => 'road14';
   withAir(m, (sh) => {
     Object.assign(sh.uniforms, { tCol: { value: tex.col }, tNor: { value: tex.nor } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRoad; varying vec2 vRoad; varying vec3 vRW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRoad = aRoad; vRW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray tCol, tNor; varying vec2 vRoad; varying vec3 vRW;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray tCol, tNor; varying vec2 vRoad; varying vec3 vRW;\n' + ROAD_GLSL)
       .replace('#include <map_fragment>', `
-        { vec2 uv = vec2(vRW.x, vRW.z); float u = vRoad.x, along = vRoad.y;
-          vec3 asph = texture(tCol, vec3(uv, 7.0)).rgb, grav = texture(tCol, vec3(uv * 0.8, 6.0)).rgb;
-          float shoulder = smoothstep(2.65, 2.95, abs(u));
-          vec3 c = mix(asph, grav * vec3(1.0, 0.92, 0.82), shoulder);
-          float edge = smoothstep(0.07, 0.03, abs(abs(u) - 2.45)) * (1.0 - shoulder);
+        { vec2 uv = vec2(vRW.x, vRW.z), b = vec2(vRW.x, -vRW.z); float u = vRoad.x, au = abs(u), along = vRoad.y;
+          vec3 asph = texture(tCol, vec3(uv, 7.0)).rgb * (0.86 + 0.28 * rdN(b * 0.12)) * (0.93 + 0.14 * rdN(b * 0.9));
+          // wheel paths (lane centres at +-1.375 m, wheels +-0.78 from there): darker from rubber, a lighter oil-free strip between
+          float lane = abs(au - 1.375), track = smoothstep(0.32, 0.12, abs(lane - 0.78));
+          asph *= (1.0 - 0.12 * track) * (1.0 + 0.06 * smoothstep(0.25, 0.0, lane));
+          // patches: a later, darker asphalt in rectangles here and there
+          float ci = floor(along / 11.0), la = along - ci * 11.0, a0 = rdH(vec2(ci, 1.7)) * 5.0, len = 1.6 + rdH(vec2(ci, 2.9)) * 4.5;
+          float u0 = -2.5 + rdH(vec2(ci, 5.3)) * 2.8, pw = 0.8 + rdH(vec2(ci, 6.1)) * 1.8;
+          float pch = step(0.68, rdH(vec2(ci, 3.1))) * step(a0, la) * step(la, a0 + len) * step(u0, u) * step(u, u0 + pw);
+          asph = mix(asph, asph * 0.6 + vec3(0.004), pch);
+          // sealed cracks: some transverse, a wandering one along the edge
+          float tc = rdH(vec2(floor(along / 7.0), 8.8)), tp = fract(along / 7.0) * 7.0 - 1.5 - tc * 4.0 + (rdN(vec2(u * 1.6, along * 0.2)) - 0.5) * 0.4;
+          float crack = smoothstep(0.04, 0.015, abs(tp)) * step(0.5, tc) * smoothstep(2.7, 2.3, au);
+          crack = max(crack, smoothstep(0.035, 0.012, abs(au - 2.18 - (rdN(vec2(along * 0.09, u > 0.0 ? 2.0 : 9.0)) - 0.5) * 0.45)) * step(0.45, rdN(vec2(along * 0.04, 7.0))));
+          asph *= 1.0 - 0.5 * crack * (1.0 - pch);
+          // shoulder: grey gravel (the scan, mostly desaturated), the asphalt edge broken a little
+          vec3 grav = texture(tCol, vec3(uv * 0.8, 6.0)).rgb; grav = mix(vec3(dot(grav, vec3(0.2126, 0.7152, 0.0722))), grav, 0.3) * 1.05;
+          grav *= 0.82 + 0.3 * rdN(b * 1.3);
+          float sEdge = 2.8 + (rdN(vec2(along * 0.7, u > 0.0 ? 1.0 : 4.0)) - 0.5) * 0.14, shoulder = smoothstep(sEdge - 0.03, sEdge + 0.03, au);
+          vec3 c = mix(asph, grav, shoulder);
+          float edgeL = smoothstep(0.07, 0.03, abs(au - 2.45)) * (1.0 - shoulder);
           float dash = smoothstep(0.06, 0.03, abs(u)) * step(fract(along / 9.0), 0.33);
-          float wear = 0.55 + 0.45 * fract(sin(floor(along / 3.0) * 12.9898) * 43758.5453);
-          c = mix(c, vec3(0.78, 0.77, 0.72), max(edge, dash) * wear);
-          diffuseColor.rgb = c; }`);
+          float wear = (0.55 + 0.45 * rdH(vec2(floor(along / 3.0), 1.0))) * (0.75 + 0.25 * rdN(b * 2.0));
+          c = mix(c, vec3(0.78, 0.77, 0.72), max(edgeL, dash) * wear * (1.0 - 0.6 * pch));
+          // the verge: gravel thins out into the ground, which shows through where the ribbon is cut away
+          float gEdge = 3.2 + (rdN(vec2(along * 0.45, u > 0.0 ? 3.0 : 5.0)) - 0.5) * 0.6 + (rdN(b * 3.3) - 0.5) * 0.22;
+          float a = 1.0 - smoothstep(gEdge - 0.02, gEdge + 0.02, au);
+          // the pasture: a dirt track
+          float dk = 1.0 - smoothstep(170.0, 215.0, length(b));
+          if (dk > 0.0) { vec4 d = dirtTrack(b, au, tCol); c = mix(c, d.rgb, dk); a = mix(a, d.a, dk); }
+          if (a < 0.5) discard;
+          diffuseColor.rgb = c; }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.85;');
   });
   return m;
 }
@@ -330,6 +376,16 @@ export class RangeVeg {
       im.name = 'range ' + name; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(im.count * 3 || Math.round(n * cap) * 3), 3); scene.add(im); return im;
     };
     this.kinds = { spruce: mk(spruceGeometry(), 9000, 'spruce'), broad: mk(broadleafGeometry(3), 9000, 'broadleaf'), scrub: mk(scrubGeometry(), 7000, 'scrub') };
+    // round 14: within NEAR m the card trees (veg.js) take over: real canopies with holes, needle tiers, leafy shrubs
+    this.NEAR = mobile ? 0 : 230; this.near = {};
+    if (this.NEAR) {
+      const leaf = leafTexture('broad', 1), frond = frondTexture(2), mkc = (geo, map, n, name, tr) => {
+        const m = cardMaterial(map, name, { translucent: tr }); const own = m.onBeforeCompile; withAir(m, own); world.prep(m);
+        const im = new T.InstancedMesh(geo, m, n); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.name = 'range card ' + name;
+        im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); scene.add(im); return im;
+      };
+      this.near = { spruce: mkc(cardSpruce(2), frond, 4500, 'spruce', 0.2), broad: mkc(cardBroadleaf(3), leaf, 3500, 'broadleaf', 0.35), scrub: mkc(cardShrub(5), leaf, 3500, 'shrub', 0.3) };
+    }
   }
   cell(cx, cy) {
     const out = [], L = this.land, rooms = this.world.rooms, rd = this.world.terrainTex?.rangeData; if (!rooms || !rd) return out;
@@ -357,7 +413,7 @@ export class RangeVeg {
     const fx = focus.x, fy = -focus.z;
     if (this.last && Math.hypot(fx - this.last[0], fy - this.last[1]) < 30) return;
     this.last = [fx, fy];
-    const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0), n = { spruce: 0, broad: 0, scrub: 0 };
+    const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0), n = { spruce: 0, broad: 0, scrub: 0 }, nn = { spruce: 0, broad: 0, scrub: 0 };
     let budget = 6; const R = this.R;
     for (let cx = Math.floor((fx - R) / 64); cx <= Math.floor((fx + R) / 64); cx++) for (let cy = Math.floor((fy - R) / 64); cy <= Math.floor((fy + R) / 64); cy++) {
       if (Math.hypot((cx + 0.5) * 64 - fx, (cy + 0.5) * 64 - fy) > R + 46) continue;
@@ -369,13 +425,16 @@ export class RangeVeg {
       } else if (items.pending) for (const it of items) if (it.z === null) it.z = this.world.heightAt(it.x, it.y);   // frame and starved the rest of the budget)
       items.pending = items.some((it) => it.z === null);
       for (const it of items) {
-        if (it.z === null) continue; const im = this.kinds[it.kind]; if (n[it.kind] >= im.instanceMatrix.count) continue;
-        const wide = it.kind === 'scrub' ? 1.3 : 0.62;
-        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - 0.3, -it.y); s.set(it.s * wide, it.s, it.s * wide);
-        m.compose(p, q, s); im.setMatrixAt(n[it.kind], m); im.setColorAt(n[it.kind], it.col); n[it.kind]++;
+        if (it.z === null) continue;
+        const nearIm = this.near[it.kind], isNear = nearIm && Math.hypot(it.x - fx, it.y - fy) < this.NEAR && nn[it.kind] < nearIm.instanceMatrix.count;
+        const im = isNear ? nearIm : this.kinds[it.kind], cnt = isNear ? nn : n; if (cnt[it.kind] >= im.instanceMatrix.count) continue;
+        const wide = isNear ? (it.kind === 'scrub' ? 1.2 : 0.95) : it.kind === 'scrub' ? 1.3 : 0.62;
+        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - (isNear ? 0.15 : 0.3), -it.y); s.set(it.s * wide, it.s, it.s * wide);
+        m.compose(p, q, s); im.setMatrixAt(cnt[it.kind], m); im.setColorAt(cnt[it.kind], isNear ? it.col.clone().multiplyScalar(1.25) : it.col); cnt[it.kind]++;
       }
     }
     if (this.cells.size > 900) this.cells.clear();
     for (const [k, im] of Object.entries(this.kinds)) { im.count = n[k]; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+    for (const [k, im] of Object.entries(this.near)) { im.count = nn[k]; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   }
 }

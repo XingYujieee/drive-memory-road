@@ -21,7 +21,7 @@ import { SkyOcclusion, patchOcclusion, OCC } from './occlusion.js';
 import { createPhysics } from './physics.js';
 import { Driver } from './drive.js';
 import { Roadside, RangeVeg } from './land.js';
-import { Memories } from './memories.js';
+import { Gallery } from './gallery.js';
 import { Rooms, REGION, setSkyTable } from './rooms.js';
 import { Intro, patchIntro, introMode } from './intro.js';
 import { lookOf } from './look.js';
@@ -71,7 +71,7 @@ const meadow = mobile || qs.has('nomeadow') ? null : new Meadow(scene, world.lan
 // their shaders now (with the scene's lights), not on the frame a first tree or rock appears (a phone stalled ~60-180 ms)
 try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
-const memories = await new Memories().init(world.routes, (p) => { paused = p; });
+let memories = { present() {}, update() {} };   // the gallery stops, built once physics exists (they have colliders)
 window.__drive = { get safety() { return safety; }, get look() { return look; }, rangeVeg, meadow, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
@@ -211,6 +211,7 @@ if (driving) {
   };
   driver = new Driver({ scene, camera, physics, world, canvas, ktx: world.ktx });
   safety = new Safety({ world, physics, driver });
+  memories = await new Gallery().init({ scene, routes: world.routes, physics, stations: world, onPause: (p) => { paused = p; } });
   if (introMode(qs) !== 'off') driver.frozen = true;                      // the intro places the car
   // the whole road network once: ST01 → 02 → 06 → 01 → 07 → 05 → 04 → 03 → 01 ('-' = drive a route backwards)
   const tour = (qs.get('tour') || 'ST01_ST02,ST02_ST06,-ST01_ST06,ST01_ST07,-ST05_ST07,-ST04_ST05,-ST03_ST04,-ST01_ST03').split(',');
@@ -311,7 +312,7 @@ renderer.setAnimationLoop(async (t) => {
     const introHolds = intro && !intro.done && !intro.handed;          // the intro moves the car until touchdown
     if (!introHolds && (carReady || driver.frozen) && !paused && (window.__drive.ready || driver.frozen || intro?.handed)) driver.update(dt, { auto: qs.has('auto') });
     if (carReady && !driver.frozen && !paused && (!intro || intro.done) && !view11) safety.update(dt);      // round 15: water, the map's edge
-    if ((!intro || intro.done) && !view11) { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
+    if ((!intro || intro.done) && !view11) memories.update(dt, physics.car.pose(1).p);
   }
   mark('stream+drive');
   if (driving) await applyPhase(Number(qs.get('phase') ?? 2), view11 ? view11.at : intro && !intro.done ? intro.focus() : physics.car.pose(1).p, { region: true, air: !intro || intro.done });   // the room the car is in

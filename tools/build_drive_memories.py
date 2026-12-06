@@ -9,8 +9,8 @@ runtime/drive/memories/{s,m}/, then writes runtime/drive/memories/memories.json:
   {STxx: {place, en, zh, region, lat, lon, anchor: [x, y, z] (Blender world, the centre of the
           station's PHOTO_ boards), photos: [{id, s, m, w, h, title, zh}]}}
 Stations and places follow the island stops of the x1ng drive mode:
-  ST01 On the Road (the archive's photos without a place; documentary, ecological and cityscape
-       frames, first 12)   ST02 Qinghai–Gansu   ST03 Yunnan   ST04 Beijing   ST05 Nanjing
+  ST01 On the Road (twelve of the archive's photos without a place: the road and the open country, no
+       city views; round 15)   ST02 Qinghai–Gansu   ST03 Yunnan   ST04 Beijing   ST05 Nanjing
   ST06 Egypt (Giza, Cairo, Luxor)   ST07 Shanghai
 """
 import json, shutil, sys
@@ -29,6 +29,7 @@ STATIONS = {
     'ST06': (('Giza', 'Cairo', 'Luxor'), 'Egypt', '埃及', 'Giza across the Nile · 隔河望吉萨', '29.98°N', '31.13°E'),
     'ST07': ('Shanghai', 'Shanghai', '上海', 'The Bund to Lujiazui · 浦江西岸', '31.24°N', '121.50°E'),
 }
+ST01_PICK = ['057', '061', '046', '089', '018', '031', '012', '016', '072', '121', '037', '048']   # windshield, hay-bale canyon, fields, terraces, storm, open arms, gulls, fireflies, islands
 OUT = D / 'runtime/drive/memories'
 for sub in ('s', 'm'):
     (OUT / sub).mkdir(parents=True, exist_ok=True)
@@ -39,7 +40,9 @@ for st in man['stations']:
     sid = st['id']; place, en, zh, region, lat, lon = STATIONS[sid]
     places = place if isinstance(place, tuple) else (place,)
     sel = [r for r in rows if r[6] in places]
-    if sid == 'ST01': sel = [r for r in sel if r[3] in ('documentary', 'ecological', 'cityscape')][:12]
+    # round 15: the pasture shows the road and the open country, not city skylines (the archive's place-less photos include
+    # Shanghai night views; the first 12 of 'documentary, ecological, cityscape' put them at the barn)
+    if sid == 'ST01': sel = [r for k in ST01_PICK for r in sel if r[0].startswith(k + '-')]
     meta = json.loads((D / st['lod_assets'] / 'station.json').read_text())
     boards = [p['pos'] for p in meta['interact'] if p['name'].startswith('PHOTO_')]
     c = [sum(p[k] for p in boards) / len(boards) + st['origin'][k] for k in range(3)]

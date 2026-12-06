@@ -13,7 +13,7 @@ const req = createRequire(import.meta.url);
 const {NodeIO} = req('@gltf-transform/core');
 const {ALL_EXTENSIONS} = req('@gltf-transform/extensions');
 const {weldPrimitive, simplifyPrimitive, prune} = req('@gltf-transform/functions');
-const MIN_TRIS = 2500;
+const MIN_TRIS = +(process.env.MIN_TRIS ?? 2500);          // round 14: MIN_TRIS=… for parts made of many small primitives (ST04's palace wall)
 const {MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier} = await import(req.resolve('meshoptimizer'));
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder});

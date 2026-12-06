@@ -185,6 +185,9 @@ export class Meadow {
       const slope = Math.hypot(zx - z, zy - z) / 1.5; if (slope > 0.9) continue;                       // cliffs stay rock
       const tn = W.rooms?.tint(x, y) ?? [1, 0.82, 0.62, 0.3], tm = (tn[0] + tn[1] + tn[2]) / 3, dry = sm(0.15, 0.6, a);
       const v = 0.95 + 0.45 * rnd(y * 1.7 + k);
+      // the region's own grass: Beijing's autumn straw, the pasture's golden green (targets R01, H01)
+      const rid = W.rooms?.ids?.[W.rooms.cell(x, y).i], rt = rid === 'ST04' ? [1.55, 1.05, 0.4] : rid === 'ST01' ? [1.2, 1.08, 0.62] : null;
+      if (rt) { out.push({ i: k % this.kinds.length, x, y, z, r, s: (1.2 + 0.9 * rnd(x * 2.9 + k)) * (slope > 0.5 ? 0.7 : 1), yaw: rnd(k * 3.1 + x) * 6.283, col: rt.map((c) => c * v) }); continue; }
       out.push({ i: k % this.kinds.length, x, y, z, r, s: (1.1 + 0.9 * rnd(x * 2.9 + k)) * (1 + 0.3 * dry) * (slope > 0.5 ? 0.7 : 1), yaw: rnd(k * 3.1 + x) * 6.283,
         col: [v * (1.0 + 0.55 * dry) * tn[0] / tm, v * (1.0 + 0.12 * dry) * tn[1] / tm, v * (1.0 - 0.3 * dry) * tn[2] / tm] });
     }

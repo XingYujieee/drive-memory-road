@@ -165,17 +165,17 @@ const TWEAKS = {
   'NJ05 · 中华门城砖': { weather: 1 }, 'NJ05 · 压顶旧石': { weather: 0.8 },
   'PBR / barn / near / Meter.001 / ao_00': { weather: 0.7 },
   'SH07 · 楼群立面 grey 0': { floors: [3.8, 2.4, 0, 1.5] },
-  'SH07 · 楼群立面 grey 1': { floors: [3.8, 2.4, 1, 1.5] },
-  'SH07 · 楼群立面 grey 2': { floors: [3.8, 2.4, 2, 1.5] },
-  'SH07 · 楼群立面 blue 0': { floors: [3.8, 2.4, 3, 1.5] },
-  'SH07 · 楼群立面 blue 1': { floors: [3.8, 2.4, 4, 1.5] },
-  'SH07 · 楼群立面 blue 2': { floors: [3.8, 2.4, 5, 1.5] },
-  'SH07 · 楼群立面 green 0': { floors: [3.8, 2.4, 6, 1.5] },
-  'SH07 · 楼群立面 green 1': { floors: [3.8, 2.4, 7, 1.5] },
-  'SH07 · 楼群立面 green 2': { floors: [3.8, 2.4, 8, 1.5] },
-  'SH07 · 楼群立面 stone 0': { floors: [3.8, 2.4, 9, 1.5] },
-  'SH07 · 楼群立面 stone 1': { floors: [3.8, 2.4, 10, 1.5] },
-  'SH07 · 楼群立面 stone 2': { floors: [3.8, 2.4, 11, 1.5] },
+  'SH07 · 楼群立面 grey 1': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 grey 2': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 blue 0': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 blue 1': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 blue 2': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 green 0': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 green 1': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 green 2': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 stone 0': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 stone 1': { floors: [3.8, 2.4, 0, 1.5] },
+  'SH07 · 楼群立面 stone 2': { floors: [3.8, 2.4, 0, 1.5] },
   'SH07 · 上海中心双层玻璃': { floors: [4.4, 3.0, 21, 0.6] }, 'SH07 · 环球金融中心深色玻璃': { floors: [4.2, 3.0, 22, 0.55] }, 'SH07 · 金茂银灰金属竖肋': { floors: [4.0, 2.6, 23, 0.55] },
   'LAMP|PBR / plasterPale / near / Meter': { glow: [1.0, 0.58, 0.26, 0.55], lift: 0.5 },
 };
@@ -425,7 +425,10 @@ export class World {
         if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
         if (this.procedural[nm]) foliage(m, this.procedural[nm]);
         if (nm === 'ROAD · 砂砾路肩') regrade(m, 0.3, [0.9, 0.9, 0.92]);
-        { const tw = m.userData.lampPane ? TWEAKS['LAMP|' + nm] : TWEAKS[sid + '|' + nm] ?? TWEAKS[nm]; if (tw) tweak(m, tw); }           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)
+        { const tw = m.userData.lampPane ? TWEAKS['LAMP|' + nm] : TWEAKS[sid + '|' + nm] ?? TWEAKS[nm];
+          // phones: only the city's lights (each adjusted material is one more shader to compile as a station streams in;
+          // a phone without parallel compilation stalls on them), the rest as round 12
+          if (tw && (!this.mobile || tw.floors || tw.glow)) tweak(m, tw); }           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)
         // far silhouette cards are flat quads: light them as if they faced the sun a little, so a pyramid
         // or skyline seen edge-on to the light is not a black cut-out (the card colour carries baked shading)
         if (nm === 'Distant clay cards') cardLight(m);

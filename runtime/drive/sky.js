@@ -26,7 +26,7 @@ export const SKYU = {
   skyCam: { value: null }, skyNish: { value: null }, skyCamB: { value: null }, skyNishB: { value: null }, skyMix: { value: 0 }, cSunDir: { value: new T.Vector3(0, 0, 1) }, cSunCol: { value: new T.Vector3(1, 1, 1) },
   cFloor: { value: new T.Vector3() }, cStrength: { value: 0 }, cOn: { value: 1 }, beijing: { value: 0 },
   sunDir: { value: new T.Vector3(0, 0, 1) }, sunDiscCol: { value: new T.Vector3() }, sunDiscCos: { value: 2 },
-  skyLk: { value: new T.Vector4(0, 1, 3, 0) }, skyLk2: { value: new T.Vector4(1, 0, 0, 0) }, skyZen: { value: new T.Vector3(1, 1, 1) }, skyHor: { value: new T.Vector3(1, 1, 1) }, skySunC: { value: new T.Vector3(1, 1, 1) },
+  skyLk: { value: new T.Vector4(0, 1, 3, 0) }, skyLk2: { value: new T.Vector4(1, 0, 0, 0) }, skyZen: { value: new T.Vector3(1, 1, 1) }, skyHor: { value: new T.Vector3(1, 1, 1) }, skySunC: { value: new T.Vector3(1, 1, 1) }, skyHorAway: { value: new T.Vector3(1, 1, 1) },
 };
 
 /** Replace three's fog with the Blender volume (call before anything compiles; needs scene.fog set). */
@@ -179,7 +179,7 @@ export async function createSky(renderer, scene) {
     last = [A, B, t, { beijing, fogScale, fogTint, fogExt, clouds }];
     const pa = A.p, pb = B.p, ka = keyOf(pa), kb = keyOf(pb);
     const lk = lookOf(A.ix, B.ix, t);                              // round 14: the phase look (look.js)
-    SKYU.skyLk.value.set(lk.sky, lk.zl, lk.hexp, lk.sunw); SKYU.skyLk2.value.set(lk.lum, lk.cov, 0, 0); SKYU.skyZen.value.fromArray(lk.zen); SKYU.skyHor.value.fromArray(lk.hor); SKYU.skySunC.value.fromArray(lk.sun); AIRU.fNear.value = lk.near;
+    SKYU.skyLk.value.set(lk.sky, lk.zl, lk.hexp, lk.sunw); SKYU.skyLk2.value.set(lk.lum, lk.cov, 0, 0); SKYU.skyZen.value.fromArray(lk.zen); SKYU.skyHor.value.fromArray(lk.hor); SKYU.skySunC.value.fromArray(lk.sun); SKYU.skyHorAway.value.fromArray(lk.away); AIRU.fNear.value = lk.near;
     SKYU.skyCam.value = A.tCam; SKYU.skyNish.value = A.tNish; SKYU.skyCamB.value = B.tCam; SKYU.skyNishB.value = B.tNish; SKYU.skyMix.value = t;
     SKYU.sunDir.value.fromArray(lerp3(pa.sun.dir, pb.sun.dir, t)).normalize();
     const disc = (pa.sun.disc ? 1 - t : 0) + (pb.sun.disc ? t : 0);

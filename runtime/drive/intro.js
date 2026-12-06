@@ -364,7 +364,7 @@ export class Intro {
     INTROU.uFlutter.value = sm(10.6, 12.0, t) * (1 - sm(22.3, 23, t));
     // exposure per shot on top of ST01's dusk grade: into the low sun the sky and the cloud tops are far
     // brighter than the ground the grade was set for; the hold is darker
-    { const EV = { 2: -0.55, 3: 0.35, 4: -0.7, 5: 0.25, 6: -0.45, 7: 0, 8: 0 }, e = EV[shot.n] ?? 0;
+    { const EV = { 2: -0.85, 3: 0.35, 4: -0.85, 5: 0.15, 6: -0.45, 7: 0, 8: 0 }, e = EV[shot.n] ?? 0;
       this.R.U.exposure.value += e * (shot.n === 8 ? 0 : 1); }
     // touchdown: the body settles on its wheels
     const u = t - tl.land.touch;
@@ -373,7 +373,7 @@ export class Intro {
     if (t > (this.cue.chute_release ?? 27.35) && this.harness?.parent) this.harness.visible = false;
     // clouds: the deck and the low layer fade away before the player takes over
     this.clouds?.setFloorHole?.(t > 15.5);
-    if (this.vol) { this.vol.enable(t < 23.2 && !this.done); this.vol.set(INTROU.uTime.value, 1 - sm(22.8, 23.0, t), 1 - sm(22.8, 23.0, t), 0.5 * (1 - sm(15.0, 16.6, t)), 0.85 * (1 - sm(15.0, 16.6, t))); }      // round 12: a closed deck under the plane (its gaps showed flat ground)
+    if (this.vol) { this.vol.enable(t < 23.2 && !this.done); this.vol.set(INTROU.uTime.value, 1 - sm(22.8, 23.0, t), 1 - sm(22.8, 23.0, t), 0.2 * (1 - sm(15.0, 16.6, t)), 0.85 * (1 - sm(15.0, 16.6, t))); }      // round 14: 0.5 → 0.2: billows, not a slab      // round 12: a closed deck under the plane (its gaps showed flat ground)
     // phones: the far tiers' clay cards (made to face the ground cameras) read as planks from the air
     if (this.mobile) { const air = shot.n === 5 || shot.n === 6; if (air !== this.cardsHidden) { this.cardsHidden = air; this.world.entries.forEach((e) => e.group?.traverse((o) => { if (o.isMesh && [].concat(o.material)[0]?.name === 'Distant clay cards') o.visible = !air; })); } }
     if (this.clouds) {

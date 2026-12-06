@@ -48,7 +48,7 @@ vec2 eqUV(vec3 d){ return vec2(0.5 + atan(-d.y, d.x) * 0.15915494, 0.5 + asin(cl
 export const SKY = /* glsl */`
 uniform sampler2D skyCam, skyNish, skyCamB, skyNishB; uniform float skyMix;   // camera sky without the cloud layer; raw Nishita colour; a second phase mixed in by skyMix (round 9)
 uniform vec3 cSunDir, cSunCol, cFloor, sunDir, sunDiscCol; uniform float cStrength, cOn, beijing, sunDiscCos;
-uniform vec4 skyLk, skyLk2; uniform vec3 skyZen, skyHor, skySunC;        // round 14 (look.js): (blend, zenith luminance, horizon exponent, sun warmth); chroma at the zenith, horizon, toward the sun
+uniform vec4 skyLk, skyLk2; uniform vec3 skyZen, skyHor, skySunC, skyHorAway;        // round 14 (look.js): (blend, zenith luminance, horizon exponent, sun warmth); chroma at the zenith, horizon, toward the sun
 ${EQ}
 vec3 cloudLayer(vec3 d, vec3 clear, out float density){
   float zc = d.z + 0.15;                                      // round 7: no streaks at the horizon
@@ -73,7 +73,8 @@ vec3 skyRadiance(vec3 d){
   vec3 clear = mix(texture(skyCam, eqUV(d)).rgb, texture(skyCamB, eqUV(d)).rgb, skyMix);
   if (skyLk.x > 0.0) {   // round 14: the clear sky's brightness as rendered, its colour from the phase's gradient (a clean, saturated sky)
     float l = dot(clear, vec3(0.2126, 0.7152, 0.0722)), f = pow(1.0 - clamp(d.z, 0.0, 1.0), skyLk.z);
-    vec3 ch = mix(skyZen, skyHor, f); ch = mix(ch, skySunC, pow(max(dot(d, sunDir), 0.0), 5.0) * skyLk.w * (0.4 + 0.6 * f));
+    float az = clamp(dot(normalize(d.xy + 1e-5), normalize(sunDir.xy + 1e-5)) * 0.5 + 0.5, 0.0, 1.0);       // the horizon warm toward the sun only
+    vec3 ch = mix(skyZen, mix(skyHorAway, skyHor, az * az), f); ch = mix(ch, skySunC, pow(max(dot(d, sunDir), 0.0), 5.0) * skyLk.w * (0.4 + 0.6 * f));
     clear = mix(clear, ch * l * mix(skyLk.y, 1.0, f) * skyLk2.x, skyLk.x);               // skyLk2.x: the sky's brightness against the land
   }
   float dens; vec3 cl = cloudLayer(d, clear, dens);
@@ -211,11 +212,11 @@ vec3 farColor(vec2 b, float z, float scan){
   vec3 near = roomAtlas(e, 2.0).rgb * 2.0 * vec3(0.27, 0.27, 0.13);        // the region's ground at the edge (as bright as the splat's)
   vec3 c = mix(near, farPal(atan(b.y, b.x)), smoothstep(200.0, 3500.0, d));
   // patchwork: fields in cells of ~90-180 m (crisp edges, each its own shade), clumps of wood, all softening with distance
-  vec2 q = b / mix(110.0, 260.0, fn(b / 1500.0)) + vec2(ffbm(b / 600.0), ffbm(b / 600.0 + 3.0)) * 0.8;
+  vec2 q = b / mix(110.0, 260.0, fn(b / 1500.0)) + vec2(ffbm(b / 600.0), ffbm(b / 600.0 + 3.0)) * 1.6 + vec2(ffbm(b / 180.0), ffbm(b / 180.0 + 5.0)) * 0.5;   // round 14: warped, not a grid of tiles
   float field = fh(floor(q)), edgeF = smoothstep(0.0, 0.06, min(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y), 1.0 - fract(q.y))));
-  float woods = smoothstep(0.5, 0.66, ffbm(b / 700.0 + 7.0)) + step(0.86, fh(floor(b / 24.0))) * 0.6;
+  float woods = smoothstep(0.46, 0.62, ffbm(b / 700.0 + 7.0)) + smoothstep(0.6, 0.75, ffbm(b / 60.0 + 1.0)) * 0.5;
   float arid = smoothstep(0.25, 0.4, c.r - c.g);
-  c *= mix(0.72 + 0.56 * field, 1.0, arid * 0.7) * mix(0.85, 1.0, edgeF);
+  c *= mix(0.86 + 0.28 * field, 1.0, arid * 0.7) * mix(0.93, 1.0, edgeF) * (0.8 + 0.4 * ffbm(b / 90.0 + 2.0));
   c = mix(c, vec3(0.04, 0.07, 0.035), clamp(woods, 0.0, 1.0) * 0.65 * (1.0 - arid));
   c *= mix(1.0, clamp(scan, 0.7, 1.35), 0.6);
   c = mix(c, vec3(0.7, 0.7, 0.72), smoothstep(850.0, 1150.0, z + (ffbm(b / 220.0) - 0.5) * 220.0) * smoothstep(1.2, 1.9, atan(b.y, b.x)) * (1.0 - smoothstep(1.9, 2.4, atan(b.y, b.x))));   // snow on the far northern ranges

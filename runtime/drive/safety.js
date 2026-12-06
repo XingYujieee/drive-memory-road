@@ -11,11 +11,14 @@ export class Safety {
     Object.assign(this, { world, physics, driver });
     this.safe = null; this.tSafe = 0; this.wet = 0; this.off = 0; this.rc = new T.Raycaster(); this.boxes = new Map(); this.events = [];
   }
-  /** water surface height over three (x, z), or null */
+  /** water surface height over three (x, z), or null. Only the water of stations drawn at LOD0/1: a far station's LOD2
+      water is coarse and lay over the ST01 → ST04 road (a 'water' rescue at 24 m/s on dry asphalt) */
   waterAt(x, z) {
     let best = null; const o = new T.Vector3(x, 400, z);
     for (const m of this.world.water) {
       let b = this.boxes.get(m); if (!b) { b = new T.Box3().setFromObject(m); this.boxes.set(m, b); }
+      if (b.lvl === undefined) for (let q = m; q; q = q.parent) { const e = this.world.entries.find((e) => e.group === q); if (e) { b.lvl = e.level; break; } }
+      if (!(b.lvl <= 1)) continue;                       // (unknown while its station is still being built: not yet)
       if (x < b.min.x || x > b.max.x || z < b.min.z || z > b.max.z) continue;
       this.rc.set(o, new T.Vector3(0, -1, 0)); this.rc.far = 800;
       const h = this.rc.intersectObject(m, false)[0]; if (h && (best === null || h.point.y > best)) best = h.point.y;

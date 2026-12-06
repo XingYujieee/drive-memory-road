@@ -125,6 +125,17 @@ function foliage(m, d) {
   m.needsUpdate = true;
 }
 
+/** round 14: a material's colour pulled toward grey (sat 0..1) and tinted */
+function regrade(m, sat, tint) {
+  const own = m.onBeforeCompile;
+  m.customProgramCacheKey = () => 'regrade' + sat + tint;
+  m.onBeforeCompile = function (sh, r) {
+    own.call(this, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, ${sat.toFixed(3)}) * vec3(${tint.map((v) => v.toFixed(3)).join(', ')});`);
+  };
+  m.needsUpdate = true;
+}
 function cardLight(m) {
   const own = m.onBeforeCompile;
   m.customProgramCacheKey = () => 'card';
@@ -240,7 +251,7 @@ export class World {
     for (const e of this.entries) {
       const m = await this.meta(e), base = new URL(e.r.lod_assets, ROOT);
       if (!(m.id in this.grounds)) {
-        const g0 = await stationGround(this.ktx, this.terrainTex, m.id, base, m, e.r.origin);
+        const g0 = await stationGround(this.ktx, this.terrainTex, m.id, base, m, e.r.origin, this.land);
         if (g0) { g0.userData.shared = true; for (const v of Object.values(g0)) if (v?.isTexture) v.userData.shared = true; this.prep(g0); }
         this.grounds[m.id] = g0;
       }
@@ -291,6 +302,7 @@ export class World {
         }
         if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
         if (this.procedural[nm]) foliage(m, this.procedural[nm]);
+        if (nm === 'ROAD · 砂砾路肩') regrade(m, 0.3, [0.9, 0.9, 0.92]);           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)
         // far silhouette cards are flat quads: light them as if they faced the sun a little, so a pyramid
         // or skyline seen edge-on to the light is not a black cut-out (the card colour carries baked shading)
         if (nm === 'Distant clay cards') cardLight(m);
@@ -318,7 +330,7 @@ export class World {
       // re-upload, no shader recompile; ST01's 2048 px meadow image cost ~100 ms per switch on a phone)
       this.grounds ??= {};
       if (!(m.id in this.grounds)) {
-        const g0 = await stationGround(this.ktx, this.terrainTex, m.id, base, m, e.r.origin);
+        const g0 = await stationGround(this.ktx, this.terrainTex, m.id, base, m, e.r.origin, this.land);
         if (g0) { g0.userData.shared = true; for (const v of Object.values(g0)) if (v?.isTexture) v.userData.shared = true; this.prep(g0); }
         this.grounds[m.id] = g0;
       }

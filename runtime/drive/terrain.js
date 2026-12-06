@@ -24,6 +24,7 @@ import { NOISE, FAR_GLSL } from './glsl.js';
 import { roomAtlas } from './rooms.js';
 import { AIRU } from './sky.js';
 import { decodePNG } from './util.js';
+import { ROAD_GLSL } from './land.js';
 
 const TER = new URL('./terrain/', import.meta.url);
 let shared = null;
@@ -214,21 +215,26 @@ export function groundMaterial(tex, opts = {}) {
   const key = 'ground11' + (opts.overlay ? '-ov' : '') + (opts.sand ? '-sand' : '');
   m.customProgramCacheKey = () => key;
   const U = { tBiome: { value: tex.biome }, tVar: { value: tex.variation }, tRoad: { value: tex.road }, tCol: { value: tex.col }, tNor: { value: tex.nor }, tOrm: { value: tex.orm }, tRange: { value: tex.range } };
-  if (opts.overlay) Object.assign(U, { tOver: { value: opts.overlay.map }, overRect: { value: new T.Vector4(...opts.overlay.rect) }, overFade: { value: opts.overlay.fade ?? 60 } });
+  if (opts.overlay) Object.assign(U, { tOver: { value: opts.overlay.map }, overRect: { value: new T.Vector4(...opts.overlay.rect) }, overFade: { value: opts.overlay.fade ?? 60 }, tRoadD: { value: opts.overlay.roadDist ?? null } });
   if (opts.sand) Object.assign(U, { tSand: { value: opts.sand.col }, tSandN: { value: opts.sand.nor }, sandC: { value: new T.Vector2(...opts.sand.centre) }, sandR: { value: new T.Vector2(opts.sand.r0, opts.sand.r1) } });
   return withAir(m, (sh) => {
     Object.assign(sh.uniforms, U);
     WORLDPOS(sh);
     let pars = SPLAT_GLSL, colour = 'vec3 gc = splat(vTW, vTN);', post = '';
     if (opts.overlay) {
-      pars += '\nuniform sampler2D tOver; uniform vec4 overRect; uniform float overFade;';
+      pars += '\nuniform sampler2D tOver, tRoadD; uniform vec4 overRect; uniform float overFade;\n' + ROAD_GLSL;
       colour += `
         { vec2 b = vec2(vTW.x, -vTW.z), q = (b - overRect.xy) / overRect.zw;
           vec2 e = min(b - overRect.xy, overRect.xy + overRect.zw - b);
           float wo = smoothstep(0.0, overFade, min(e.x, e.y));
           // the meadow image is 0.23 m/px but flat: borrow the grass scan's light/dark and relief
           vec3 gs = texture(tCol, vec3(vec2(b.x, 1.0 - b.y), 0.0)).rgb; float det = clamp(dot(gs, vec3(0.333)) / 0.22, 0.6, 1.5);
-          gc = mix(gc, texture(tOver, vec2(q.x, 1.0 - q.y)).rgb * mix(1.0, det, 0.5), wo); sN *= 1.0 - 0.5 * wo; sR = mix(sR, 0.9, wo); }`;
+          vec3 ov = texture(tOver, vec2(q.x, 1.0 - q.y)).rgb;
+          // round 14: the painted beige road becomes meadow, and the dirt track is drawn from the distance to the route
+          // centreline (the drive's road ribbon draws the same track beyond the station core: land.js ROAD_GLSL)
+          ov = mix(ov, vec3(0.150, 0.220, 0.061), smoothstep(-0.03, 0.04, ov.r - ov.g));
+          gc = mix(gc, ov * mix(1.0, det, 0.5), wo); sN *= 1.0 - 0.5 * wo; sR = mix(sR, 0.9, wo);
+          vec4 dt = dirtTrack(b, texture(tRoadD, q).r * 8.0, tCol); gc = mix(gc, dt.rgb, dt.a * wo); sN *= 1.0 - dt.a * wo * 0.6; }`;
     }
     if (opts.sand) {
       pars += '\nuniform sampler2D tSand, tSandN; uniform vec2 sandC, sandR; float wSand;\n' + NOISE + RIPPLE_GLSL;
@@ -267,8 +273,30 @@ export function groundMaterial(tex, opts = {}) {
 }
 export const splatMaterial = (tex) => groundMaterial(tex);
 
+/** squared Euclidean distance (texels) from each texel to the nearest texel whose mask is != v (Felzenszwalb) */
+function edt(M, n, v) {
+  const INF = 1e12, f = new Float64Array(n * n), d = new Float64Array(n), z = new Float64Array(n + 1), g = new Int32Array(n), row = new Float64Array(n);
+  for (let q = 0; q < n * n; q++) f[q] = M[q] === v ? INF : 0;
+  const pass = (get, set) => {
+    for (let a = 0; a < n; a++) {
+      for (let i = 0; i < n; i++) row[i] = get(a, i);
+      let kk = 0; g[0] = 0; z[0] = -INF; z[1] = INF;
+      for (let q = 1; q < n; q++) {
+        let sv = ((row[q] + q * q) - (row[g[kk]] + g[kk] * g[kk])) / (2 * q - 2 * g[kk]);
+        while (sv <= z[kk]) { kk--; sv = ((row[q] + q * q) - (row[g[kk]] + g[kk] * g[kk])) / (2 * q - 2 * g[kk]); }
+        kk++; g[kk] = q; z[kk] = sv; z[kk + 1] = INF;
+      }
+      kk = 0; for (let q = 0; q < n; q++) { while (z[kk + 1] < q) kk++; d[q] = (q - g[kk]) * (q - g[kk]) + row[g[kk]]; }
+      for (let i = 0; i < n; i++) set(a, i, d[i]);
+    }
+  };
+  pass((a, i) => f[a * n + i], (a, i, x) => { f[a * n + i] = x; });
+  pass((a, i) => f[i * n + a], (a, i, x) => { f[i * n + a] = x; });
+  return f;
+}
+
 /** a station's own ground, blended into the world splat outside the area it was made for */
-export async function stationGround(ktx, tex, station, base, meta, origin) {
+export async function stationGround(ktx, tex, station, base, meta, origin, land = null) {
   if (station === 'ST02') {
     const g = await (await fetch(new URL('ground/ground.json', base))).json();
     const load = (k) => ktx.loadAsync(new URL('ground/' + g.maps[k].file, base).href);
@@ -281,7 +309,24 @@ export async function stationGround(ktx, tex, station, base, meta, origin) {
     const map = await new T.TextureLoader().loadAsync(new URL(meta.terrain_color.file, base).href);
     map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; map.userData.shared = true;
     const L = meta.terrain_color;
-    return groundMaterial(tex, { name: 'Färlev · 牧草和碎石路', overlay: { map, rect: [origin[0] + L.xy_min[0], origin[1] + L.xy_min[1], L.xy_size[0], L.xy_size[1]], fade: 60 } });
+    const rect = [origin[0] + L.xy_min[0], origin[1] + L.xy_min[1], L.xy_size[0], L.xy_size[1]];
+    // round 14: distance to the nearest route centreline over the image (0.94 m texels, 8 m full scale), for the dirt track
+    // the station's own lanes are painted into the image (beige bands ~4.2 m wide, not routes): their centreline distance is
+    // 2.1 m + the signed distance to the band's edge (a distance transform of the paint mask); the routes leave from their ends
+    let roadDist = null;
+    if (land) {
+      const img = await decodePNG(new URL(meta.terrain_color.file, base)), n = 1024, k = img.w / n, M = new Uint8Array(n * n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = ((n - 1 - j) * k * img.w + i * k) * img.ch; M[j * n + i] = img.data[o] - img.data[o + 1] > 6 ? 1 : 0; }
+      const px = rect[2] / n, dIn = edt(M, n, 1), dOut = edt(M, n, 0), d = new Uint8Array(n * n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const q = j * n + i, sd = M[q] ? -Math.sqrt(dIn[q]) * px : Math.sqrt(dOut[q]) * px;
+        let au = 2.1 + sd;
+        if (au > 1.5) au = Math.min(au, land.road(rect[0] + (i + 0.5) * px, rect[1] + (j + 0.5) * px).d);
+        d[q] = Math.round(255 * Math.min(1, Math.max(0, au) / 8));
+      }
+      roadDist = new T.DataTexture(d, n, n, T.RedFormat, T.UnsignedByteType); roadDist.magFilter = roadDist.minFilter = T.LinearFilter; roadDist.needsUpdate = true; roadDist.userData.shared = true;
+    }
+    return groundMaterial(tex, { name: 'Färlev · 牧草和碎石路', overlay: { map, rect, fade: 60, roadDist } });
   }
   return null;
 }

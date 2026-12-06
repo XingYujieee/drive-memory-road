@@ -57,7 +57,7 @@ const occ = new SkyOcclusion(renderer, scene, { size: mobile ? 512 : 1024, span:
 // a hero camera (static) still draws everything
 const CUTS = mobile ? { ST01: { carpetNear: 8, carpetFar: 30, carpetCap: 0.3, detailStep: 2, noFoliageShadows: true }, ST03: { noFoliageShadows: true, lod0Radius: 120 },
   ST06: { reflectMinRadius: 12 } } : qs.has('cam') ? {} : Object.fromEntries(['ST01', 'ST02', 'ST03', 'ST04', 'ST05', 'ST06', 'ST07'].map((id) => [id, {
-    carpetNear: 8, carpetFar: 32, carpetCap: 0.22, noCarpetShadows: true, reflectMinRadius: 3, ...(id === 'ST01' ? { detailStep: 2 } : {}) }]));
+    carpetNear: 8, carpetFar: 32, carpetCap: 0.22, noCarpetShadows: true, reflectMinRadius: id === 'ST07' ? 15 : id === 'ST06' ? 10 : 6, shadowMinRadius: 3, ...(id === 'ST01' ? { detailStep: 2 } : {}) }]));   // (the mirror: Lujiazui's towers, the pyramids)
 const world = await new World(scene, renderer, { csm, mobile, cuts: CUTS }).init(sky.meta.emission_by_phase);
 const water = new Water(scene, renderer, world, { scale: Q.reflect });   // (Q.reflect: 0.4 of the drawing buffer on desktop)
 world.camera = camera;
@@ -153,6 +153,8 @@ async function applyPhase(ix, at, { region = false, air = true } = {}) {
   const sd = sky.threeSunDir();
   csm.lightDirection.copy(sd).negate();
   for (const l of csm.lights) { l.color.copy(sky.sun.col); l.intensity = sky.sun.energy; }
+  // round 15: driving, no shadow maps when the key light is too weak to cast a visible shadow (the moon at blue hour: ~200 draw calls at the Bund)
+  renderer.shadowMap.autoUpdate = !(driving && sky.sun.energy < 0.3);   // (no recompiles: the maps are just not redrawn while the light is too weak to show them)
   world.setPhase(pa, pb, tp);
   phase = tp < 0.5 ? pa : pb;
   look = { A: region ? look.A : r.A, B: region ? look.B : r.B, t: +t.toFixed(2), phases: [pa, pb, +tp.toFixed(2)], dest, road: r.road?.route ?? null };
@@ -252,7 +254,7 @@ const clock = new T.Timer();
    · no rendering while the tab is hidden or the window is not focused (?nopause keeps it running)
    · dynamic resolution: the scene's render scale (0.6-1.0 of the 1.0-1.25 pixel ratio) follows the GPU time, aiming at
      ~9 ms a frame (60 fps) or ~14 ms (30 fps), so a slower GPU drops pixels, not frames */
-const POWER = { cap: +(qs.get('fps') || 60), saver: qs.has('saver'), last: -1e9, scale: 1, tune: 0, paused: false };
+const POWER = { cap: +(qs.get('fps') || 60), saver: qs.has('saver'), last: -1e9, next: 0, scale: 1, tune: 0, paused: false };
 const capNow = () => (POWER.saver ? Math.min(30, POWER.cap) : POWER.cap);
 navigator.getBattery?.().then((b) => { const f = () => { if (!qs.has('saver') && !qs.has('fps')) POWER.saver = !b.charging; }; f(); b.addEventListener('chargingchange', f); }).catch(() => {});
 addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat) POWER.saver = !POWER.saver; });
@@ -268,8 +270,9 @@ function tuneResolution(dt) {
 window.__drive.power = POWER;
 renderer.setAnimationLoop(async (t) => {
   if (POWER.paused) return;
-  if (t - POWER.last < 1000 / capNow() - 2) return;                     // the frame cap
-  POWER.last = t;
+  // the frame cap: a deadline that advances by the frame interval, so the average is the cap whatever the display's rhythm
+  // (comparing with the last frame's time rendered every other frame of a 100 Hz rhythm: 50 fps)
+  const iv = 1000 / capNow(); if (t < POWER.next - 1) return; POWER.next = t > POWER.next + iv ? t + iv : POWER.next + iv; POWER.last = t;
   clock.update(t); let dt = clock.getDelta(); const c0 = performance.now(); frameDt = dt;
   if (POWER.resume) { dt = Math.min(dt, 1 / 30); POWER.resume = false; }   // back from a pause: no jump
   tuneResolution(dt);

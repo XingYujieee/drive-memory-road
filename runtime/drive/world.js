@@ -335,7 +335,7 @@ function treeLods(group) {
     if (!o.isInstancedMesh || o.count < 6 || o.userData.lodFar) return;
     const per = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; if (per < 500) return;
     const cards = [].concat(o.material).some((m) => m.alphaTest > 0), far = new T.InstancedMesh(coarse(o.geometry, cards), o.material, o.count);
-    far.userData.lodFar = true; far.castShadow = o.castShadow; far.receiveShadow = o.receiveShadow; far.frustumCulled = false; far.name = o.name + ' far'; far.count = 0;
+    far.userData.lodFar = true; far.castShadow = false;                                   // (only the near trees cast: 0.86 M shadow triangles at Giza) far.receiveShadow = o.receiveShadow; far.frustumCulled = false; far.name = o.name + ' far'; far.count = 0;
     const all = new Float32Array(o.instanceMatrix.array), n = o.count, pos = new Float32Array(n * 3), m = new T.Matrix4();
     for (let i = 0; i < n; i++) { m.fromArray(all, i * 16); m.premultiply(o.matrixWorld); pos[i * 3] = m.elements[12]; pos[i * 3 + 1] = m.elements[13]; pos[i * 3 + 2] = m.elements[14]; }
     o.parent.add(far); o.frustumCulled = false; out.push({ near: o, far, all, pos, n, at: null });
@@ -483,7 +483,7 @@ export class World {
       // only the near tier casts: far tiers and the mountain backdrop are beyond the shadow range, and in
       // the cascades they only cost triangles; per-station cuts (e.g. ST03's forest on phones) switch more off
       const leafy = [].concat(o.material).some((m) => m.alphaTest > 0 || m.transparent) || /spruce|poplar|plane|palm|ginkgo|fir|tree|树/i.test(o.name);
-      o.castShadow = lod === 0 && r > 0.6 && !(leafy && cut.noFoliageShadows);
+      o.castShadow = lod === 0 && r > (cut.shadowMinRadius ?? 0.6) && !(leafy && cut.noFoliageShadows);   // (round 15: driving on desktop, 3 m: small props cast no shadow)
       if ([].concat(o.material).some((m) => this.procedural[m.name]) && !o.geometry.getAttribute('aH')) bladeHeight(o.geometry);
       // round 14: the cast-iron lamps' panes (a material shared with plaster elsewhere): their own glowing copy
       if (/铸铁灯|路灯/.test(o.name) && !Array.isArray(o.material) && o.material.name === 'PBR / plasterPale / near / Meter') {

@@ -268,7 +268,27 @@ export class Roadside {
       for (const q of parts.slice(1)) q.instanceMatrix = parts[0].instanceMatrix;
       this.scrub.push(parts);
     }
-    this.last = null;
+    this.last = null; this.lastCol = null;
+    // round 15: rocks are solid: a hull per rock near the car (the points of each shape extreme in 26 directions)
+    this.rockPts = this.rocks.map((im) => { const p = im.geometry.getAttribute('position'), v = new T.Vector3(), out = [];
+      for (const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,0],[1,-1,0],[-1,1,0],[-1,-1,0],[1,0,1],[1,0,-1],[-1,0,1],[-1,0,-1],[0,1,1],[0,1,-1],[0,-1,1],[0,-1,-1],[1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]]) {
+        let best = -Infinity, bi = 0; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const s = v.x * d[0] + v.y * d[1] + v.z * d[2]; if (s > best) { best = s; bi = i; } }
+        v.fromBufferAttribute(p, bi); out.push(v.clone()); }
+      return out; });
+  }
+  /** round 15: hulls for the rocks within 90 m of the focus (three-space), kept in step as the car moves */
+  colliders(focus) {
+    const ph = this.physics; if (!ph) return;
+    const fx = focus.x, fy = -focus.z; if (this.lastCol && Math.hypot(fx - this.lastCol[0], fy - this.lastCol[1]) < 8) return; this.lastCol = [fx, fy];
+    const want = new Map(), R = ph.R;
+    for (const items of this.cells.values()) for (const it of items) {
+      if (it.kind !== 'rock' || it.z === null || it.s < 0.45 || Math.hypot(it.x - fx, it.y - fy) > 90) continue;
+      const key = 'rock:' + it.x.toFixed(1) + ',' + it.y.toFixed(1);
+      want.set(key, () => { const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), it.yaw), P = new Float32Array(26 * 3);
+        this.rockPts[it.i].forEach((v, k) => { const w = v.clone().multiplyScalar(it.s).applyQuaternion(q); P[k * 3] = w.x + it.x; P[k * 3 + 1] = w.y + it.z - 0.1 * it.s; P[k * 3 + 2] = w.z - it.y; });
+        return R.ColliderDesc.convexHull(P); });
+    }
+    ph.syncDynamic('rock:', want);
   }
   /** instances of one 64 m cell: [{kind, i (prototype), x, y, z, s, yaw, col}] */
   cell(cx, cy) {
@@ -386,6 +406,21 @@ export class RangeVeg {
       };
       this.near = { spruce: mkc(cardSpruce(2), frond, 4500, 'spruce', 0.2), broad: mkc(cardBroadleaf(3), leaf, 3500, 'broadleaf', 0.35), scrub: mkc(cardShrub(5), leaf, 3500, 'shrub', 0.3) };
     }
+  }
+  /** round 15: trunk capsules for the trees within 90 m of the focus (the near card trees' trunks; far, low-poly spruces
+      are their lowest tier's width, which reaches to the ground). Shrubs stay passable. */
+  colliders(focus) {
+    const ph = this.physics; if (!ph) return;
+    const fx = focus.x, fy = -focus.z; if (this.lastCol && Math.hypot(fx - this.lastCol[0], fy - this.lastCol[1]) < 8) return; this.lastCol = [fx, fy];
+    const want = new Map();
+    for (const items of this.cells.values()) for (const it of items) {
+      if (it.kind === 'scrub' || it.z === null) continue; const d = Math.hypot(it.x - fx, it.y - fy); if (d > 90) continue;
+      const card = this.NEAR && d < this.NEAR - 20;
+      const r = card ? (it.kind === 'spruce' ? 0.022 : 0.032) * it.s * 0.95 : it.kind === 'spruce' ? 0.3 * it.s * 0.62 : 0.05 * it.s * 0.62;
+      const key = 'tree:' + it.x.toFixed(1) + ',' + it.y.toFixed(1);
+      want.set(key, () => ph.capsuleDesc(new T.Vector3(it.x, it.z + 0.2, -it.y), new T.Vector3(it.x, it.z + 3.2, -it.y), Math.max(0.14, Math.min(2.4, r))));
+    }
+    ph.syncDynamic('tree:', want);
   }
   cell(cx, cy) {
     const out = [], L = this.land, rooms = this.world.rooms, rd = this.world.terrainTex?.rangeData; if (!rooms || !rd) return out;

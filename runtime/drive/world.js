@@ -28,7 +28,19 @@ function tileGeometry(t, samples, step, hole, adj) {
     const k = y * xs.length + x, q = k + xs.length; idx.push(k, k + 1, q + 1, k, q + 1, q);
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // round 15: the drawn grid (station-local Blender x, y of its rows and columns, heights), for the physics ground (drawnHeight)
+  const hz = new Float32Array(xs.length * ys.length); for (let k = 0; k < hz.length; k++) hz[k] = pos[k * 3 + 1];
+  g.userData.grid = { gx: xs.map((x) => xy[0] + x * unit), gy: ys.map((y) => xy[1] + y * unit), hz };
   return g;
+}
+/** index of the cell of sorted coordinates c that contains v (clamped) */
+function cellOf(c, v) { let lo = 0, hi = c.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (c[m] <= v) lo = m; else hi = m - 1; } return lo; }
+/** height on a drawn grid at local (x, y), or null outside it; triangles as tileGeometry splits each cell (k, k+1, q+1 / k, q+1, q) */
+function gridHeight(G, x, y) {
+  const { gx, gy, hz } = G; if (x < gx[0] || x > gx[gx.length - 1] || y < gy[0] || y > gy[gy.length - 1]) return null;
+  const i = cellOf(gx, x), j = cellOf(gy, y), u = (x - gx[i]) / (gx[i + 1] - gx[i]), v = (y - gy[j]) / (gy[j + 1] - gy[j]), n = gx.length;
+  const a = hz[j * n + i], b = hz[j * n + i + 1], c = hz[(j + 1) * n + i], d = hz[(j + 1) * n + i + 1];
+  return u >= v ? a + (b - a) * u + (d - b) * v : a + (c - a) * v + (d - c) * u;
 }
 /* Round 12 · ST03's mountain backdrop seen from the roads (the ST01 → ST03 pass reveals it). It was built for the
    station's 100 mm hero camera (azimuth -5 +-7 deg from its observer): the ridge's northern half, which the pass road
@@ -347,13 +359,10 @@ export class World {
     this.roadMat = roadMaterial(tex); this.roadMat.userData.shared = true; this.prep(this.roadMat);
     for (const route of routes) {
       const o = new T.Mesh(roadGeometry(this.land, route.points, b2t), this.roadMat); o.receiveShadow = true; o.userData.shared = true; o.name = 'road ' + route.id; this.scene.add(o);
-      const v = [], ind = [], p = route.points.map(b2t);
-      for (let i = 0; i < p.length; i++) {
-        const dir = p[Math.min(i + 1, p.length - 1)].clone().sub(p[Math.max(0, i - 1)]), n = new T.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(route.width_m / 2);
-        v.push(...p[i].clone().add(n).toArray(), ...p[i].clone().sub(n).toArray()); if (i) { const k = i * 2; ind.push(k - 2, k, k - 1, k - 1, k, k + 1); }
-      }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ind);
-      this.routeGeometries.push(g);
+      // round 15: the physics drives on the ribbon as drawn (outside the station cores; inside them the station's own road
+      // meshes, in its collision set). A flat strip along the whole route used to run on into the stations, a few cm off
+      // their roads, and stood proud of the ground where the two met
+      this.routeGeometries.push(o.geometry);
     }
     // scrub for the roadside: ST01's tall grass clumps with their procedural colour
     const sp = await this.gltf.loadAsync(new URL('export/ST01/scatter/protos.glb', ROOT).href); this.classify(sp.scene, 0);
@@ -490,6 +499,8 @@ export class World {
           }
           if (performance.now() - t0 > 4) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); }
         }
+        { const hz = new Float32Array(nv); for (let v = 0; v < nv; v++) hz[v] = P[v * 3 + 1];                   // round 15: the drawn detail grid (rows run north to south)
+          g.userData.detail = { x0, y0: -z0, st, n: sw + 1, m: sh + 1, hz }; }                               // row iy at local y = y0 - iy*st
         const s = new T.BufferGeometry(); s.setAttribute('position', new T.BufferAttribute(P, 3)); s.setAttribute('normal', new T.BufferAttribute(N, 3)); s.setIndex(new T.BufferAttribute(I, 1));
         s.computeBoundingSphere(); addT(s);
       }
@@ -531,7 +542,7 @@ export class World {
           }
           return H[k] + (s / w - H[k]) * Math.min(1, (rd - 14 - 4 * step) / 30);
         };
-        addT(tileGeometry(t, data, step, detail, Hs));
+        { const tg = tileGeometry(t, data, step, detail, Hs); (g.userData.drawn ??= []).push(tg.userData.grid); delete tg.userData.grid; addT(tg); }
         (g.userData.tiles ??= []).push({ t, data });
         if (lod <= 1) {
           const [a, b, c, d] = t.valid_samples, n = t.samples, unit = t.size_m / (n - 1), [z0, z1] = t.z_range_m, w = c - a + 1, h = d - b + 1, out = new Float32Array(w * h);
@@ -554,7 +565,7 @@ export class World {
             ...sm.prototypes.map(async (p) => (await fetchOK(new URL('scatter/' + p.file, base))).arrayBuffer())]);
           this.classify(protos.scene, 0);
           const cg = new T.Group(); cg.name = 'carpet'; g.add(cg);
-          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : this.heroCarpet ? { near: 300, far: 600, floor: 0, cap: 1 } : { near: 28, far: 95, floor: 0, cap: 1 });      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)
+          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : this.heroCarpet ? { near: 300, far: 600, floor: 0, cap: 1 } : { near: 28, far: 95, floor: 0, cap: 1 });      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)
         }
       }
       return g;
@@ -595,6 +606,52 @@ export class World {
     }
   }
   get busy() { return this.entries.some((e) => e.pending !== null); }
+  /** round 15: the height of the ground as drawn at Blender world (x, y): the finest loaded station's detail patch or tile
+      grid there, or null (nothing loaded). The physics ground is sampled from this, so the car drives on what is drawn. */
+  drawnHeight(x, y) {
+    const es = this.drawnOrder ??= [...this.entries];
+    es.sort((a, b) => (a.level < 0 ? 9 : a.level) - (b.level < 0 ? 9 : b.level));
+    for (const e of es) {
+      const g = e.group; if (!g?.userData.drawn) continue;
+      const lx = x - e.r.origin[0], ly = y - e.r.origin[1], D = g.userData.detail;
+      if (D) { const fx = (lx - D.x0) / D.st, fy = (D.y0 - ly) / D.st;
+        if (fx >= 0 && fy >= 0 && fx <= D.n - 1 && fy <= D.m - 1) {                                        // cells split (i+1, j)-(i, j+1), as drawn
+          const i = Math.min(D.n - 2, Math.floor(fx)), j = Math.min(D.m - 2, Math.floor(fy)), u = fx - i, v = fy - j, k = j * D.n + i, H = D.hz;
+          const A = H[k], B = H[k + 1], C = H[k + D.n], E = H[k + D.n + 1];
+          return u + v <= 1 ? A + (B - A) * u + (C - A) * v : E + (C - E) * (1 - u) + (B - E) * (1 - v);
+        } }
+      for (const G of g.userData.drawn) { const h = gridHeight(G, lx, ly); if (h !== null) return h; }
+    }
+    return null;
+  }
+  /** round 15: each station's collision set (tools/build_colliders.mjs: export/STxx/collision.json + .bin), loaded within
+      `near` m of the focus whatever LOD the station is drawn at, dropped beyond `far` m; the physics builds it in slices */
+  async collisionSet(e) {
+    return e.coll ??= (async () => {
+      const base = new URL(e.r.lod_assets, ROOT);
+      const [meta, bin] = await Promise.all([json(new URL('collision.json', base)), fetchOK(new URL('collision.bin', base)).then((r) => r.arrayBuffer())]);
+      const h = new Uint32Array(bin, 0, 2), q = new Uint16Array(bin, 8, h[0]), off = 8 + h[0] * 2 + ((4 - (h[0] * 2) % 4) % 4), I = new Uint32Array(bin, off, h[1]);
+      const m = new T.Matrix4().compose(e.origin, new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), T.MathUtils.degToRad(e.r.heading_deg)), new T.Vector3(1, 1, 1));
+      return { shapes: meta.shapes, q, I, matrix: m };
+    })();
+  }
+  updateCollision(focus, physics, { near = 700, far = 900 } = {}) {
+    for (const e of this.entries) {
+      const d = Math.hypot(focus.x - e.origin.x, focus.z - e.origin.z), id = e.r.id;
+      if (d < near && !physics.sets.has(id) && !e.collLoading) {
+        e.collLoading = true;
+        this.collisionSet(e).then((c) => physics.addSet(id, c, (bb) => this.reachable(bb))).catch((err) => this.errors.push(String(err))).finally(() => { e.collLoading = false; });
+      } else if (d > far && physics.sets.has(id)) physics.removeSet(id);
+    }
+  }
+  /** can the car get to something with this world box (three)? its bottom is within reach of the ground around it */
+  reachable(bb) {
+    let top = -Infinity;
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, rx = (bb.max.x - bb.min.x) / 2 + 8, rz = (bb.max.z - bb.min.z) / 2 + 8;
+      const h = this.drawnHeight((bb.min.x + bb.max.x) / 2 + Math.cos(a) * rx, -((bb.min.z + bb.max.z) / 2 + Math.sin(a) * rz)); if (h !== null) top = Math.max(top, h); }
+    const c = this.drawnHeight((bb.min.x + bb.max.x) / 2, -(bb.min.z + bb.max.z) / 2); if (c !== null) top = Math.max(top, c);
+    return top === -Infinity || bb.min.y < top + 2.6;
+  }
   /** drawn terrain height at Blender world (x, y) from any loaded station's tiles, or null */
   heightAt(x, y) {
     for (const e of this.entries) {

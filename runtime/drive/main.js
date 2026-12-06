@@ -26,6 +26,7 @@ import { Rooms, REGION, setSkyTable } from './rooms.js';
 import { Intro, patchIntro, introMode } from './intro.js';
 import { lookOf } from './look.js';
 import { Meadow } from './veg.js';
+import { Safety } from './safety.js';
 import { WET } from './terrain.js';
 
 const qs = new URLSearchParams(location.search);
@@ -67,7 +68,7 @@ const meadow = mobile || qs.has('nomeadow') ? null : new Meadow(scene, world.lan
 try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
-window.__drive = { get look() { return look; }, rangeVeg, meadow, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+window.__drive = { get safety() { return safety; }, get look() { return look; }, rangeVeg, meadow, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
     const tex = new Set(), geo = new Set(); let t = 0, g = 0;
@@ -185,11 +186,14 @@ const camId = qs.get('cam') || '01';
 if (!driving && !mobile) world.heroCarpet = true;               // round 14: a static hero view draws its station's whole carpet
 const hero = driving ? null : await placeHero(camId);
 if (hero) BDU.bdClear.value = 0;                                     // round 12: the hero cameras keep the backdrop's air as rendered before
-let driver = null, physics = null, carReady = false, spawn = null;
+let driver = null, physics = null, carReady = false, spawn = null, safety = null;
 if (driving) {
   controls.enabled = false;
   physics = await createPhysics();
   for (const g of world.routeGeometries) physics.addRoute(g);
+  // round 15: the ground under the car is sampled from the ground as drawn; a station changing LOD changes it
+  physics.terrain.height = (x, z) => world.drawnHeight(x, -z); physics.terrain.step = mobile ? 2 : 1;
+  rangeVeg.physics = physics; roadside.physics = physics;
   world.onStation = (e, g, lod) => {
     const parked = g?.getObjectByName('ESTATE_·_Touring_wagon');            // the parked wagon is the one we drive:
     if (parked) {                                                           // start where it stands, then remove it
@@ -197,9 +201,10 @@ if (driving) {
         const fwd = new T.Vector3(0, 0, -1).applyQuaternion(q); spawn = { p: parked.getWorldPosition(new T.Vector3()), yaw: Math.atan2(-fwd.z, fwd.x) }; }
       parked.removeFromParent();                                            // before its colliders are made (round 10: a ghost
     }                                                                       // trimesh of it stood where the car starts)
-    if (g && lod <= 1) physics.addStation(e.r.id, g, g.userData.terrain || []); else physics.removeStation(e.r.id);
+    physics.terrain.dirty();                                                 // (collision sets: world.updateCollision, by distance)
   };
   driver = new Driver({ scene, camera, physics, world, canvas, ktx: world.ktx });
+  safety = new Safety({ world, physics, driver });
   if (introMode(qs) !== 'off') driver.frozen = true;                      // the intro places the car
   // the whole road network once: ST01 → 02 → 06 → 01 → 07 → 05 → 04 → 03 → 01 ('-' = drive a route backwards)
   const tour = (qs.get('tour') || 'ST01_ST02,ST02_ST06,-ST01_ST06,ST01_ST07,-ST05_ST07,-ST04_ST05,-ST03_ST04,-ST01_ST03').split(',');
@@ -246,6 +251,7 @@ renderer.setAnimationLoop(async (t) => {
     const sig = world.entries.map((e) => e.level).join();
     if (sig !== lastSig) { lastSig = sig; occ.dirty = true; }
     if (!world.busy) settled++; else settled = 0;
+    if (driving) world.updateCollision(focus(), physics);
     if (driving && carReady) physics.car.unstick();
     if (driving) {
       // ready: the player drives (after the intro, or once the world around the car has streamed in)
@@ -260,15 +266,18 @@ renderer.setAnimationLoop(async (t) => {
     else if (!carReady && !driver.frozen) {
       // hold the car until the station it stands in has its colliders (route ribbons run under station terrain)
       const near = world.nearest(p).entry?.r.id;
-      if (physics.stations.has(near) && (spawn || qs.has('auto'))) {
+      const at = !qs.has('auto') && spawn ? spawn.p : p, yaw = !qs.has('auto') && spawn ? spawn.yaw : physics.car.yaw();
+      if (physics.stations.has(near) && (spawn || qs.has('auto')) && world.drawnHeight(at.x, -at.z) !== null) {
+        if (!physics.terrain.covers(at.x, at.z, 20)) physics.terrain.now(at.x, at.z);   // round 15: the ground where it starts
         physics.world.step();                                               // scene queries see new colliders after a step
-        const at = !qs.has('auto') && spawn ? spawn.p : p, yaw = !qs.has('auto') && spawn ? spawn.yaw : physics.car.yaw();
         const g = physics.groundAt(at.x, at.z);
         if (g !== null) { physics.car.place(at.x, g + 1.2, at.z, yaw); carReady = true; }
       }
     }
+    { const f = focus(), v = physics.chassis.linvel(); physics.terrain.update(f.x, f.z, v.x, v.z, mobile ? 2 : 3); }   // round 15: the ground patch follows the car
     const introHolds = intro && !intro.done && !intro.handed;          // the intro moves the car until touchdown
     if (!introHolds && (carReady || driver.frozen) && !paused && (window.__drive.ready || driver.frozen || intro?.handed)) driver.update(dt, { auto: qs.has('auto') });
+    if (carReady && !driver.frozen && !paused && (!intro || intro.done) && !view11) safety.update(dt);      // round 15: water, the map's edge
     if ((!intro || intro.done) && !view11) { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
   }
   mark('stream+drive');
@@ -281,6 +290,7 @@ renderer.setAnimationLoop(async (t) => {
   if (!(hero?.type === 'ORTHO')) roadside.update(driving ? focus() : camera.position);
   mark('roadside');
   if (!(hero?.type === 'ORTHO')) rangeVeg.update(driving ? focus() : camera.position); mark('rangeveg');
+  if (driving) { const f = focus(); rangeVeg.colliders(f); roadside.colliders(f); }
   if (meadow && !(hero?.type === 'ORTHO') && !(intro && !intro.done && intro.focus().y > 200)) meadow.update(driving && !view11 ? camera.position : camera.position); mark('meadow');
   csm.update();
   if (!(hero?.type === 'ORTHO') && !qs.has('noocc')) occ.update(camera.position);

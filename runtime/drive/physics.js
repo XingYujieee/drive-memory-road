@@ -1,9 +1,17 @@
 /* Physics on Rapier, ported from the x1ng drive mode (assets/js/drive/physics.js) to metric scale:
    the same raycast vehicle model (centre of mass under the floor, anti-roll bars, engine and brake
    shaping, handbrake, righting) sized as the 4.5 m touring wagon, normal gravity.
-   Colliders follow the streamed stations: the terrain as heightfields from the same height tiles,
-   everything solid in the station (roads, buildings, walls, props) and the route ribbons as triangle
-   meshes, tall instanced things (trees, poles) as cylinders. */
+   Round 15 · collision is independent of what LOD is drawn:
+   · the ground: one heightfield around the car, sampled from the ground as drawn (world.drawnHeight: whichever
+     station's tiles are loaded there, at their drawn resolution), rebuilt in slices as the car moves; it used to be
+     each station's tiles at LOD0/1 only, so between stations the car fell through where the tile's station was at
+     LOD2, and where two stations' heightfields met the chassis struck the lip between them (the 'phantom stops')
+   · the road ribbons as drawn (land.js roadGeometry)
+   · each station's collision set (tools/build_colliders.mjs), loaded within 700 m whatever its LOD: trunk capsules,
+     hulls, meshes; what the car cannot reach (its bottom 2.6 m above all the ground around it) only stops the camera
+   · the ranges' trees and the roadside rocks near the car (land.js), added and removed as it moves
+   Collision groups: the car meets solids and the ground; the camera's sphere cast also meets the camera-only parts.
+   Slope limit: on ground steeper than 35 deg the engine does not push uphill and the tyres lose grip: the car slides. */
 import * as T from 'three';
 
 export const CAR = {
@@ -14,6 +22,10 @@ export const CAR = {
   top: 24, topBoost: 34, topReverse: 7, steer: 0.5, steerFast: 0.12,
 };
 const STEP = 1 / 60;
+const BIT = { SOLID: 1, CAM: 2, CAR: 4, GROUND: 8, CAMQ: 16 }, grp = (m, f) => ((m << 16) | f) >>> 0;
+export const GRP = { solid: grp(BIT.SOLID | BIT.CAM, BIT.CAR | BIT.CAMQ), camOnly: grp(BIT.CAM, BIT.CAMQ), ground: grp(BIT.GROUND, BIT.CAR | BIT.CAMQ),
+  car: grp(BIT.CAR, BIT.SOLID | BIT.GROUND), camQ: grp(BIT.CAMQ, BIT.SOLID | BIT.CAM | BIT.GROUND) };
+const SLOPE = { from: Math.cos(35 * Math.PI / 180), to: Math.cos(44 * Math.PI / 180) };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const quatY = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
@@ -23,81 +35,106 @@ export async function createPhysics() {
   const world = new R.World({ x: 0, y: -9.81, z: 0 }); world.timestep = STEP;
   const stations = new Map();
 
-  function heightfield(body, cols, rows, sx, sz, cx, cz, h) {
-    const d = R.ColliderDesc.heightfield(rows, cols, h, { x: sx, y: 1, z: sz }).setTranslation(cx, 0, cz).setFriction(0.9);
-    return world.createCollider(d, body);
-  }
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const names = new Map();                                                 // collider handle → what it is (debugging, the crash test)
+  function trimeshDesc(v, idx) { return R.ColliderDesc.trimesh(v, idx, R.TriMeshFlags.FIX_INTERNAL_EDGES); }
   function trimesh(body, geo, matrix) {
     const p = geo.getAttribute('position'), v = new Float32Array(p.count * 3), t = new T.Vector3();
     for (let i = 0; i < p.count; i++) { t.fromBufferAttribute(p, i).applyMatrix4(matrix); v[i * 3] = t.x; v[i * 3 + 1] = t.y; v[i * 3 + 2] = t.z; }
     const idx = geo.index ? new Uint32Array(geo.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i);
-    return world.createCollider(R.ColliderDesc.trimesh(v, idx).setFriction(1.0), body);
+    return world.createCollider(trimeshDesc(v, idx).setFriction(1.0).setCollisionGroups(GRP.ground), body);
   }
-
-  /** colliders for a station group (called when it is built at LOD0 / LOD1). Built in slices of at
-      most `budget` ms per frame so streaming a station in does not stall the frame (round 7: up to
-      0.8 s on a CPU-throttled phone profile at ST07); the previous colliders stay until the new set is
-      complete, then the two swap. */
-  const tokens = new Map();
-  async function addStation(id, group, terrain, budget = 4) {
+  /** a capsule between a and b (three), radius r */
+  function capsuleDesc(a, b, r) {
+    const d = new T.Vector3().subVectors(b, a), len = d.length(), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), len > 1e-4 ? d.clone().normalize() : new T.Vector3(0, 1, 0)), m = a.clone().add(b).multiplyScalar(0.5);
+    return R.ColliderDesc.capsule(Math.max(0.01, len / 2), r).setTranslation(m.x, m.y, m.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+  }
+  /* ---------- the station collision sets ---------- */
+  const sets = new Map(), tokens = new Map(), roofs = new Set();   // roofs: collider handles the tyres find no grip on          // names: collider handle → its shape (debugging)
+  /** add a station's set (world.collisionSet): shapes in the station frame, `matrix` places them; reach(box) says whether
+      the car can get to a box (else the shape only stops the camera). Built in slices of `budget` ms per frame. */
+  async function addSet(id, C, reach, budget = 4) {
     const token = {}; tokens.set(id, token);
-    const body = world.createRigidBody(R.RigidBodyDesc.fixed()); const cols = [];
-    group.updateMatrixWorld(true);
-    const o = group.position, jobs = [];
-    for (const t of terrain) jobs.push(() => {
-      const hf = new Float32Array(t.w * t.h);
-      for (let ix = 0; ix < t.w; ix++) for (let iz = 0; iz < t.h; iz++) hf[ix * t.h + iz] = t.data[iz * t.w + ix];
-      cols.push(heightfield(body, t.w - 1, t.h - 1, (t.w - 1) * t.step, (t.h - 1) * t.step, o.x + t.x0 + (t.w - 1) * t.step / 2, o.z + t.z0 + (t.h - 1) * t.step / 2, hf));
-    });
-    const size = new T.Vector3(), c = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), m = new T.Matrix4(), box = new T.Box3();
-    const groundAt = (x, z) => { for (const t of terrain) { const ix = Math.round((x - o.x - t.x0) / t.step), iz = Math.round((z - o.z - t.z0) / t.step);
-      if (ix >= 0 && iz >= 0 && ix < t.w && iz < t.h) return t.data[iz * t.w + ix]; } return null; };
-    group.traverse((ob) => {
-      if (!ob.isMesh || ob.name === 'terrain' || ob.parent?.name === 'carpet') return;
-      const mat = [].concat(ob.material)[0], nm = mat?.name || '';
-      if (mat?.userData.water || /Cards|叶|leaf|芦苇|草|sky/i.test(nm) || mat?.alphaTest > 0) return;
-      const g = ob.geometry; if (!g.boundingBox) g.computeBoundingBox();
-      g.boundingBox.getSize(size);
-      if (ob.isInstancedMesh) {
-        if (size.y < 2.5 || Math.max(size.x, size.z) > 6) return;
-        const sz = size.clone();
-        jobs.push(() => {
-          for (let i = 0; i < ob.count; i++) {
-            ob.getMatrixAt(i, m); m.premultiply(ob.matrixWorld); m.decompose(c, q, s);
-            const r = Math.min(0.5, 0.15 * Math.max(sz.x, sz.z) * s.x);
-            cols.push(world.createCollider(R.ColliderDesc.cylinder(sz.y * s.y / 2, r).setTranslation(c.x, c.y + sz.y * s.y / 2, c.z).setFriction(0.5), body));
-          }
-        });
-        return;
-      }
-      // everything else solid is a triangle mesh (flat dressing as boxes would swallow the wheel rays)
-      if (Math.max(size.x, size.y, size.z) < 0.8 || g.getAttribute('position').count > 200000) return;
-      // round 12: nothing the car can reach: a mesh wholly 3 m or more above the ground under it (wall copings, roofs,
-      // tower crowns) gets no collider (each was one long single job: 50-100 ms on a phone when a station came in)
-      box.copy(g.boundingBox).applyMatrix4(ob.matrixWorld); box.getCenter(c);
-      const gz = groundAt(c.x, c.z); if (gz !== null && box.min.y > gz + 3) return;
-      jobs.push(() => cols.push(trimesh(body, g, ob.matrixWorld)));
-    });
-    let t0 = performance.now();
-    for (const job of jobs) {
-      if (tokens.get(id) !== token) { world.removeRigidBody(body); return 0; }        // superseded or removed
-      job();
-      if (performance.now() - t0 > budget) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); }
+    const body = world.createRigidBody(R.RigidBodyDesc.fixed()), cols = [], v = new T.Vector3(), bb = new T.Box3(), M = C.matrix;
+    let t0 = performance.now(), n = 0;
+    for (const sh of C.shapes) {
+      if (tokens.get(id) !== token) { world.removeRigidBody(body); return 0; }
+      const k = sh.t === 'cap' ? 2 : sh.n, P = new Float32Array(k * 3);
+      const u = (sh.u ?? 1) / 100; for (let i = 0; i < k; i++) { v.set(sh.bb[0] + C.q[sh.q + i * 3] * u, sh.bb[1] + C.q[sh.q + i * 3 + 1] * u, sh.bb[2] + C.q[sh.q + i * 3 + 2] * u).applyMatrix4(M); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
+      bb.min.set(sh.bb[0], sh.bb[1], sh.bb[2]); bb.max.set(sh.bb[3], sh.bb[4], sh.bb[5]); bb.applyMatrix4(M);
+      const g = sh.k === 'ground' ? GRP.ground : sh.k === 'cam' ? GRP.camOnly : reach(bb) ? GRP.solid : GRP.camOnly;
+      let d = null;
+      if (sh.t === 'cap') d = capsuleDesc(new T.Vector3(P[0], P[1], P[2]), new T.Vector3(P[3], P[4], P[5]), sh.r);
+      else if (sh.t === 'hull') d = R.ColliderDesc.convexHull(P);
+      else d = trimeshDesc(P, C.I.slice(sh.i, sh.i + sh.m));
+      const box = () => { const c = bb.getCenter(new T.Vector3()), z = bb.getSize(new T.Vector3()); return R.ColliderDesc.cuboid(Math.max(0.03, z.x / 2), Math.max(0.03, z.y / 2), Math.max(0.03, z.z / 2)).setTranslation(c.x, c.y, c.z); };
+      const fin = (x) => x.setFriction(sh.k === 'ground' ? 1.0 : sh.k === 'roof' ? 0.0 : 0.5).setCollisionGroups(g);
+      let col; try { col = world.createCollider(fin(d ?? box()), body); } catch (err) { col = world.createCollider(fin(box()), body); }   // (a shape Rapier cannot build: its box, not the whole station lost)
+      cols.push(col); if (sh.k === 'roof') roofs.add(col.handle); names.set(col.handle, id + ' · ' + sh.t + ' · ' + sh.nm); n++;
+      if (performance.now() - t0 > budget) { await frame(); t0 = performance.now(); }
     }
     if (tokens.get(id) !== token) { world.removeRigidBody(body); return 0; }
-    const old = stations.get(id); if (old) world.removeRigidBody(old.body);
-    stations.set(id, { body, cols });
-    return cols.length;
+    const old = sets.get(id); if (old) world.removeRigidBody(old.body);
+    sets.set(id, { body, cols });
+    return n;
   }
-  function removeStation(id) { tokens.delete(id); const s = stations.get(id); if (s) { world.removeRigidBody(s.body); stations.delete(id); } }
-  function addRoute(geo) { const body = world.createRigidBody(R.RigidBodyDesc.fixed()); trimesh(body, geo, new T.Matrix4()); }
+  function removeSet(id) { tokens.delete(id); const s = sets.get(id); if (s) { for (const c of s.cols) { roofs.delete(c.handle); names.delete(c.handle); } world.removeRigidBody(s.body); sets.delete(id); } }
+  function addRoute(geo) { const body = world.createRigidBody(R.RigidBodyDesc.fixed()); names.set(trimesh(body, geo, new T.Matrix4()).handle, 'road ribbon'); }
 
+  /* ---------- the ground: one heightfield around the car, from the ground as drawn ---------- */
+  const terrain = {
+    size: 200, step: 1, patch: null, job: null, dirtyFlag: false,
+    /** height(x, z) (three) → drawn height or null */
+    height: null,
+    covers(x, z, m = 0) { const p = this.patch; return !!p && Math.abs(x - p.cx) < this.size / 2 - m && Math.abs(z - p.cz) < this.size / 2 - m; },
+    dirty() { this.dirtyFlag = true; },
+    start(cx, cz) {
+      const n = Math.round(this.size / this.step) + 1;
+      this.job = { cx: Math.round(cx / this.step) * this.step, cz: Math.round(cz / this.step) * this.step, n, data: new Float32Array(n * n), ok: new Uint8Array(n * n), ix: 0 };
+      this.dirtyFlag = false;
+    },
+    /** work on the current job for `budget` ms; true when a new patch went in */
+    tick(budget) {
+      const J = this.job; if (!J || !this.height) return false; const t0 = performance.now(), h0 = this.size / 2;
+      while (J.ix < J.n) {
+        const x = J.cx - h0 + J.ix * this.step;
+        for (let iz = 0; iz < J.n; iz++) { const h = this.height(x, J.cz - h0 + iz * this.step); const k = J.ix * J.n + iz; if (h !== null) { J.data[k] = h; J.ok[k] = 1; } }
+        J.ix++; if (performance.now() - t0 > budget) return false;
+      }
+      // where nothing is loaded (the world's edge), the nearest known height along the column, then the row
+      let any = false; for (let k = 0; k < J.ok.length; k++) if (J.ok[k]) { any = true; break; }
+      if (!any) { this.job = null; return false; }
+      const fill = (get, set, ok, len) => { let last = null; for (let i = 0; i < len; i++) { if (ok(i)) last = get(i); else if (last !== null) set(i, last); } last = null; for (let i = len - 1; i >= 0; i--) { if (ok(i)) last = get(i); else if (last !== null && !ok(i)) set(i, last); } };
+      for (let ix = 0; ix < J.n; ix++) { const o = ix * J.n; fill((i) => J.data[o + i], (i, v) => { if (!J.ok[o + i]) { J.data[o + i] = v; J.ok[o + i] = 2; } }, (i) => J.ok[o + i] === 1, J.n); }
+      for (let iz = 0; iz < J.n; iz++) fill((i) => J.data[i * J.n + iz], (i, v) => { if (!J.ok[i * J.n + iz]) { J.data[i * J.n + iz] = v; J.ok[i * J.n + iz] = 2; } }, (i) => J.ok[i * J.n + iz] > 0, J.n);
+      const body = world.createRigidBody(R.RigidBodyDesc.fixed());
+      names.set(world.createCollider(R.ColliderDesc.heightfield(J.n - 1, J.n - 1, J.data, { x: this.size, y: 1, z: this.size }, R.HeightFieldFlags.FIX_INTERNAL_EDGES).setTranslation(J.cx, 0, J.cz).setFriction(0.9).setCollisionGroups(GRP.ground), body).handle, 'ground (drawn)');
+      if (this.patch) world.removeRigidBody(this.patch.body);
+      this.patch = { body, cx: J.cx, cz: J.cz }; this.job = null;
+      return true;
+    },
+    /** keep a patch around (x, z), moving with velocity (vx, vz): start the next one well before the car leaves this one */
+    update(x, z, vx = 0, vz = 0, budget = 3) {
+      if (!this.job && (this.dirtyFlag || !this.covers(x, z, this.size * 0.3))) this.start(x + vx * 1.0, z + vz * 1.0);
+      return this.tick(budget);
+    },
+    /** a patch around (x, z) now (teleports, the intro's touchdown) */
+    now(x, z) { this.start(x, z); this.tick(1e9); },
+  };
+
+  /* ---------- colliders that come and go with the car: the ranges' trees, the roadside rocks (land.js) ---------- */
+  const dynBody = world.createRigidBody(R.RigidBodyDesc.fixed()), dyn = new Map();
+  /** wanted: Map key → () => ColliderDesc; adds the new ones and removes the ones no longer wanted */
+  function syncDynamic(prefix, wanted) {
+    for (const [k, c] of dyn) if (k.startsWith(prefix) && !wanted.has(k)) { names.delete(c.handle); world.removeCollider(c, false); dyn.delete(k); }
+    for (const [k, mk] of wanted) if (!dyn.has(k)) { const d = mk(); if (d) { const c = world.createCollider(d.setCollisionGroups(GRP.solid).setFriction(0.5), dynBody); dyn.set(k, c); names.set(c.handle, k); } }
+  }
   /* ---------- the car ---------- */
   const chassis = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0, 60, 0).setCanSleep(false).setCcdEnabled(true).setAngularDamping(0.6).setLinearDamping(0.05));
   const H = CAR.half;
   const carCols = new Set([
-    world.createCollider(R.ColliderDesc.cuboid(H.x, H.y, H.z).setMassProperties(CAR.mass, CAR.com, { x: 0.35, y: 1.2, z: 1.0 }, { x: 0, y: 0, z: 0, w: 1 }).setFriction(0.3).setRestitution(0.1), chassis).handle,
-    world.createCollider(R.ColliderDesc.cuboid(1.5, 0.38, 0.92).setTranslation(-0.3, 0.75, 0).setMass(0).setFriction(0.3), chassis).handle]);
+    world.createCollider(R.ColliderDesc.cuboid(H.x, H.y, H.z).setMassProperties(CAR.mass, CAR.com, { x: 0.35, y: 1.2, z: 1.0 }, { x: 0, y: 0, z: 0, w: 1 }).setFriction(0.3).setRestitution(0.1).setCollisionGroups(GRP.car), chassis).handle,
+    world.createCollider(R.ColliderDesc.cuboid(1.5, 0.38, 0.92).setTranslation(-0.3, 0.75, 0).setMass(0).setFriction(0.3).setCollisionGroups(GRP.car), chassis).handle]);
   const vehicle = world.createVehicleController(chassis);
   const W = CAR.wheel, WHEELS = [[W.x, W.y, W.z], [W.x, W.y, -W.z], [-W.x, W.y, W.z], [-W.x, W.y, -W.z]];
   WHEELS.forEach(([x, y, z], i) => {
@@ -131,6 +168,22 @@ export async function createPhysics() {
       if (input.gas && !against) engine = (input.boost ? CAR.boost : CAR.engine) * clamp((top - fs) / 4, 0, 1);
       if (input.brake && !against) engine = -CAR.reverse * clamp((CAR.topReverse + fs) / 2, 0, 1);
       if (against) brake = CAR.brake;
+      // round 15: the slope limit. On ground steeper than 35 deg (44 deg: fully) the engine does not push uphill and the tyres lose
+      // their grip, so the car slides back down instead of climbing a pyramid face or a gorge wall
+      let nx = 0, ny = 0, nz = 0, nc = 0;
+      for (let i = 0; i < 4; i++) if (vehicle.wheelIsInContact(i)) { const n = vehicle.wheelContactNormal(i); if (n) { nx += n.x; ny += n.y; nz += n.z; nc++; } }
+      let grip = 1; car.slope = 0;
+      if (nc) { const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; car.slope = Math.acos(clamp(ny, -1, 1));
+        const steep = smooth(SLOPE.from, SLOPE.to, ny) * (ny < SLOPE.from ? 1 : 0), h = Math.hypot(nx, nz);
+        if (steep > 0 && h > 1e-3) { const f = car.forward(), upF = -(f[0] * nx + f[2] * nz) / h;            // > 0: facing uphill
+          if ((engine > 0 && upF > 0.1) || (engine < 0 && upF < -0.1)) engine *= 1 - steep;
+          grip = 1 - 0.92 * steep; } }
+      // roofs are not for driving on: tyres on a roof find no grip (the car slides off it)
+      let onRoof = 0; for (let i = 0; i < 4; i++) if (vehicle.wheelIsInContact(i)) { const o = vehicle.wheelGroundObject(i); if (o && roofs.has(o.handle)) onRoof++; }
+      if (onRoof) { grip = Math.min(grip, 0.06); engine *= 0.2; }
+      car.onRoof = onRoof; car.grip = grip;
+      // round 15: in water (safety.js sets car.water, metres over the wheels) the drive goes and the water drags
+      const wd = clamp((car.water ?? 0) / 0.6, 0, 1); if (wd > 0) engine *= 1 - wd; chassis.setLinearDamping(0.05 + wd * 2.5);
       const steerMax = CAR.steer + (CAR.steerFast - CAR.steer) * smooth(4, 28, sp);
       const want = input.steer !== undefined ? clamp(input.steer, -1, 1) : (input.left - input.right);
       car.steer += (want * steerMax - car.steer) * Math.min(1, STEP * 10);
@@ -140,7 +193,8 @@ export async function createPhysics() {
         vehicle.setWheelEngineForce(i, engine * (rear ? 0.6 : 0.4));
         vehicle.setWheelBrake(i, input.hand && rear ? CAR.handbrake : brake);
         vehicle.setWheelSteering(i, rear ? 0 : car.steer);
-        vehicle.setWheelSideFrictionStiffness(i, input.hand && rear ? 0.45 : side);
+        vehicle.setWheelSideFrictionStiffness(i, (input.hand && rear ? 0.45 : side) * grip);
+        vehicle.setWheelFrictionSlip(i, 1.6 * grip);
       }
       let n = 0; for (let i = 0; i < 4; i++) if (vehicle.wheelIsInContact(i)) n++;
       car.contacts = n; chassis.setAngularDamping(0.6 + n * 0.4);
@@ -160,8 +214,10 @@ export async function createPhysics() {
     },
     /** lift the car back onto the surface if it ended up under it (colliders rebuilt over it), keeping its speed */
     unstick() {
-      const t = chassis.translation(), g = groundAt(t.x, t.z);
-      if (g === null || g - t.y < 0.05) return false;
+      // round 15: only from under the drawn ground (terrain.height). It cast down from 2 km and lifted the car onto whatever was
+      // highest overhead: beside a hall, onto its roof (how the car got onto the Crescent Lake temple roofs)
+      const t = chassis.translation(), g = terrain.height?.(t.x, t.z) ?? null;
+      if (g === null || g - (t.y - 0.8) < 0.3) return false;
       const v = chassis.linvel(); chassis.setTranslation({ x: t.x, y: g + 1.0, z: t.z }, true); chassis.setLinvel({ x: v.x, y: 0, z: v.z }, true);
       capture(prev); capture(curr); return true;
     },
@@ -171,7 +227,7 @@ export async function createPhysics() {
   function step(dt, input) {
     acc += Math.min(dt, 0.1); let n = 0;
     while (acc >= STEP && n < 5) {
-      car.control(input); vehicle.updateVehicle(STEP, R.QueryFilterFlags.EXCLUDE_SENSORS); world.step();
+      car.control(input); vehicle.updateVehicle(STEP, R.QueryFilterFlags.EXCLUDE_SENSORS, GRP.car); world.step();
       [prev, curr] = [curr, prev]; capture(curr); acc -= STEP; n++;
     }
     if (n === 5) acc = 0;
@@ -179,10 +235,16 @@ export async function createPhysics() {
   }
   /** ground height under (x, z) from the colliders, or null */
   function groundAt(x, z) {
-    const hit = world.castRay(new R.Ray({ x, y: 2000, z }, { x: 0, y: -1, z: 0 }), 4000, true, undefined, undefined, undefined, undefined,
-      (col) => !carCols.has(col.handle));
+    const hit = world.castRay(new R.Ray({ x, y: 2000, z }, { x: 0, y: -1, z: 0 }), 4000, true, undefined, GRP.car, undefined, chassis);
     return hit ? 2000 - hit.timeOfImpact : null;
   }
+  /** the chase camera: a sphere of radius r swept from `from` to `to` (three); the fraction of the way it gets (1: clear) */
+  const ball = new R.Ball(0.35), ID = { x: 0, y: 0, z: 0, w: 1 };
+  function castCamera(from, to) {
+    const v = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    const hit = world.castShape(from, ID, v, ball, 0, 1, true, undefined, GRP.camQ, undefined, chassis);
+    if (!hit) return 1; const t = hit.time_of_impact ?? hit.timeOfImpact ?? 1; return clamp(t, 0, 1);
+  }
   capture(prev); capture(curr);
-  return { R, world, car, step, addStation, removeStation, addRoute, groundAt, stations };
+  return { R, world, car, step, addSet, removeSet, sets, stations: sets, names, addRoute, groundAt, terrain, syncDynamic, castCamera, chassis, carCols, GRP, capsuleDesc };
 }

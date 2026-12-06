@@ -79,9 +79,13 @@ export class Water {
     for (const o of this.noReflect) if (o.visible) { o.visible = false; hidden.push(o); }        // the intro's clouds and props
     // per-station cut (phones): the mirror shows only large silhouettes (pyramids, towers, houses, sky)
     const minR = this.world.cuts[this.stationOf(w.o)]?.reflectMinRadius;
+    const sph = new T.Sphere(), far2 = 450 * 450;
     if (minR) this.scene.traverse((o) => {
       if (!o.visible || !(o.isMesh || o.isGroup)) return;
-      if (o.name === 'carpet' || (o.isMesh && o.name !== 'sky dome' && o.name !== 'terrain' && (o.geometry.boundingSphere?.radius ?? 0) < minR)) { o.visible = false; hidden.push(o); }
+      if (o.name === 'carpet' || (o.isMesh && o.name !== 'sky dome' && o.name !== 'terrain' && (o.geometry.boundingSphere?.radius ?? 0) < minR)) { o.visible = false; hidden.push(o); return; }
+      // round 15 (driving, desktop): nor things over 450 m off unless they are big (ranges, towers): ~half the mirror's draw calls
+      if (o.isMesh && !o.isInstancedMesh && o.name !== 'sky dome' && o.geometry.boundingSphere) { sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+        if (sph.radius < 150 && sph.center.distanceToSquared(view) > far2) { o.visible = false; hidden.push(o); } }
     });
     const prev = this.renderer.getRenderTarget(), sh = this.renderer.shadowMap.autoUpdate;
     this.renderer.shadowMap.autoUpdate = false; U.reflOn.value = 0; U.tRefl.value = this.blank;   // no feedback loop

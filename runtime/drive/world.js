@@ -28,7 +28,19 @@ function tileGeometry(t, samples, step, hole, adj) {
     const k = y * xs.length + x, q = k + xs.length; idx.push(k, k + 1, q + 1, k, q + 1, q);
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // round 15: the drawn grid (station-local Blender x, y of its rows and columns, heights), for the physics ground (drawnHeight)
+  const hz = new Float32Array(xs.length * ys.length); for (let k = 0; k < hz.length; k++) hz[k] = pos[k * 3 + 1];
+  g.userData.grid = { gx: xs.map((x) => xy[0] + x * unit), gy: ys.map((y) => xy[1] + y * unit), hz };
   return g;
+}
+/** index of the cell of sorted coordinates c that contains v (clamped) */
+function cellOf(c, v) { let lo = 0, hi = c.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (c[m] <= v) lo = m; else hi = m - 1; } return lo; }
+/** height on a drawn grid at local (x, y), or null outside it; triangles as tileGeometry splits each cell (k, k+1, q+1 / k, q+1, q) */
+function gridHeight(G, x, y) {
+  const { gx, gy, hz } = G; if (x < gx[0] || x > gx[gx.length - 1] || y < gy[0] || y > gy[gy.length - 1]) return null;
+  const i = cellOf(gx, x), j = cellOf(gy, y), u = (x - gx[i]) / (gx[i + 1] - gx[i]), v = (y - gy[j]) / (gy[j + 1] - gy[j]), n = gx.length;
+  const a = hz[j * n + i], b = hz[j * n + i + 1], c = hz[(j + 1) * n + i], d = hz[(j + 1) * n + i + 1];
+  return u >= v ? a + (b - a) * u + (d - b) * v : a + (c - a) * v + (d - c) * u;
 }
 /* Round 12 · ST03's mountain backdrop seen from the roads (the ST01 → ST03 pass reveals it). It was built for the
    station's 100 mm hero camera (azimuth -5 +-7 deg from its observer): the ridge's northern half, which the pass road
@@ -163,6 +175,8 @@ const TWEAKS = {
   'VEG · 悬铃木斑驳树皮': { mottle: 1 },
   'VEG · 悬铃木叶团': { trans: 0.45, cut: 0.32, lift: 1.1 },
   'NJ05 · 中华门城砖': { weather: 1 }, 'NJ05 · 压顶旧石': { weather: 0.8 },
+  'GZ06 · 金字塔叠石': { stone: [0.62, 0.48, 0.32] },
+  'GZ06 · 土坯抹泥': { adobe: 1 }, 'GZ06 · 石灰刷白': { adobe: 0.001 },
   'PBR / barn / near / Meter.001 / ao_00': { weather: 0.7 },
   'SH07 · 楼群立面 grey 0': { floors: [3.8, 2.4, 0, 1.5] },
   'SH07 · 楼群立面 grey 1': { floors: [3.8, 2.4, 0, 1.5] },
@@ -212,6 +226,31 @@ function tweak(m, o) {
         float leaf = (1.0 - smoothstep(0.13, 0.17, length(d * vec2(1.0, 1.6)))) * step(1.0 - ${F(o.leaves)}, h);
         float cl = smoothstep(0.35, 0.7, twN(vec2(vTwW.x, vTwW.z) * 0.15)) * 0.6 + 0.4;          // drifts: more in some places
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.40, 0.05) * (0.75 + 0.5 * twH(i + 5.5)), leaf * cl * (1.0 - smoothstep(25.0, 70.0, distance(vTwW, cameraPosition)))); }\n`;
+    // round 15: things the car can drive up to hold at 5 m. adobe: the west-bank village (boxes): lime plaster, patched and
+    // flaking to mud brick, small recessed windows per floor, rain streaks; ashlar: the Bund blocks' sides and backs (they were
+    // black boxes with flat window quads at blue hour): rusticated joints, a cornice per floor, and (emission) the warm wash of
+    // floodlights from below and lit windows in clusters
+    if (o.adobe) col += `{ vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.45, 0.75, abs(n.y)), u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, y = vTwW.y;
+        float big = twN(vec2(u, y) * 0.6), fine = twN(vec2(u, y) * 4.0), flake = smoothstep(0.7, 0.76, twN(vec2(u, y) * 1.7 + 4.0) * 0.7 + twN(vec2(u, y) * 0.35) * 0.3) * side;
+        vec3 base = mix(diffuseColor.rgb, vec3(0.50, 0.38, 0.26), ${F(o.adobe)} * 0.75);
+        vec3 plaster = base * (0.84 + 0.28 * big) * (0.93 + 0.14 * fine);
+        float cy = fract(y / 0.22), cx = fract(u / 0.42 + 0.5 * step(0.5, fract(y / 0.44))), joint = max(1.0 - smoothstep(0.0, 0.12, min(cy, 1.0 - cy)), 1.0 - smoothstep(0.0, 0.06, min(cx, 1.0 - cx)));
+        vec3 brick = vec3(0.33, 0.23, 0.15) * (0.85 + 0.3 * twH(floor(vec2(u / 0.42, y / 0.22)))) * (1.0 - 0.45 * joint);
+        vec3 c = mix(plaster, brick, flake);
+        float wy = fract((y - 1.1) / 3.3), wu = fract(u / 3.1 + 0.37 * floor((y - 1.1) / 3.3)), wn = step(0.3, twH(vec2(floor(u / 3.1), floor((y - 1.1) / 3.3)) + 3.0));
+        float win = step(0.28, wy) * step(wy, 0.62) * step(0.38, wu) * step(wu, 0.62) * wn * side;
+        float frame = (step(0.25, wy) * step(wy, 0.65) * step(0.35, wu) * step(wu, 0.65) * wn * side) * (1.0 - win);
+        c = mix(c, c * 1.18 + 0.03, frame); c = mix(c, vec3(0.035, 0.03, 0.025), win);
+        c *= 1.0 - 0.22 * smoothstep(0.55, 0.9, twN(vec2(u * 1.3, y * 0.08))) * side;                       // rain streaks
+        if (n.y > 0.6) c = diffuseColor.rgb * vec3(0.95, 0.88, 0.75) * (0.75 + 0.4 * twN(vec2(vTwW.x, vTwW.z) * 0.8));   // mud and straw roofs
+        diffuseColor.rgb = c; }\n`;
+    if (o.ashlar) col += `{ vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.45, 0.75, abs(n.y)), u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, y = vTwW.y - ${F(o.ashlar)};
+        float ry = fract(y / 0.62), rx = fract(u / 1.24 + 0.5 * step(0.5, fract(y / 1.24))), aa = 1.0 - smoothstep(0.08, 0.3, fwidth(y / 0.62));
+        float joint = max(1.0 - smoothstep(0.0, 0.05, min(ry, 1.0 - ry)), 1.0 - smoothstep(0.0, 0.03, min(rx, 1.0 - rx))) * aa * side;
+        float cor = smoothstep(0.0, 0.04, fract(y / 4.2)) * (1.0 - smoothstep(0.1, 0.16, fract(y / 4.2))) * side;   // a cornice band per floor
+        diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.16, 0.15, 0.13)) * (1.0 - 0.35 * joint) * (1.0 + 0.35 * cor) * (0.9 + 0.2 * twN(vec2(u, y) * 0.35)); }\n`;
+    if (o.stone) col += `{ vec2 q = vec2(vTwW.x + vTwW.z * 0.7, vTwW.y + vTwW.z * 0.3); float n1 = twN(q * 0.9), n2 = twN(q * 4.3 + 2.0), pit = smoothstep(0.68, 0.8, twN(q * 2.1 + 7.0));
+        diffuseColor.rgb = vec3(${o.stone.map(F)}) * (0.78 + 0.32 * n1) * (0.9 + 0.2 * n2) * (1.0 - 0.3 * pit); }\n`;   // fallen sandstone blocks (they came white)
     if (o.lift) col += `diffuseColor.rgb *= ${F(o.lift)};\n`;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vTwW; varying vec3 vTwN; uniform float lightsK;
@@ -220,6 +259,9 @@ function tweak(m, o) {
       float twFloor(vec3 w){ return ${o.weather ? 'floor(w.y / 40.0) * 0.0 + 0.0' : '0.0'}; }`)
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + col);
     let em = '';
+    if (o.ashlar) em += `if (lightsK > 0.0) { vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.45, 0.75, abs(n.y)), u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, y = vTwW.y - ${F(o.ashlar)};
+        float cone = exp(-max(y, 0.0) / 7.0) * (0.55 + 0.45 * smoothstep(0.2, 0.0, abs(fract(u / 4.6) - 0.5) - 0.18));   // floodlights from below, a pool per bay
+        totalEmissiveRadiance += vec3(1.0, 0.68, 0.38) * diffuseColor.rgb * cone * side * lightsK * 2.2; }\n`;
     if (o.floors) em += `if (lightsK > 0.0) {                       // lit floors in clusters, window by window (they average out where a window is under ~2 px)
         vec3 n = normalize(vTwN); float side = 1.0 - smoothstep(0.4, 0.7, abs(n.y));
         float u = abs(n.x) > abs(n.z) ? vTwW.z : vTwW.x, fh = vTwW.y / ${F(o.floors[0])}, fu = u / ${F(o.floors[1])};
@@ -272,6 +314,77 @@ function bakedAO(m) {
     own.call(this, sh, r);
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_AOMAP\n diffuseColor.rgb *= texture2D( aoMap, vAoMapUv ).r;\n#endif');
   };
+}
+
+/* Round 15 · distance LOD for a station's instanced trees (poplars, spruces, ginkgos, plane trees, palms: their trunks with
+   branches are 2-5k triangles a tree, the leaves another 2-3k, ~0.5 M a station at LOD0). Beyond NEAR m of the camera a tree
+   is drawn with a coarser copy: trunks clustered on a grid (~1/24 of their size), leaf cards every other one. */
+const TREE_NEAR = 70;
+function coarse(geo, cards) {
+  const idx = geo.index ? geo.index.array : Uint32Array.from({ length: geo.attributes.position.count }, (_, i) => i), out = [];
+  if (cards) { for (let t = 0; t < idx.length; t += 6) if ((t / 6) % 2 === 0) for (let k = 0; k < 6 && t + k < idx.length; k++) out.push(idx[t + k]);
+    const g = geo.clone(); g.setIndex(out); return g; }
+  geo.computeBoundingBox(); const sz = geo.boundingBox.getSize(new T.Vector3()), cell = Math.max(sz.x, sz.y, sz.z) / 24, P = geo.attributes.position, rep = new Map(), map = new Int32Array(P.count);
+  for (let i = 0; i < P.count; i++) { const k = Math.floor(P.getX(i) / cell) + ',' + Math.floor(P.getY(i) / cell) + ',' + Math.floor(P.getZ(i) / cell); let r = rep.get(k); if (r === undefined) rep.set(k, r = i); map[i] = r; }
+  for (let t = 0; t < idx.length; t += 3) { const a = map[idx[t]], b = map[idx[t + 1]], c = map[idx[t + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+  const g = geo.clone(); g.setIndex(out); return g;
+}
+/* Road clearance (round 15; tools/build_colliders.mjs drops the same instances from the collision set): an instanced tree,
+   rock or prop with geometry over a road's 5.5 m deck, 0.3–2.5 m above it (the car's height), is not placed. The ST02 oasis
+   poplars stood 7 m below the dune road and their crowns filled it. Vertices, not boxes: a crown overhanging above the car
+   stays. The road points and midpoints, three world coordinates, bucketed by 16 m. */
+const ROAD_HALF = 2.75, ROAD_LO = 0.3, ROAD_HI = 2.5;
+function roadCells(routes) {
+  const cell = new Map(), add = (x, y, z) => { const k = Math.floor(x / 16) + ',' + Math.floor(z / 16); let l = cell.get(k); if (!l) cell.set(k, l = []); l.push(x, y, z); };
+  for (const r of routes) { const P = r.points.map((p) => [p[0], p[2], -p[1]]);
+    P.forEach((p, i) => { add(...p); if (i + 1 < P.length) add((p[0] + P[i + 1][0]) / 2, (p[1] + P[i + 1][1]) / 2, (p[2] + P[i + 1][2]) / 2); }); }
+  return cell;
+}
+function clearRoads(group, cells) {
+  group.updateMatrixWorld(true);
+  const sets = new Map();                     // a node's primitives: InstancedMeshes under one parent with the same instances
+  group.traverse((o) => { if (!o.isInstancedMesh || o.userData.lodFar || !o.count) return;
+    const k = o.parent.uuid + '|' + o.count + '|' + Array.from(o.instanceMatrix.array.subarray(0, 16), (v) => v.toFixed(3)).join(',');
+    let l = sets.get(k); if (!l) sets.set(k, l = []); l.push(o); });
+  const near = (B) => { for (let gx = Math.floor((B.min.x - ROAD_HALF) / 16); gx <= Math.floor((B.max.x + ROAD_HALF) / 16); gx++) for (let gz = Math.floor((B.min.z - ROAD_HALF) / 16); gz <= Math.floor((B.max.z + ROAD_HALF) / 16); gz++) if (cells.has(gx + ',' + gz)) return true; return false; };
+  const hit = (v) => { for (let gx = Math.floor((v.x - ROAD_HALF) / 16); gx <= Math.floor((v.x + ROAD_HALF) / 16); gx++) for (let gz = Math.floor((v.z - ROAD_HALF) / 16); gz <= Math.floor((v.z + ROAD_HALF) / 16); gz++) {
+    const l = cells.get(gx + ',' + gz); if (!l) continue;
+    for (let i = 0; i < l.length; i += 3) { const dy = v.y - l[i + 1]; if (dy < ROAD_LO || dy > ROAD_HI) continue; const dx = v.x - l[i], dz = v.z - l[i + 2]; if (dx * dx + dz * dz < ROAD_HALF * ROAD_HALF) return true; } } return false; };
+  let dropped = 0;
+  for (const sib of sets.values()) {
+    const pts = [], LB = new T.Box3(), v = new T.Vector3(), M = new T.Matrix4(), I = new T.Matrix4(), B = new T.Box3();
+    for (const o of sib) { const P = o.geometry.attributes.position, st = Math.max(1, Math.ceil(P.count / 600)); for (let i = 0; i < P.count; i += st) { const p = new T.Vector3().fromBufferAttribute(P, i); pts.push(p); LB.expandByPoint(p); } }
+    const o0 = sib[0], keep = [];
+    for (let i = 0; i < o0.count; i++) { o0.getMatrixAt(i, I); M.multiplyMatrices(o0.matrixWorld, I);
+      if (!near(B.copy(LB).applyMatrix4(M)) || !pts.some((p) => hit(v.copy(p).applyMatrix4(M)))) keep.push(i); }
+    if (keep.length === o0.count) continue;
+    dropped += o0.count - keep.length;
+    for (const o of sib) { keep.forEach((j, n) => { o.getMatrixAt(j, I); o.setMatrixAt(n, I); });        // (keep rises: a slot is read before it is written)
+      if (o.instanceColor) { const c = new T.Color(); keep.forEach((j, n) => { o.getColorAt(j, c); o.setColorAt(n, c); }); o.instanceColor.needsUpdate = true; }
+      o.count = keep.length; o.instanceMatrix.needsUpdate = true; o.boundingSphere = null; o.boundingBox = null; }
+  }
+  return dropped;
+}
+function treeLods(group) {
+  const out = [];
+  group.traverse((o) => {
+    if (!o.isInstancedMesh || o.count < 6 || o.userData.lodFar) return;
+    const per = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; if (per < 500) return;
+    const cards = [].concat(o.material).some((m) => m.alphaTest > 0), far = new T.InstancedMesh(coarse(o.geometry, cards), o.material, o.count);
+    far.userData.lodFar = true; far.castShadow = false;                                   // (only the near trees cast: 0.86 M shadow triangles at Giza) far.receiveShadow = o.receiveShadow; far.frustumCulled = false; far.name = o.name + ' far'; far.count = 0;
+    const all = new Float32Array(o.instanceMatrix.array), n = o.count, pos = new Float32Array(n * 3), m = new T.Matrix4();
+    for (let i = 0; i < n; i++) { m.fromArray(all, i * 16); m.premultiply(o.matrixWorld); pos[i * 3] = m.elements[12]; pos[i * 3 + 1] = m.elements[13]; pos[i * 3 + 2] = m.elements[14]; }
+    o.parent.add(far); o.frustumCulled = false; out.push({ near: o, far, all, pos, n, at: null });
+  });
+  return out;
+}
+function updateTreeLods(lods, cam) {
+  for (const L of lods) {
+    if (L.at && L.at.distanceToSquared(cam) < 15 * 15) continue; L.at = cam.clone();
+    let a = 0, b = 0; const na = L.near.instanceMatrix.array, fa = L.far.instanceMatrix.array;
+    for (let i = 0; i < L.n; i++) { const d = Math.hypot(L.pos[i * 3] - cam.x, L.pos[i * 3 + 2] - cam.z); if (d < TREE_NEAR) na.set(L.all.subarray(i * 16, i * 16 + 16), (a++) * 16); else fa.set(L.all.subarray(i * 16, i * 16 + 16), (b++) * 16); }
+    L.near.count = a; L.far.count = b; L.near.instanceMatrix.needsUpdate = true; L.far.instanceMatrix.needsUpdate = true;
+  }
 }
 
 /* Render-only carpets: one InstancedMesh per prototype, refilled from the cells near the camera. */
@@ -347,13 +460,10 @@ export class World {
     this.roadMat = roadMaterial(tex); this.roadMat.userData.shared = true; this.prep(this.roadMat);
     for (const route of routes) {
       const o = new T.Mesh(roadGeometry(this.land, route.points, b2t), this.roadMat); o.receiveShadow = true; o.userData.shared = true; o.name = 'road ' + route.id; this.scene.add(o);
-      const v = [], ind = [], p = route.points.map(b2t);
-      for (let i = 0; i < p.length; i++) {
-        const dir = p[Math.min(i + 1, p.length - 1)].clone().sub(p[Math.max(0, i - 1)]), n = new T.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(route.width_m / 2);
-        v.push(...p[i].clone().add(n).toArray(), ...p[i].clone().sub(n).toArray()); if (i) { const k = i * 2; ind.push(k - 2, k, k - 1, k - 1, k, k + 1); }
-      }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ind);
-      this.routeGeometries.push(g);
+      // round 15: the physics drives on the ribbon as drawn (outside the station cores; inside them the station's own road
+      // meshes, in its collision set). A flat strip along the whole route used to run on into the stations, a few cm off
+      // their roads, and stood proud of the ground where the two met
+      this.routeGeometries.push(o.geometry);
     }
     // scrub for the roadside: ST01's tall grass clumps with their procedural colour
     const sp = await this.gltf.loadAsync(new URL('export/ST01/scatter/protos.glb', ROOT).href); this.classify(sp.scene, 0);
@@ -409,7 +519,7 @@ export class World {
       // only the near tier casts: far tiers and the mountain backdrop are beyond the shadow range, and in
       // the cascades they only cost triangles; per-station cuts (e.g. ST03's forest on phones) switch more off
       const leafy = [].concat(o.material).some((m) => m.alphaTest > 0 || m.transparent) || /spruce|poplar|plane|palm|ginkgo|fir|tree|树/i.test(o.name);
-      o.castShadow = lod === 0 && r > 0.6 && !(leafy && cut.noFoliageShadows);
+      o.castShadow = lod === 0 && r > (cut.shadowMinRadius ?? 0.6) && !(leafy && cut.noFoliageShadows);   // (round 15: driving on desktop, 3 m: small props cast no shadow)
       if ([].concat(o.material).some((m) => this.procedural[m.name]) && !o.geometry.getAttribute('aH')) bladeHeight(o.geometry);
       // round 14: the cast-iron lamps' panes (a material shared with plaster elsewhere): their own glowing copy
       if (/铸铁灯|路灯/.test(o.name) && !Array.isArray(o.material) && o.material.name === 'PBR / plasterPale / near / Meter') {
@@ -425,7 +535,7 @@ export class World {
         if (/水体|尼罗河水|黄浦江水|\/ water \//.test(nm)) { m.userData.water = true; this.water.add(o); }
         if (this.procedural[nm]) foliage(m, this.procedural[nm]);
         if (nm === 'ROAD · 砂砾路肩') regrade(m, 0.3, [0.9, 0.9, 0.92]);
-        { const tw = m.userData.lampPane ? TWEAKS['LAMP|' + nm] : TWEAKS[sid + '|' + nm] ?? TWEAKS[nm];
+        { const tw = m.userData.lampPane ? TWEAKS['LAMP|' + nm] : TWEAKS[sid + '|' + nm] ?? TWEAKS[nm] ?? (sid === 'ST07' && /^PBR \/ granite \/ near \/ Meter\.001 \/ ao_/.test(nm) ? { ashlar: 36.7 } : null);
           // phones: only the city's lights (each adjusted material is one more shader to compile as a station streams in;
           // a phone without parallel compilation stalls on them), the rest as round 12
           if (tw && (!this.mobile || tw.floors || tw.glow)) tweak(m, tw); }           // round 14: the station roads' shoulder grey gravel (it read as an orange stripe)
@@ -472,14 +582,19 @@ export class World {
       const hf = []; g.userData.terrain = hf;                       // heightfields for the physics (station-local three)
       if (detail) {
         const { data } = await decodePNG(new URL(detail.file, base)), [w, h] = detail.shape_xy;
-        { const d = new Float32Array(w * h), [lo, hi] = detail.z_range_m; for (let i = 0; i < w * h; i++) d[i] = lo + (hi - lo) * data[i] / 65535;
+        const d = new Float32Array(w * h);
+        { const [lo, hi] = detail.z_range_m; let t0 = performance.now();
+          for (let iy = 0; iy < h; iy++) {                                         // rows north to south; the road bed outside the core (land.bed)
+            const ly = detail.xy_local[1] + (h - 1 - iy) * detail.step_m + oy;
+            for (let ix = 0; ix < w; ix++) { const i = iy * w + ix; d[i] = this.land.bed(detail.xy_local[0] + ix * detail.step_m + ox, ly, lo + (hi - lo) * data[i] / 65535); }
+            if (performance.now() - t0 > 4) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); } }
           hf.push({ x0: detail.xy_local[0], z0: -detail.xy_local[1] - (h - 1) * detail.step_m, step: detail.step_m, w, h, data: d }); }
         const k = cut.detailStep ?? 1, sw = Math.floor((w - 1) / k), sh = Math.floor((h - 1) / k);   // phones: coarser grid
         // round 11: built straight into typed arrays (positions, normals from the heights, index), in slices of ~4 ms;
         // the generic plane + rotate + translate + computeVertexNormals took 50-80 ms in one task (ST01's 0.25 m patch)
         const [lo, hi] = detail.z_range_m, st = k * detail.step_m, x0 = detail.xy_local[0], z0 = -detail.xy_local[1] - (h - 1) * detail.step_m;
         const nv = (sw + 1) * (sh + 1), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(sw * sh * 6);
-        const Hd = (ix, iy) => lo + (hi - lo) * data[Math.min(sh, Math.max(0, iy)) * k * w + Math.min(sw, Math.max(0, ix)) * k] / 65535;
+        const Hd = (ix, iy) => d[Math.min(sh, Math.max(0, iy)) * k * w + Math.min(sw, Math.max(0, ix)) * k];
         let t0 = performance.now();
         for (let iy = 0; iy <= sh; iy++) {
           for (let ix = 0; ix <= sw; ix++) {
@@ -490,6 +605,8 @@ export class World {
           }
           if (performance.now() - t0 > 4) { await new Promise((r) => requestAnimationFrame(() => r())); t0 = performance.now(); }
         }
+        { const hz = new Float32Array(nv); for (let v = 0; v < nv; v++) hz[v] = P[v * 3 + 1];                   // round 15: the drawn detail grid (rows run north to south)
+          g.userData.detail = { x0, y0: -z0, st, n: sw + 1, m: sh + 1, hz }; }                               // row iy at local y = y0 - iy*st
         const s = new T.BufferGeometry(); s.setAttribute('position', new T.BufferAttribute(P, 3)); s.setAttribute('normal', new T.BufferAttribute(N, 3)); s.setIndex(new T.BufferAttribute(I, 1));
         s.computeBoundingSphere(); addT(s);
       }
@@ -531,7 +648,7 @@ export class World {
           }
           return H[k] + (s / w - H[k]) * Math.min(1, (rd - 14 - 4 * step) / 30);
         };
-        addT(tileGeometry(t, data, step, detail, Hs));
+        { const tg = tileGeometry(t, data, step, detail, Hs); (g.userData.drawn ??= []).push(tg.userData.grid); delete tg.userData.grid; addT(tg); }
         (g.userData.tiles ??= []).push({ t, data });
         if (lod <= 1) {
           const [a, b, c, d] = t.valid_samples, n = t.samples, unit = t.size_m / (n - 1), [z0, z1] = t.z_range_m, w = c - a + 1, h = d - b + 1, out = new Float32Array(w * h);
@@ -545,6 +662,8 @@ export class World {
           hf.push({ x0: t.xy_local[0] + a * unit, z0: -(t.xy_local[1] + d * unit), step: unit, w, h, data: out });
         }
       }
+      g.updateMatrixWorld(true); g.userData.offRoad = clearRoads(model.scene, this.roadCells ??= roadCells(this.routes));
+      if (!this.heroCarpet) g.userData.treeLods = treeLods(model.scene);      // round 15 (driving; a hero camera keeps the trees whole)
       if (lod === 0) {
         // 'distribution' scatters (grass/stone/weed/litter points) instance an empty point mesh in Blender,
         // so they do not render there; their clay stand-ins from export/ground.glb are not drawn here either.
@@ -554,7 +673,8 @@ export class World {
             ...sm.prototypes.map(async (p) => (await fetchOK(new URL('scatter/' + p.file, base))).arrayBuffer())]);
           this.classify(protos.scene, 0);
           const cg = new T.Group(); cg.name = 'carpet'; g.add(cg);
-          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : this.heroCarpet ? { near: 300, far: 600, floor: 0, cap: 1 } : { near: 28, far: 95, floor: 0, cap: 1 });      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)
+          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.heroCarpet ? { near: 300, far: 600, floor: 0, cap: 1 } : this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : { near: cut.carpetNear ?? 28, far: cut.carpetFar ?? 95, floor: 0, cap: cut.carpetCap ?? 1 });
+          if (cut.noCarpetShadows) cg.traverse((o) => { o.castShadow = false; });      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)
         }
       }
       return g;
@@ -588,6 +708,7 @@ export class World {
   }
   tick(camera) {
     const v = new T.Vector3();
+    for (const e of this.entries) if (e.group?.userData.treeLods) updateTreeLods(e.group.userData.treeLods, camera.position);
     for (const e of this.entries) {
       const c = e.group?.userData.carpet; if (!c) continue;
       v.copy(camera.position); e.group.worldToLocal(v);
@@ -595,6 +716,52 @@ export class World {
     }
   }
   get busy() { return this.entries.some((e) => e.pending !== null); }
+  /** round 15: the height of the ground as drawn at Blender world (x, y): the finest loaded station's detail patch or tile
+      grid there, or null (nothing loaded). The physics ground is sampled from this, so the car drives on what is drawn. */
+  drawnHeight(x, y) {
+    const es = this.drawnOrder ??= [...this.entries];
+    es.sort((a, b) => (a.level < 0 ? 9 : a.level) - (b.level < 0 ? 9 : b.level));
+    for (const e of es) {
+      const g = e.group; if (!g?.userData.drawn) continue;
+      const lx = x - e.r.origin[0], ly = y - e.r.origin[1], D = g.userData.detail;
+      if (D) { const fx = (lx - D.x0) / D.st, fy = (D.y0 - ly) / D.st;
+        if (fx >= 0 && fy >= 0 && fx <= D.n - 1 && fy <= D.m - 1) {                                        // cells split (i+1, j)-(i, j+1), as drawn
+          const i = Math.min(D.n - 2, Math.floor(fx)), j = Math.min(D.m - 2, Math.floor(fy)), u = fx - i, v = fy - j, k = j * D.n + i, H = D.hz;
+          const A = H[k], B = H[k + 1], C = H[k + D.n], E = H[k + D.n + 1];
+          return u + v <= 1 ? A + (B - A) * u + (C - A) * v : E + (C - E) * (1 - u) + (B - E) * (1 - v);
+        } }
+      for (const G of g.userData.drawn) { const h = gridHeight(G, lx, ly); if (h !== null) return h; }
+    }
+    return null;
+  }
+  /** round 15: each station's collision set (tools/build_colliders.mjs: export/STxx/collision.json + .bin), loaded within
+      `near` m of the focus whatever LOD the station is drawn at, dropped beyond `far` m; the physics builds it in slices */
+  async collisionSet(e) {
+    return e.coll ??= (async () => {
+      const base = new URL(e.r.lod_assets, ROOT);
+      const [meta, bin] = await Promise.all([json(new URL('collision.json', base)), fetchOK(new URL('collision.bin', base)).then((r) => r.arrayBuffer())]);
+      const h = new Uint32Array(bin, 0, 2), q = new Uint16Array(bin, 8, h[0]), off = 8 + h[0] * 2 + ((4 - (h[0] * 2) % 4) % 4), I = new Uint32Array(bin, off, h[1]);
+      const m = new T.Matrix4().compose(e.origin, new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), T.MathUtils.degToRad(e.r.heading_deg)), new T.Vector3(1, 1, 1));
+      return { shapes: meta.shapes, q, I, matrix: m };
+    })();
+  }
+  updateCollision(focus, physics, { near = 700, far = 900 } = {}) {
+    for (const e of this.entries) {
+      const d = Math.hypot(focus.x - e.origin.x, focus.z - e.origin.z), id = e.r.id;
+      if (d < near && !physics.sets.has(id) && !e.collLoading) {
+        e.collLoading = true;
+        this.collisionSet(e).then((c) => physics.addSet(id, c, (bb) => this.reachable(bb))).catch((err) => this.errors.push(String(err))).finally(() => { e.collLoading = false; });
+      } else if (d > far && physics.sets.has(id)) physics.removeSet(id);
+    }
+  }
+  /** can the car get to something with this world box (three)? its bottom is within reach of the ground around it */
+  reachable(bb) {
+    let top = -Infinity;
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, rx = (bb.max.x - bb.min.x) / 2 + 8, rz = (bb.max.z - bb.min.z) / 2 + 8;
+      const h = this.drawnHeight((bb.min.x + bb.max.x) / 2 + Math.cos(a) * rx, -((bb.min.z + bb.max.z) / 2 + Math.sin(a) * rz)); if (h !== null) top = Math.max(top, h); }
+    const c = this.drawnHeight((bb.min.x + bb.max.x) / 2, -(bb.min.z + bb.max.z) / 2); if (c !== null) top = Math.max(top, c);
+    return top === -Infinity || bb.min.y < top + 2.6;
+  }
   /** drawn terrain height at Blender world (x, y) from any loaded station's tiles, or null */
   heightAt(x, y) {
     for (const e of this.entries) {

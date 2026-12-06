@@ -26,13 +26,14 @@ import { Rooms, REGION, setSkyTable } from './rooms.js';
 import { Intro, patchIntro, introMode } from './intro.js';
 import { lookOf } from './look.js';
 import { Meadow } from './veg.js';
+import { Safety } from './safety.js';
 import { WET } from './terrain.js';
 
 const qs = new URLSearchParams(location.search);
 const mobile = qs.get('q') ? qs.get('q') === 'low' : matchMedia('(pointer: coarse)').matches;
 const Q = mobile
   ? { ratio: Math.min(devicePixelRatio, 1.25), cascades: 2, shadow: 1024, shadowFar: 260, reflect: 0.25 }
-  : { ratio: Math.min(devicePixelRatio, 1.5), cascades: 3, shadow: 2048, shadowFar: 600, reflect: 0.5 };
+  : { ratio: Math.min(Math.max(devicePixelRatio, 1), 1.25), cascades: 2, shadow: 2048, shadowFar: 320, reflect: 0.4 };   // round 15: DPR 1.0-1.25 (was 1.5), two cascades to 320 m (were three to 600 m)
 const canvas = document.querySelector('canvas'), hud = document.querySelector('#hud');
 patchAir(); patchIBL();
 const R = await createRenderer(canvas, { mobile });
@@ -51,10 +52,14 @@ const occ = new SkyOcclusion(renderer, scene, { size: mobile ? 512 : 1024, span:
 //   ST03 the spruce forest drawn again into every shadow cascade (4.9 M triangles) → foliage casts no shadows;
 //        driving up the valley the forest at full detail is 1.5 M triangles → full detail only within 120 m
 //   ST06 the Nile mirror re-renders palms, reeds and village (≈1.2 M triangles) → large silhouettes only
+// round 15 · the desktop budget while driving (~1 M triangles, < 400 draw calls a frame): ST01's carpet within 32 m, thinned
+// (it drew 5.2 M triangles at the station), its 0.25 m detail patch at 0.5 m (590k), small things kept out of the water mirror;
+// a hero camera (static) still draws everything
 const CUTS = mobile ? { ST01: { carpetNear: 8, carpetFar: 30, carpetCap: 0.3, detailStep: 2, noFoliageShadows: true }, ST03: { noFoliageShadows: true, lod0Radius: 120 },
-  ST06: { reflectMinRadius: 12 } } : {};
+  ST06: { reflectMinRadius: 12 } } : qs.has('cam') ? {} : Object.fromEntries(['ST01', 'ST02', 'ST03', 'ST04', 'ST05', 'ST06', 'ST07'].map((id) => [id, {
+    carpetNear: 8, carpetFar: 32, carpetCap: 0.22, noCarpetShadows: true, reflectMinRadius: id === 'ST07' ? 15 : id === 'ST06' ? 10 : 6, shadowMinRadius: 3, ...(id === 'ST01' ? { detailStep: 2 } : {}) }]));   // (the mirror: Lujiazui's towers, the pyramids)
 const world = await new World(scene, renderer, { csm, mobile, cuts: CUTS }).init(sky.meta.emission_by_phase);
-const water = new Water(scene, renderer, world, { scale: Q.reflect });
+const water = new Water(scene, renderer, world, { scale: Q.reflect });   // (Q.reflect: 0.4 of the drawing buffer on desktop)
 world.camera = camera;
 await world.warmGrounds(camera);
 // the intro is the loader: the landing and the overview start streaming now, under the title, while the
@@ -62,12 +67,12 @@ await world.warmGrounds(camera);
 if (!qs.has('cam') && introMode(qs) !== 'off') world.update(b2t((await json(new URL('./intro/timeline.json', import.meta.url))).land.at));
 const roadside = new Roadside(scene, world.land, world, world.scrubProtos, { mobile });
 const rangeVeg = new RangeVeg(scene, world.land, world, { mobile });                // round 11: the ranges' regional cover
-const meadow = mobile || qs.has('nomeadow') ? null : new Meadow(scene, world.land, world, world.grassProtos);   // round 14: grass along the roads and slopes (desktop)
+const meadow = mobile || qs.has('nomeadow') ? null : new Meadow(scene, world.land, world, world.grassProtos, { radius: 44, cap: 5000 });   // round 14: grass along the roads and slopes (desktop)
 // their shaders now (with the scene's lights), not on the frame a first tree or rock appears (a phone stalled ~60-180 ms)
 try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
-window.__drive = { get look() { return look; }, rangeVeg, meadow, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+window.__drive = { get safety() { return safety; }, get look() { return look; }, rangeVeg, meadow, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
     const tex = new Set(), geo = new Set(); let t = 0, g = 0;
@@ -148,6 +153,8 @@ async function applyPhase(ix, at, { region = false, air = true } = {}) {
   const sd = sky.threeSunDir();
   csm.lightDirection.copy(sd).negate();
   for (const l of csm.lights) { l.color.copy(sky.sun.col); l.intensity = sky.sun.energy; }
+  // round 15: driving, no shadow maps when the key light is too weak to cast a visible shadow (the moon at blue hour: ~200 draw calls at the Bund)
+  renderer.shadowMap.autoUpdate = !(driving && sky.sun.energy < 0.3);   // (no recompiles: the maps are just not redrawn while the light is too weak to show them)
   world.setPhase(pa, pb, tp);
   phase = tp < 0.5 ? pa : pb;
   look = { A: region ? look.A : r.A, B: region ? look.B : r.B, t: +t.toFixed(2), phases: [pa, pb, +tp.toFixed(2)], dest, road: r.road?.route ?? null };
@@ -185,11 +192,14 @@ const camId = qs.get('cam') || '01';
 if (!driving && !mobile) world.heroCarpet = true;               // round 14: a static hero view draws its station's whole carpet
 const hero = driving ? null : await placeHero(camId);
 if (hero) BDU.bdClear.value = 0;                                     // round 12: the hero cameras keep the backdrop's air as rendered before
-let driver = null, physics = null, carReady = false, spawn = null;
+let driver = null, physics = null, carReady = false, spawn = null, safety = null;
 if (driving) {
   controls.enabled = false;
   physics = await createPhysics();
   for (const g of world.routeGeometries) physics.addRoute(g);
+  // round 15: the ground under the car is sampled from the ground as drawn; a station changing LOD changes it
+  physics.terrain.height = (x, z) => world.drawnHeight(x, -z); physics.terrain.step = mobile ? 2 : 1;
+  rangeVeg.physics = physics; roadside.physics = physics;
   world.onStation = (e, g, lod) => {
     const parked = g?.getObjectByName('ESTATE_·_Touring_wagon');            // the parked wagon is the one we drive:
     if (parked) {                                                           // start where it stands, then remove it
@@ -197,9 +207,10 @@ if (driving) {
         const fwd = new T.Vector3(0, 0, -1).applyQuaternion(q); spawn = { p: parked.getWorldPosition(new T.Vector3()), yaw: Math.atan2(-fwd.z, fwd.x) }; }
       parked.removeFromParent();                                            // before its colliders are made (round 10: a ghost
     }                                                                       // trimesh of it stood where the car starts)
-    if (g && lod <= 1) physics.addStation(e.r.id, g, g.userData.terrain || []); else physics.removeStation(e.r.id);
+    physics.terrain.dirty();                                                 // (collision sets: world.updateCollision, by distance)
   };
   driver = new Driver({ scene, camera, physics, world, canvas, ktx: world.ktx });
+  safety = new Safety({ world, physics, driver });
   if (introMode(qs) !== 'off') driver.frozen = true;                      // the intro places the car
   // the whole road network once: ST01 → 02 → 06 → 01 → 07 → 05 → 04 → 03 → 01 ('-' = drive a route backwards)
   const tour = (qs.get('tour') || 'ST01_ST02,ST02_ST06,-ST01_ST06,ST01_ST07,-ST05_ST07,-ST04_ST05,-ST03_ST04,-ST01_ST03').split(',');
@@ -236,8 +247,35 @@ if (!intro) overlay?.classList.add('is-plain');
 /* loop */
 let lastSig = '', lastStream = 0, frames = 0, tAcc = 0, cpuAcc = 0, fps = 0, settled = 0;
 const clock = new T.Timer();
+/* Round 15 · the power budget. The page rendered on every animation frame: 120 times a second on a ProMotion panel,
+   saturating the GPU. Now
+   · a frame cap: 60 fps, or 30 in battery saver (automatic on battery where the Battery API says so; ?saver forces it,
+     ?fps=N sets the cap; key P toggles)
+   · no rendering while the tab is hidden or the window is not focused (?nopause keeps it running)
+   · dynamic resolution: the scene's render scale (0.6-1.0 of the 1.0-1.25 pixel ratio) follows the GPU time, aiming at
+     ~9 ms a frame (60 fps) or ~14 ms (30 fps), so a slower GPU drops pixels, not frames */
+const POWER = { cap: +(qs.get('fps') || 60), saver: qs.has('saver'), last: -1e9, next: 0, scale: 1, tune: 0, paused: false };
+const capNow = () => (POWER.saver ? Math.min(30, POWER.cap) : POWER.cap);
+navigator.getBattery?.().then((b) => { const f = () => { if (!qs.has('saver') && !qs.has('fps')) POWER.saver = !b.charging; }; f(); b.addEventListener('chargingchange', f); }).catch(() => {});
+addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat) POWER.saver = !POWER.saver; });
+const pauseCheck = () => { const p = !qs.has('nopause') && (document.hidden || POWER.blurred); if (p === POWER.paused) return; POWER.paused = p; if (!p) { clock.reset?.(); POWER.resume = true; } };
+document.addEventListener('visibilitychange', pauseCheck);
+addEventListener('blur', () => { POWER.blurred = true; pauseCheck(); }); addEventListener('focus', () => { POWER.blurred = false; pauseCheck(); });
+function tuneResolution(dt) {
+  if ((POWER.tune += dt) < 1) return; POWER.tune = 0;
+  const g = R.gpuMs(), want = POWER.saver ? 14 : 9; if (g == null) return;
+  const s = g > want * 1.15 ? POWER.scale - 0.07 : g < want * 0.7 ? POWER.scale + 0.04 : POWER.scale;
+  const n = Math.min(1, Math.max(0.6, +s.toFixed(2))); if (n !== POWER.scale && !qs.has('fixres')) { POWER.scale = n; R.setScale(n); }
+}
+window.__drive.power = POWER;
 renderer.setAnimationLoop(async (t) => {
+  if (POWER.paused) return;
+  // the frame cap: a deadline that advances by the frame interval, so the average is the cap whatever the display's rhythm
+  // (comparing with the last frame's time rendered every other frame of a 100 Hz rhythm: 50 fps)
+  const iv = 1000 / capNow(); if (t < POWER.next - 1) return; POWER.next = t > POWER.next + iv ? t + iv : POWER.next + iv; POWER.last = t;
   clock.update(t); let dt = clock.getDelta(); const c0 = performance.now(); frameDt = dt;
+  if (POWER.resume) { dt = Math.min(dt, 1 / 30); POWER.resume = false; }   // back from a pause: no jump
+  tuneResolution(dt);
   const PT = PROF ? { t0: c0 } : null, mark = PROF ? (k) => { const n = performance.now(); PT[k] = +(n - (PT.last ?? c0)).toFixed(1); PT.last = n; } : () => {};
   if (intro?.manual && !intro.done) dt = intro.takeStep();            // frame-exact capture
   if (t - lastStream > 400) {
@@ -246,6 +284,7 @@ renderer.setAnimationLoop(async (t) => {
     const sig = world.entries.map((e) => e.level).join();
     if (sig !== lastSig) { lastSig = sig; occ.dirty = true; }
     if (!world.busy) settled++; else settled = 0;
+    if (driving) world.updateCollision(focus(), physics);
     if (driving && carReady) physics.car.unstick();
     if (driving) {
       // ready: the player drives (after the intro, or once the world around the car has streamed in)
@@ -260,15 +299,18 @@ renderer.setAnimationLoop(async (t) => {
     else if (!carReady && !driver.frozen) {
       // hold the car until the station it stands in has its colliders (route ribbons run under station terrain)
       const near = world.nearest(p).entry?.r.id;
-      if (physics.stations.has(near) && (spawn || qs.has('auto'))) {
+      const at = !qs.has('auto') && spawn ? spawn.p : p, yaw = !qs.has('auto') && spawn ? spawn.yaw : physics.car.yaw();
+      if (physics.stations.has(near) && (spawn || qs.has('auto')) && world.drawnHeight(at.x, -at.z) !== null) {
+        if (!physics.terrain.covers(at.x, at.z, 20)) physics.terrain.now(at.x, at.z);   // round 15: the ground where it starts
         physics.world.step();                                               // scene queries see new colliders after a step
-        const at = !qs.has('auto') && spawn ? spawn.p : p, yaw = !qs.has('auto') && spawn ? spawn.yaw : physics.car.yaw();
         const g = physics.groundAt(at.x, at.z);
         if (g !== null) { physics.car.place(at.x, g + 1.2, at.z, yaw); carReady = true; }
       }
     }
+    { const f = focus(), v = physics.chassis.linvel(); physics.terrain.update(f.x, f.z, v.x, v.z, mobile ? 2 : 3); }   // round 15: the ground patch follows the car
     const introHolds = intro && !intro.done && !intro.handed;          // the intro moves the car until touchdown
     if (!introHolds && (carReady || driver.frozen) && !paused && (window.__drive.ready || driver.frozen || intro?.handed)) driver.update(dt, { auto: qs.has('auto') });
+    if (carReady && !driver.frozen && !paused && (!intro || intro.done) && !view11) safety.update(dt);      // round 15: water, the map's edge
     if ((!intro || intro.done) && !view11) { const cp = physics.car.pose(1).p; memories.update(cp.x, -cp.z); }
   }
   mark('stream+drive');
@@ -281,6 +323,7 @@ renderer.setAnimationLoop(async (t) => {
   if (!(hero?.type === 'ORTHO')) roadside.update(driving ? focus() : camera.position);
   mark('roadside');
   if (!(hero?.type === 'ORTHO')) rangeVeg.update(driving ? focus() : camera.position); mark('rangeveg');
+  if (driving) { const f = focus(); rangeVeg.colliders(f); roadside.colliders(f); }
   if (meadow && !(hero?.type === 'ORTHO') && !(intro && !intro.done && intro.focus().y > 200)) meadow.update(driving && !view11 ? camera.position : camera.position); mark('meadow');
   csm.update();
   if (!(hero?.type === 'ORTHO') && !qs.has('noocc')) occ.update(camera.position);
@@ -294,7 +337,7 @@ renderer.setAnimationLoop(async (t) => {
     window.__drive.stats = { fps, cpuMs: cpuAcc / frames, gpuMs: R.gpuMs(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
       stations: world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + ':L' + e.level).join(' ') };
-    if (qs.has('stats') || !hud.dataset.quiet) hud.textContent = `${world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + '·L' + e.level).join('  ')}   ${fps.toFixed(0)} fps   ${look ? `${look.A.slice(2)}${look.t > 0.01 ? '→' + look.B.slice(2) + ' ' + look.t : ''} ` : ''}${sky.meta.phases[phase]?.name ?? ''}${world.errors.length ? '  ⚠ ' + world.errors.at(-1) : ''}`;
+    if (qs.has('stats') || !hud.dataset.quiet) hud.textContent = `${world.entries.filter((e) => e.level >= 0).map((e) => e.r.id + '·L' + e.level).join('  ')}   ${fps.toFixed(0)} fps${POWER.saver ? ' (saver)' : ''} ×${POWER.scale.toFixed(2)}   ${look ? `${look.A.slice(2)}${look.t > 0.01 ? '→' + look.B.slice(2) + ' ' + look.t : ''} ` : ''}${sky.meta.phases[phase]?.name ?? ''}${world.errors.length ? '  ⚠ ' + world.errors.at(-1) : ''}`;
     frames = 0; tAcc = 0; cpuAcc = 0;
   }
 });

@@ -29,7 +29,7 @@ const X0 = -1792, Y0 = -1280, CELL = 8, NX = 448, NY = 320;
 const RS = 4, RNX = 897, RNY = 641;
 // inside these radii of a station the station's own road meshes are trusted and its hero ground is
 // left as exported; beyond them the drawn road and its bed take over (ST04 keeps its paved axis)
-const ROAD_CORE = { ST01: 110, ST02: 150, ST03: 180, ST04: 260, ST05: 160, ST06: 200, ST07: 260 };
+const ROAD_CORE = { ST01: 110, ST02: 150, ST03: 150, ST04: 260, ST05: 160, ST06: 200, ST07: 260 };
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
 function vnoise(x, y) {
@@ -116,6 +116,14 @@ export class Land {
   }
   /** the drawn / simulated terrain height at Blender world (x, y), given the exported height h */
   adjust(x, y, h) { return this.ground(x, y, h) + this.range(x, y); }
+  /** round 15: the road bed in a station's detail patch (the fine grid around its core, drawn from the exported heights,
+      which adjust() never sees): outside the road core only, the ~1:1 bank of kept ground. A dune in ST02's patch stood
+      27 m over the road to ST03 and the car met a wall of sand (it used to drive on an invisible ribbon through it) */
+  bed(x, y, z) {
+    const out = this.outside(x, y); if (out < 0.002) return z;
+    const r = this.road(x, y), dz = Math.abs(r.z - 0.15 - z), steep = 1 - sm(10, 10 + Math.max(8, dz), r.d);
+    return z + (r.z - 0.15 - z) * Math.min(1, out * 2) * steep;
+  }
   ground(x, y, h) {
     const free = this.free(x, y), out = this.outside(x, y); if (free < 0.002 && out < 0.002) return h;
     const r = this.road(x, y); if (free < 0.002 && r.d > 10 && r.d > 10 + Math.abs(r.z - h) + 8) return h;
@@ -130,7 +138,9 @@ export class Land {
     // in the kept ground around a station's objects the bank is ~1:1 (a cut-off there stood as a 50 m vertical
     // slab where the stage-1 mountain road into ST03 runs above its valley floor, survey #34, rounds 8-9)
     const dz = Math.abs(r.z - 0.15 - z), wide = 1 - sm(4, 4 + Math.max(14, 2.5 * dz), r.d), steep = 1 - sm(10, 10 + Math.max(8, dz), r.d);
-    const bed = out * (steep + (wide - steep) * sm(0, 1, free));      // kept ground: a ~1:1 bank, never a wall
+    // (round 15: the whole bed from half-way up the core's ramp, where the ribbon starts (roadGeometry: outside >= 0.5);
+    // with out alone the ground came up to the road only at the core's edge and the ribbon's first metres hung in the air)
+    const bed = Math.min(1, out * 2) * (steep + (wide - steep) * sm(0, 1, free));      // kept ground: a ~1:1 bank, never a wall
     return z + (r.z - 0.15 - z) * bed;
   }
 }
@@ -258,17 +268,37 @@ function rockMaterial(tex) {
 export class Roadside {
   constructor(scene, land, world, protos, { mobile }) {
     Object.assign(this, { scene, land, world, mobile });
-    this.cells = new Map(); this.R = mobile ? 220 : 340;
+    this.cells = new Map(); this.R = mobile ? 220 : 240;
     this.rocks = [0, 1, 2].map((k) => { const im = new T.InstancedMesh(rockGeometry(k + 1), rockMaterial(world.terrainTex), 1500);
       im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'roadside rocks'; world.prep(im.material); scene.add(im); return im; });
     this.scrub = [];
     for (const src of protos) {
       const meshes = src.isMesh ? [src] : src.children.filter((o) => o.isMesh);
-      const parts = meshes.map((m) => { const im = new T.InstancedMesh(m.geometry, m.material, mobile ? 2500 : 5000); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.name = 'roadside scrub'; scene.add(im); return im; });
+      const parts = meshes.map((m) => { const im = new T.InstancedMesh(m.geometry, m.material, mobile ? 2500 : 3000); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.name = 'roadside scrub'; scene.add(im); return im; });
       for (const q of parts.slice(1)) q.instanceMatrix = parts[0].instanceMatrix;
       this.scrub.push(parts);
     }
-    this.last = null;
+    this.last = null; this.lastCol = null;
+    // round 15: rocks are solid: a hull per rock near the car (the points of each shape extreme in 26 directions)
+    this.rockPts = this.rocks.map((im) => { const p = im.geometry.getAttribute('position'), v = new T.Vector3(), out = [];
+      for (const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,0],[1,-1,0],[-1,1,0],[-1,-1,0],[1,0,1],[1,0,-1],[-1,0,1],[-1,0,-1],[0,1,1],[0,1,-1],[0,-1,1],[0,-1,-1],[1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]]) {
+        let best = -Infinity, bi = 0; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const s = v.x * d[0] + v.y * d[1] + v.z * d[2]; if (s > best) { best = s; bi = i; } }
+        v.fromBufferAttribute(p, bi); out.push(v.clone()); }
+      return out; });
+  }
+  /** round 15: hulls for the rocks within 90 m of the focus (three-space), kept in step as the car moves */
+  colliders(focus) {
+    const ph = this.physics; if (!ph) return;
+    const fx = focus.x, fy = -focus.z; if (this.lastCol && Math.hypot(fx - this.lastCol[0], fy - this.lastCol[1]) < 8) return; this.lastCol = [fx, fy];
+    const want = new Map(), R = ph.R;
+    for (const items of this.cells.values()) for (const it of items) {
+      if (it.kind !== 'rock' || it.z === null || it.s < 0.45 || Math.hypot(it.x - fx, it.y - fy) > 90) continue;
+      const key = 'rock:' + it.x.toFixed(1) + ',' + it.y.toFixed(1);
+      want.set(key, () => { const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), it.yaw), P = new Float32Array(26 * 3);
+        this.rockPts[it.i].forEach((v, k) => { const w = v.clone().multiplyScalar(it.s).applyQuaternion(q); P[k * 3] = w.x + it.x; P[k * 3 + 1] = w.y + it.z - 0.1 * it.s; P[k * 3 + 2] = w.z - it.y; });
+        return R.ColliderDesc.convexHull(P); });
+    }
+    ph.syncDynamic('rock:', want);
   }
   /** instances of one 64 m cell: [{kind, i (prototype), x, y, z, s, yaw, col}] */
   cell(cx, cy) {
@@ -299,7 +329,7 @@ export class Roadside {
     if (this.last && Math.hypot(fx - this.last[0], fy - this.last[1]) < 24) return;
     this.last = [fx, fy];
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0);
-    const n = { rock: [0, 0, 0], scrub: this.scrub.map(() => 0) }, cap = { rock: 1500, scrub: this.mobile ? 2500 : 5000 };
+    const n = { rock: [0, 0, 0], scrub: this.scrub.map(() => 0) }, cap = { rock: 1500, scrub: this.mobile ? 2500 : 3000 };
     let budget = 4;
     const R = this.R, c0x = Math.floor((fx - R) / 64), c1x = Math.floor((fx + R) / 64), c0y = Math.floor((fy - R) / 64), c1y = Math.floor((fy + R) / 64);
     for (let cx = c0x; cx <= c1x; cx++) for (let cy = c0y; cy <= c1y; cy++) {
@@ -368,24 +398,39 @@ const VEG = {   // per region: [kind, density per candidate, colours (linear), h
 export class RangeVeg {
   constructor(scene, land, world, { mobile }) {
     Object.assign(this, { scene, land, world, mobile });
-    this.R = mobile ? 420 : 760; this.cells = new Map(); this.last = null;
+    this.R = mobile ? 420 : 520; this.cells = new Map(); this.last = null;            // round 15: 760 → 520 m on desktop
     const cap = mobile ? 0.4 : 1, mk = (geo, n, name) => {
       const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }); m.name = 'RANGE VEG · ' + name; m.customProgramCacheKey = () => 'rangeveg';
       withAir(m); world.prep(m);
-      const im = new T.InstancedMesh(geo, m, Math.round(n * cap)); im.count = 0; im.frustumCulled = false; im.castShadow = !mobile; im.receiveShadow = true;
+      const im = new T.InstancedMesh(geo, m, Math.round(n * cap)); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true;                                   // (round 15: far, low-poly: no shadows)
       im.name = 'range ' + name; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(im.count * 3 || Math.round(n * cap) * 3), 3); scene.add(im); return im;
     };
     this.kinds = { spruce: mk(spruceGeometry(), 9000, 'spruce'), broad: mk(broadleafGeometry(3), 9000, 'broadleaf'), scrub: mk(scrubGeometry(), 7000, 'scrub') };
     // round 14: within NEAR m the card trees (veg.js) take over: real canopies with holes, needle tiers, leafy shrubs
-    this.NEAR = mobile ? 0 : 230; this.near = {};
+    this.NEAR = mobile ? 0 : 150; this.near = {};                                        // round 15: 230 → 150 m
     if (this.NEAR) {
       const leaf = leafTexture('broad', 1), frond = frondTexture(2), mkc = (geo, map, n, name, tr) => {
         const m = cardMaterial(map, name, { translucent: tr }); const own = m.onBeforeCompile; withAir(m, own); world.prep(m);
         const im = new T.InstancedMesh(geo, m, n); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.name = 'range card ' + name;
         im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); scene.add(im); return im;
       };
-      this.near = { spruce: mkc(cardSpruce(2), frond, 4500, 'spruce', 0.2), broad: mkc(cardBroadleaf(3), leaf, 3500, 'broadleaf', 0.35), scrub: mkc(cardShrub(5), leaf, 3500, 'shrub', 0.3) };
+      this.near = { spruce: mkc(cardSpruce(2, { tiers: 9 }), frond, 1800, 'spruce', 0.2), broad: mkc(cardBroadleaf(3, { cards: 52 }), leaf, 1500, 'broadleaf', 0.35), scrub: mkc(cardShrub(5, 18), leaf, 1500, 'shrub', 0.3) };
     }
+  }
+  /** round 15: trunk capsules for the trees within 90 m of the focus (the near card trees' trunks; far, low-poly spruces
+      are their lowest tier's width, which reaches to the ground). Shrubs stay passable. */
+  colliders(focus) {
+    const ph = this.physics; if (!ph) return;
+    const fx = focus.x, fy = -focus.z; if (this.lastCol && Math.hypot(fx - this.lastCol[0], fy - this.lastCol[1]) < 8) return; this.lastCol = [fx, fy];
+    const want = new Map();
+    for (const items of this.cells.values()) for (const it of items) {
+      if (it.kind === 'scrub' || it.z === null) continue; const d = Math.hypot(it.x - fx, it.y - fy); if (d > 90) continue;
+      const card = this.NEAR && d < this.NEAR - 20;
+      const r = card ? (it.kind === 'spruce' ? 0.022 : 0.032) * it.s * 0.95 : it.kind === 'spruce' ? 0.3 * it.s * 0.62 : 0.05 * it.s * 0.62;
+      const key = 'tree:' + it.x.toFixed(1) + ',' + it.y.toFixed(1);
+      want.set(key, () => ph.capsuleDesc(new T.Vector3(it.x, it.z + 0.2, -it.y), new T.Vector3(it.x, it.z + 3.2, -it.y), Math.max(0.14, Math.min(2.4, r))));
+    }
+    ph.syncDynamic('tree:', want);
   }
   cell(cx, cy) {
     const out = [], L = this.land, rooms = this.world.rooms, rd = this.world.terrainTex?.rangeData; if (!rooms || !rd) return out;

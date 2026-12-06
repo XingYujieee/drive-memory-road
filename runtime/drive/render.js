@@ -21,7 +21,7 @@ export async function createRenderer(canvas, { mobile }) {
   const [lo, hi] = meta.shaper_log2;
   // round 14: ambient occlusion from the depth buffer (desktop; ?noao off): objects sit on the ground instead of floating
   const AO = !mobile && !new URLSearchParams(location.search).has('noao');
-  let target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: mobile ? 0 : 4, depthBuffer: true, depthTexture: AO ? new T.DepthTexture(1, 1, T.UnsignedIntType) : null });
+  let target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: mobile ? 0 : 2, depthBuffer: true, depthTexture: AO ? new T.DepthTexture(1, 1, T.UnsignedIntType) : null });
   const aoRT = AO ? new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false }) : null;
   const AOU = { tDepth: { value: null }, projInv: { value: new T.Matrix4() }, res: { value: new T.Vector2(1, 1) }, pScale: { value: 1 }, near: { value: 0.3 }, far: { value: 30000 },
                 aoR: { value: 1.6 }, aoK: { value: 2.4 }, aoFar: { value: 260 } };
@@ -118,7 +118,7 @@ export async function createRenderer(canvas, { mobile }) {
       if (AO) on = true;                                              // (the occlusion needs it all the time)
       if (!!target.depthTexture === on) return;
       const w = target.width, h = target.height; target.dispose();
-      target = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: mobile ? 0 : 4, depthBuffer: true, depthTexture: on ? new T.DepthTexture(w, h, T.UnsignedIntType) : null });
+      target = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: mobile ? 0 : 2, depthBuffer: true, depthTexture: on ? new T.DepthTexture(w, h, T.UnsignedIntType) : null });
       api.target = target; U.src.value = target.texture;
     },
     setSize(w, h, ratio) {
@@ -126,6 +126,7 @@ export async function createRenderer(canvas, { mobile }) {
       const s = renderer.getDrawingBufferSize(new T.Vector2());
       target.setSize(Math.round(s.x * scale), Math.round(s.y * scale)); aoRT?.setSize(Math.ceil(target.width / 2), Math.ceil(target.height / 2));
     },
+    scale: () => scale,
     setScale(s) { scale = s; const d = renderer.getDrawingBufferSize(new T.Vector2()); target.setSize(Math.round(d.x * s), Math.round(d.y * s)); aoRT?.setSize(Math.ceil(target.width / 2), Math.ceil(target.height / 2)); },
     AOU, ao: AO,
     /** exposure: Blender view exposure (phase exposure + grade offset); lut: 'global' | 'sealed_04' */

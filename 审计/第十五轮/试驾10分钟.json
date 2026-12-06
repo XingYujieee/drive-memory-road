@@ -1,0 +1,250 @@
+{
+ "secs": 601,
+ "counts": {
+  "carIn": 3
+ },
+ "stopsLegit": 17,
+ "stopsPhantom": 0,
+ "safety": [],
+ "inc": [
+  {
+   "t": 297.2,
+   "type": "carIn",
+   "what": "spruce__v1",
+   "p": [
+    178,
+    72.72,
+    -868.67
+   ]
+  },
+  {
+   "t": 297.3,
+   "type": "carIn",
+   "what": "spruce__v1",
+   "p": [
+    178.01,
+    72.75,
+    -868.67
+   ]
+  },
+  {
+   "t": 298.2,
+   "type": "carIn",
+   "what": "spruce__v1",
+   "p": [
+    178.02,
+    72.86,
+    -868.41
+   ]
+  }
+ ],
+ "log": [
+  [
+   2,
+   "leg",
+   "ST01_ST02",
+   "fwd"
+  ],
+  [
+   33,
+   "detour",
+   "ST02",
+   "PHOTO_02_01"
+  ],
+  [
+   42,
+   "R (to the next road)"
+  ],
+  [
+   43,
+   "leg",
+   "ST02_ST06",
+   "fwd"
+  ],
+  [
+   82,
+   "detour",
+   "ST06",
+   "PHOTO_06_01"
+  ],
+  [
+   94,
+   "leg",
+   "ST01_ST06",
+   "rev"
+  ],
+  [
+   128,
+   "detour",
+   "ST01",
+   ""
+  ],
+  [
+   138,
+   "R (to the next road)"
+  ],
+  [
+   139,
+   "leg",
+   "ST01_ST07",
+   "fwd"
+  ],
+  [
+   177,
+   "detour",
+   "ST07",
+   "滨江嵌入式相纸灯箱_01_1"
+  ],
+  [
+   200,
+   "leg",
+   "ST05_ST07",
+   "rev"
+  ],
+  [
+   231,
+   "detour",
+   "ST05",
+   "plane_r2__v1"
+  ],
+  [
+   239,
+   "R (to the next road)"
+  ],
+  [
+   240,
+   "leg",
+   "ST04_ST05",
+   "rev"
+  ],
+  [
+   258,
+   "detour",
+   "ST04",
+   "04—05__平原旧桥001_1"
+  ],
+  [
+   268,
+   "photos (Enter)"
+  ],
+  [
+   273,
+   "R (to the next road)"
+  ],
+  [
+   273,
+   "leg",
+   "ST03_ST04",
+   "rev"
+  ],
+  [
+   294,
+   "detour",
+   "ST03",
+   "Talus_prototype_1"
+  ],
+  [
+   300,
+   "R (to the next road)"
+  ],
+  [
+   300,
+   "leg",
+   "ST01_ST03",
+   "rev"
+  ],
+  [
+   339,
+   "detour",
+   "ST01",
+   "打捆干草003_1"
+  ],
+  [
+   346,
+   "leg",
+   "ST01_ST02",
+   "fwd"
+  ],
+  [
+   350,
+   "R (back on the road)"
+  ],
+  [
+   382,
+   "detour",
+   "ST02",
+   "PHOTO_02_01"
+  ],
+  [
+   392,
+   "R (to the next road)"
+  ],
+  [
+   392,
+   "leg",
+   "ST02_ST06",
+   "fwd"
+  ],
+  [
+   432,
+   "detour",
+   "ST06",
+   "卢克索_·_五柱莲花柱廊_2"
+  ],
+  [
+   444,
+   "leg",
+   "ST01_ST06",
+   "rev"
+  ],
+  [
+   479,
+   "detour",
+   "ST01",
+   "绵羊001_2"
+  ],
+  [
+   489,
+   "R (to the next road)"
+  ],
+  [
+   490,
+   "leg",
+   "ST01_ST07",
+   "fwd"
+  ],
+  [
+   527,
+   "detour",
+   "ST07",
+   "外滩立面_·_外滩滨江石构立面006_2"
+  ],
+  [
+   547,
+   "leg",
+   "ST05_ST07",
+   "rev"
+  ],
+  [
+   577,
+   "detour",
+   "ST05",
+   ""
+  ],
+  [
+   584,
+   "R (to the next road)"
+  ],
+  [
+   585,
+   "leg",
+   "ST04_ST05",
+   "rev"
+  ],
+  [
+   600,
+   "R (to the next road)"
+  ]
+ ],
+ "logs": []
+}

@@ -1,0 +1,6140 @@
+{
+ "sum": {
+  "secs": 180,
+  "fps": 61.8,
+  "fpsMin": 58,
+  "gpuMs": 4.04,
+  "gpuMsMax": 5.22,
+  "calls": 248,
+  "callsMax": 529,
+  "tris": 673116,
+  "trisMax": 1333956,
+  "programs": 77,
+  "rtMiB": 90.2,
+  "ratio": 1.25,
+  "scale": 1,
+  "systemW": 23.1,
+  "gpuUtil": 31,
+  "byPass": {
+   "main": {
+    "calls": 210,
+    "tris": 552108
+   },
+   "shadow": {
+    "calls": 40,
+    "tris": 137456
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "864x558": {
+    "calls": 36,
+    "tris": 118709
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 0,
+    "tris": 2295
+   }
+  }
+ },
+ "rows": [
+  {
+   "fps": 62,
+   "gpu": 4.1949290249999995,
+   "programs": 71,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 35,
+    "tris": 329585
+   },
+   "864x558": {
+    "calls": 30,
+    "tris": 165157
+   },
+   "main": {
+    "calls": 146,
+    "tris": 878787
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 177,
+    "tris": 1043947
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.072348791666667,
+   "programs": 71,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 34,
+    "tris": 230591
+   },
+   "864x558": {
+    "calls": 26,
+    "tris": 66050
+   },
+   "main": {
+    "calls": 147,
+    "tris": 720281
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 175,
+    "tris": 786335
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.127047058333334,
+   "programs": 71,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 30,
+    "tris": 135768
+   },
+   "864x558": {
+    "calls": 29,
+    "tris": 67171
+   },
+   "main": {
+    "calls": 145,
+    "tris": 579788
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 9174
+   },
+   "total": {
+    "calls": 177,
+    "tris": 656137
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.118066858333333,
+   "programs": 71,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 90434
+   },
+   "864x558": {
+    "calls": 29,
+    "tris": 66824
+   },
+   "main": {
+    "calls": 141,
+    "tris": 514198
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 171,
+    "tris": 581026
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.8680102916666654,
+   "programs": 71,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 22,
+    "tris": 78763
+   },
+   "864x558": {
+    "calls": 29,
+    "tris": 66790
+   },
+   "main": {
+    "calls": 135,
+    "tris": 493752
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 165,
+    "tris": 560545
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.8716328416666674,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 22,
+    "tris": 80713
+   },
+   "864x558": {
+    "calls": 28,
+    "tris": 44942
+   },
+   "main": {
+    "calls": 135,
+    "tris": 456062
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7394
+   },
+   "total": {
+    "calls": 165,
+    "tris": 508401
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.9128609500000002,
+   "programs": 72,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 25,
+    "tris": 81122
+   },
+   "864x558": {
+    "calls": 28,
+    "tris": 43944
+   },
+   "main": {
+    "calls": 138,
+    "tris": 455382
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 167,
+    "tris": 499330
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.838258191666669,
+   "programs": 72,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 27,
+    "tris": 83395
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 41270
+   },
+   "main": {
+    "calls": 131,
+    "tris": 437419
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 157,
+    "tris": 478692
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.927668966666666,
+   "programs": 72,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 84104
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 40552
+   },
+   "main": {
+    "calls": 130,
+    "tris": 437696
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 156,
+    "tris": 478251
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9941515749999987,
+   "programs": 72,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 86981
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 40552
+   },
+   "main": {
+    "calls": 129,
+    "tris": 439433
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7599
+   },
+   "total": {
+    "calls": 155,
+    "tris": 487588
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.157910949999999,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 91237
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 58511
+   },
+   "main": {
+    "calls": 131,
+    "tris": 459748
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7624
+   },
+   "total": {
+    "calls": 158,
+    "tris": 525887
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.109654358333333,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 91497
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 72104
+   },
+   "main": {
+    "calls": 142,
+    "tris": 490398
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 169,
+    "tris": 562506
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.163752941666667,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 92784
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 72104
+   },
+   "main": {
+    "calls": 145,
+    "tris": 494155
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 172,
+    "tris": 566263
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.210349500000001,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 92408
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 72104
+   },
+   "main": {
+    "calls": 145,
+    "tris": 491845
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 171,
+    "tris": 563952
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.045778349999999,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 93498
+   },
+   "864x558": {
+    "calls": 23,
+    "tris": 70608
+   },
+   "main": {
+    "calls": 141,
+    "tris": 488540
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 6877
+   },
+   "total": {
+    "calls": 167,
+    "tris": 566029
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.9822259249999994,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 90962
+   },
+   "864x558": {
+    "calls": 21,
+    "tris": 70439
+   },
+   "main": {
+    "calls": 139,
+    "tris": 483869
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 161,
+    "tris": 554311
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9606203249999994,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 89860
+   },
+   "864x558": {
+    "calls": 26,
+    "tris": 97654
+   },
+   "main": {
+    "calls": 140,
+    "tris": 470858
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 167,
+    "tris": 568515
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.839511958333333,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 89381
+   },
+   "864x558": {
+    "calls": 23,
+    "tris": 90436
+   },
+   "main": {
+    "calls": 140,
+    "tris": 463212
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 164,
+    "tris": 553651
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.8282512166666676,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 90240
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 87232
+   },
+   "main": {
+    "calls": 137,
+    "tris": 466188
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 6309
+   },
+   "total": {
+    "calls": 160,
+    "tris": 559733
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9271488333333333,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 87676
+   },
+   "864x558": {
+    "calls": 22,
+    "tris": 91398
+   },
+   "main": {
+    "calls": 137,
+    "tris": 484072
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 161,
+    "tris": 575473
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.7838978000000005,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 87237
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 87672
+   },
+   "main": {
+    "calls": 136,
+    "tris": 484467
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 162,
+    "tris": 572142
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.68190025,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 86560
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 85199
+   },
+   "main": {
+    "calls": 132,
+    "tris": 479496
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 158,
+    "tris": 564699
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.818895008333335,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 87688
+   },
+   "864x558": {
+    "calls": 26,
+    "tris": 87264
+   },
+   "main": {
+    "calls": 128,
+    "tris": 479190
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 6261
+   },
+   "total": {
+    "calls": 157,
+    "tris": 572719
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.972654358333335,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 85261
+   },
+   "864x558": {
+    "calls": 27,
+    "tris": 89355
+   },
+   "main": {
+    "calls": 124,
+    "tris": 470808
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 153,
+    "tris": 560167
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9628414833333307,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 82646
+   },
+   "864x558": {
+    "calls": 27,
+    "tris": 89355
+   },
+   "main": {
+    "calls": 120,
+    "tris": 420137
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 149,
+    "tris": 509495
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.846808075,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 82083
+   },
+   "864x558": {
+    "calls": 28,
+    "tris": 89386
+   },
+   "main": {
+    "calls": 118,
+    "tris": 375335
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 4644
+   },
+   "total": {
+    "calls": 148,
+    "tris": 469367
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.128642158333332,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 80616
+   },
+   "864x558": {
+    "calls": 29,
+    "tris": 88042
+   },
+   "main": {
+    "calls": 117,
+    "tris": 344601
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 147,
+    "tris": 432647
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.039584258333333,
+   "programs": 71,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 81804
+   },
+   "864x558": {
+    "calls": 28,
+    "tris": 85660
+   },
+   "main": {
+    "calls": 120,
+    "tris": 315883
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 3767
+   },
+   "total": {
+    "calls": 150,
+    "tris": 405314
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.870340124999998,
+   "programs": 71,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 80418
+   },
+   "864x558": {
+    "calls": 34,
+    "tris": 86312
+   },
+   "main": {
+    "calls": 120,
+    "tris": 292295
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 155,
+    "tris": 378611
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.794407833333333,
+   "programs": 71,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 80328
+   },
+   "864x558": {
+    "calls": 34,
+    "tris": 84286
+   },
+   "main": {
+    "calls": 116,
+    "tris": 271190
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 151,
+    "tris": 355480
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 60,
+   "gpu": 3.8084266166666656,
+   "programs": 62,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 81367
+   },
+   "864x558": {
+    "calls": 34,
+    "tris": 84044
+   },
+   "main": {
+    "calls": 114,
+    "tris": 255461
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 2901
+   },
+   "total": {
+    "calls": 151,
+    "tris": 342409
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 60,
+   "gpu": 4.145700925000001,
+   "programs": 62,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 79324
+   },
+   "864x558": {
+    "calls": 33,
+    "tris": 83995
+   },
+   "main": {
+    "calls": 110,
+    "tris": 242707
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 145,
+    "tris": 326706
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.456590808333331,
+   "programs": 64,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 54,
+    "tris": 139871
+   },
+   "864x558": {
+    "calls": 34,
+    "tris": 401242
+   },
+   "main": {
+    "calls": 139,
+    "tris": 620105
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 4743
+   },
+   "total": {
+    "calls": 177,
+    "tris": 1026094
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.504339091666666,
+   "programs": 64,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 65,
+    "tris": 162544
+   },
+   "864x558": {
+    "calls": 36,
+    "tris": 545138
+   },
+   "main": {
+    "calls": 154,
+    "tris": 788814
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 191,
+    "tris": 1333956
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.333839466666665,
+   "programs": 64,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 67,
+    "tris": 162205
+   },
+   "864x558": {
+    "calls": 35,
+    "tris": 543422
+   },
+   "main": {
+    "calls": 156,
+    "tris": 786167
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 193,
+    "tris": 1329592
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 58,
+   "gpu": 4.3696404583333335,
+   "programs": 64,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 71,
+    "tris": 163410
+   },
+   "864x558": {
+    "calls": 36,
+    "tris": 543290
+   },
+   "main": {
+    "calls": 159,
+    "tris": 786290
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 197,
+    "tris": 1329584
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 59,
+   "gpu": 4.259067216666667,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 78,
+    "tris": 167615
+   },
+   "864x558": {
+    "calls": 35,
+    "tris": 522064
+   },
+   "main": {
+    "calls": 167,
+    "tris": 764891
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 4984
+   },
+   "total": {
+    "calls": 205,
+    "tris": 1291942
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.120746016666666,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 86,
+    "tris": 167311
+   },
+   "864x558": {
+    "calls": 36,
+    "tris": 530714
+   },
+   "main": {
+    "calls": 177,
+    "tris": 777039
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 215,
+    "tris": 1307756
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.037092174999999,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 81,
+    "tris": 163234
+   },
+   "864x558": {
+    "calls": 30,
+    "tris": 445458
+   },
+   "main": {
+    "calls": 163,
+    "tris": 704133
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 3,
+    "tris": 7845
+   },
+   "total": {
+    "calls": 198,
+    "tris": 1157440
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.030341858333332,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 67,
+    "tris": 103061
+   },
+   "864x558": {
+    "calls": 27,
+    "tris": 418375
+   },
+   "main": {
+    "calls": 135,
+    "tris": 238908
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 164,
+    "tris": 657287
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.9746762166666683,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 66,
+    "tris": 95525
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 383938
+   },
+   "main": {
+    "calls": 130,
+    "tris": 214899
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 156,
+    "tris": 598840
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.932987016666667,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 67,
+    "tris": 96324
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 251298
+   },
+   "main": {
+    "calls": 120,
+    "tris": 215556
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 141,
+    "tris": 466857
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.9766856749999997,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 66,
+    "tris": 97087
+   },
+   "864x558": {
+    "calls": 19,
+    "tris": 86138
+   },
+   "main": {
+    "calls": 108,
+    "tris": 229051
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 128,
+    "tris": 315193
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.1963668416666655,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 69,
+    "tris": 100955
+   },
+   "864x558": {
+    "calls": 6,
+    "tris": 27079
+   },
+   "main": {
+    "calls": 107,
+    "tris": 230200
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 2546
+   },
+   "total": {
+    "calls": 116,
+    "tris": 259828
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.585665441666669,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 64,
+    "tris": 99507
+   },
+   "main": {
+    "calls": 103,
+    "tris": 230856
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 105,
+    "tris": 230860
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.965167208333335,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 62,
+    "tris": 99750
+   },
+   "main": {
+    "calls": 101,
+    "tris": 231092
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 103,
+    "tris": 231095
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 5.0221474,
+   "programs": 56,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 61,
+    "tris": 99677
+   },
+   "main": {
+    "calls": 100,
+    "tris": 230876
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "864x558": {
+    "calls": 2,
+    "tris": 9633
+   },
+   "total": {
+    "calls": 103,
+    "tris": 240512
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.720420691666667,
+   "programs": 54,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 45,
+    "tris": 92807
+   },
+   "864x558": {
+    "calls": 18,
+    "tris": 53373
+   },
+   "main": {
+    "calls": 85,
+    "tris": 188602
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 4738
+   },
+   "total": {
+    "calls": 106,
+    "tris": 246716
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.329452983333331,
+   "programs": 54,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 82275
+   },
+   "864x558": {
+    "calls": 18,
+    "tris": 31536
+   },
+   "main": {
+    "calls": 75,
+    "tris": 164370
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 94,
+    "tris": 195909
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.070792908333335,
+   "programs": 54,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 83706
+   },
+   "864x558": {
+    "calls": 19,
+    "tris": 30754
+   },
+   "main": {
+    "calls": 78,
+    "tris": 167216
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 98,
+    "tris": 197974
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9244144333333333,
+   "programs": 54,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 84887
+   },
+   "864x558": {
+    "calls": 19,
+    "tris": 30756
+   },
+   "main": {
+    "calls": 83,
+    "tris": 168924
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 104,
+    "tris": 199684
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9477275666666682,
+   "programs": 54,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 86825
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 32205
+   },
+   "main": {
+    "calls": 91,
+    "tris": 170809
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 2358
+   },
+   "total": {
+    "calls": 113,
+    "tris": 205376
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.066028958333332,
+   "programs": 54,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 86016
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 32484
+   },
+   "main": {
+    "calls": 94,
+    "tris": 172172
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 116,
+    "tris": 204660
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.1582314333333334,
+   "programs": 54,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 86277
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 32484
+   },
+   "main": {
+    "calls": 94,
+    "tris": 172444
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 116,
+    "tris": 204932
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.1703589249999995,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 91165
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 46813
+   },
+   "main": {
+    "calls": 105,
+    "tris": 270263
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 2536
+   },
+   "total": {
+    "calls": 128,
+    "tris": 319616
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.169434608333333,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 94633
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 69203
+   },
+   "main": {
+    "calls": 131,
+    "tris": 418050
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 153,
+    "tris": 487257
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.893429733333334,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 99607
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 69203
+   },
+   "main": {
+    "calls": 132,
+    "tris": 431444
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 153,
+    "tris": 500650
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.9402047833333333,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 103028
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 69203
+   },
+   "main": {
+    "calls": 131,
+    "tris": 446208
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 153,
+    "tris": 515415
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.901931441666667,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 107856
+   },
+   "864x558": {
+    "calls": 20,
+    "tris": 71656
+   },
+   "main": {
+    "calls": 131,
+    "tris": 464639
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 3515
+   },
+   "total": {
+    "calls": 154,
+    "tris": 539814
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8557376583333323,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 106108
+   },
+   "864x558": {
+    "calls": 22,
+    "tris": 75340
+   },
+   "main": {
+    "calls": 131,
+    "tris": 477262
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 154,
+    "tris": 552606
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.023339758333333,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 106072
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 71178
+   },
+   "main": {
+    "calls": 138,
+    "tris": 481550
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 164,
+    "tris": 552731
+   },
+   "near": "ST02"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.9388162083333325,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 105870
+   },
+   "864x558": {
+    "calls": 28,
+    "tris": 62997
+   },
+   "main": {
+    "calls": 140,
+    "tris": 478434
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 169,
+    "tris": 541435
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.052585983333334,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 107503
+   },
+   "864x558": {
+    "calls": 31,
+    "tris": 57521
+   },
+   "main": {
+    "calls": 140,
+    "tris": 479055
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7028
+   },
+   "total": {
+    "calls": 173,
+    "tris": 543607
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.051300241666666,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 105640
+   },
+   "864x558": {
+    "calls": 36,
+    "tris": 59036
+   },
+   "main": {
+    "calls": 141,
+    "tris": 477570
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 178,
+    "tris": 536609
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8052773249999996,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 105457
+   },
+   "864x558": {
+    "calls": 46,
+    "tris": 57648
+   },
+   "main": {
+    "calls": 141,
+    "tris": 473923
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 189,
+    "tris": 531574
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.875405066666668,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 105402
+   },
+   "864x558": {
+    "calls": 52,
+    "tris": 55506
+   },
+   "main": {
+    "calls": 140,
+    "tris": 474101
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 194,
+    "tris": 529610
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.239232866666667,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 105135
+   },
+   "864x558": {
+    "calls": 53,
+    "tris": 57063
+   },
+   "main": {
+    "calls": 140,
+    "tris": 478944
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 194,
+    "tris": 536011
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.124495000000001,
+   "programs": 60,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 106075
+   },
+   "864x558": {
+    "calls": 53,
+    "tris": 57169
+   },
+   "main": {
+    "calls": 140,
+    "tris": 484037
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7015
+   },
+   "total": {
+    "calls": 196,
+    "tris": 548224
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.767170358333334,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 104273
+   },
+   "864x558": {
+    "calls": 66,
+    "tris": 68176
+   },
+   "main": {
+    "calls": 235,
+    "tris": 498532
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7249
+   },
+   "total": {
+    "calls": 304,
+    "tris": 573961
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.769043991666668,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 103600
+   },
+   "864x558": {
+    "calls": 75,
+    "tris": 74720
+   },
+   "main": {
+    "calls": 311,
+    "tris": 511933
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7374
+   },
+   "total": {
+    "calls": 389,
+    "tris": 594031
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.709013733333334,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 100561
+   },
+   "864x558": {
+    "calls": 73,
+    "tris": 68513
+   },
+   "main": {
+    "calls": 309,
+    "tris": 511793
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 384,
+    "tris": 580309
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.7223022749999997,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 99308
+   },
+   "864x558": {
+    "calls": 73,
+    "tris": 70422
+   },
+   "main": {
+    "calls": 310,
+    "tris": 515913
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 385,
+    "tris": 586339
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8312752083333335,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 98035
+   },
+   "864x558": {
+    "calls": 69,
+    "tris": 70313
+   },
+   "main": {
+    "calls": 305,
+    "tris": 505700
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 376,
+    "tris": 576017
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.741786325,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 93244
+   },
+   "864x558": {
+    "calls": 64,
+    "tris": 71092
+   },
+   "main": {
+    "calls": 297,
+    "tris": 484828
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 363,
+    "tris": 555923
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.5377665166666667,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 87874
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 6920
+   },
+   "864x558": {
+    "calls": 60,
+    "tris": 73940
+   },
+   "main": {
+    "calls": 293,
+    "tris": 468957
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 357,
+    "tris": 549820
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.5541918750000008,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 83388
+   },
+   "864x558": {
+    "calls": 55,
+    "tris": 72701
+   },
+   "main": {
+    "calls": 283,
+    "tris": 458764
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 340,
+    "tris": 531469
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.7120522916666667,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 25,
+    "tris": 79620
+   },
+   "864x558": {
+    "calls": 52,
+    "tris": 72406
+   },
+   "main": {
+    "calls": 278,
+    "tris": 436626
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 332,
+    "tris": 509035
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.759451575,
+   "programs": 68,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 23,
+    "tris": 75400
+   },
+   "864x558": {
+    "calls": 50,
+    "tris": 69790
+   },
+   "main": {
+    "calls": 271,
+    "tris": 404487
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 322,
+    "tris": 474281
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.8042640833333343,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 139,
+    "tris": 414508
+   },
+   "864x558": {
+    "calls": 50,
+    "tris": 156479
+   },
+   "main": {
+    "calls": 386,
+    "tris": 989486
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 7,
+    "tris": 28880
+   },
+   "total": {
+    "calls": 444,
+    "tris": 1174850
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.738738383333333,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 134,
+    "tris": 425007
+   },
+   "864x558": {
+    "calls": 49,
+    "tris": 162226
+   },
+   "main": {
+    "calls": 385,
+    "tris": 1065118
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 435,
+    "tris": 1227347
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.729511308333335,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 127,
+    "tris": 424956
+   },
+   "864x558": {
+    "calls": 49,
+    "tris": 162196
+   },
+   "main": {
+    "calls": 377,
+    "tris": 1140366
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 427,
+    "tris": 1302566
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.811476583333333,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 120,
+    "tris": 423716
+   },
+   "864x558": {
+    "calls": 45,
+    "tris": 159803
+   },
+   "main": {
+    "calls": 365,
+    "tris": 1137344
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 412,
+    "tris": 1297151
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.6847838833333353,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 104,
+    "tris": 424452
+   },
+   "864x558": {
+    "calls": 40,
+    "tris": 157402
+   },
+   "main": {
+    "calls": 344,
+    "tris": 1109924
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 3,
+    "tris": 15636
+   },
+   "total": {
+    "calls": 389,
+    "tris": 1282966
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.6904065,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 88,
+    "tris": 408874
+   },
+   "864x558": {
+    "calls": 33,
+    "tris": 152034
+   },
+   "main": {
+    "calls": 325,
+    "tris": 1049322
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 360,
+    "tris": 1201359
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.9327259500000005,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 77,
+    "tris": 396743
+   },
+   "864x558": {
+    "calls": 32,
+    "tris": 148073
+   },
+   "main": {
+    "calls": 275,
+    "tris": 1024393
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 308,
+    "tris": 1172470
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.515258208333334,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 82,
+    "tris": 397506
+   },
+   "864x558": {
+    "calls": 23,
+    "tris": 109558
+   },
+   "main": {
+    "calls": 161,
+    "tris": 979349
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 186,
+    "tris": 1088910
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.769701925000001,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 98,
+    "tris": 409221
+   },
+   "864x558": {
+    "calls": 23,
+    "tris": 109235
+   },
+   "main": {
+    "calls": 154,
+    "tris": 975352
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 3,
+    "tris": 14169
+   },
+   "total": {
+    "calls": 181,
+    "tris": 1098760
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.836744966666667,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 114,
+    "tris": 415015
+   },
+   "864x558": {
+    "calls": 47,
+    "tris": 135025
+   },
+   "main": {
+    "calls": 201,
+    "tris": 983888
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 250,
+    "tris": 1118916
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.627056399999996,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 130,
+    "tris": 433788
+   },
+   "864x558": {
+    "calls": 58,
+    "tris": 191621
+   },
+   "main": {
+    "calls": 234,
+    "tris": 1062968
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 293,
+    "tris": 1254592
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.315797716666665,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 131,
+    "tris": 434002
+   },
+   "864x558": {
+    "calls": 52,
+    "tris": 200482
+   },
+   "main": {
+    "calls": 242,
+    "tris": 1067269
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 296,
+    "tris": 1267755
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.026430375,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 115,
+    "tris": 415895
+   },
+   "864x558": {
+    "calls": 37,
+    "tris": 122649
+   },
+   "main": {
+    "calls": 246,
+    "tris": 978577
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 285,
+    "tris": 1101229
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.0066113,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 58,
+    "tris": 388977
+   },
+   "main": {
+    "calls": 244,
+    "tris": 936755
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "864x558": {
+    "calls": 35,
+    "tris": 112013
+   },
+   "total": {
+    "calls": 281,
+    "tris": 1048771
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.0779589166666685,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 49,
+    "tris": 386128
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 79045
+   },
+   "main": {
+    "calls": 182,
+    "tris": 811038
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 208,
+    "tris": 890086
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.349429016666666,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 50,
+    "tris": 389389
+   },
+   "main": {
+    "calls": 160,
+    "tris": 745079
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 162,
+    "tris": 745082
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.840124075000001,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 50,
+    "tris": 389818
+   },
+   "main": {
+    "calls": 161,
+    "tris": 633911
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 163,
+    "tris": 633915
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.812706116666665,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 71,
+    "tris": 394706
+   },
+   "main": {
+    "calls": 182,
+    "tris": 587526
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 184,
+    "tris": 587530
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.535249883333334,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 79,
+    "tris": 397418
+   },
+   "main": {
+    "calls": 194,
+    "tris": 596583
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "864x558": {
+    "calls": 15,
+    "tris": 69152
+   },
+   "total": {
+    "calls": 211,
+    "tris": 665739
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.430934900000001,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 81,
+    "tris": 397488
+   },
+   "864x558": {
+    "calls": 28,
+    "tris": 73823
+   },
+   "main": {
+    "calls": 200,
+    "tris": 624061
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 230,
+    "tris": 697888
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.414758525,
+   "programs": 69,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 44,
+    "tris": 178876
+   },
+   "main": {
+    "calls": 161,
+    "tris": 412635
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 4,
+    "tris": 22606
+   },
+   "864x558": {
+    "calls": 4,
+    "tris": 8983
+   },
+   "total": {
+    "calls": 170,
+    "tris": 444227
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.875791841666665,
+   "programs": 69,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 78922
+   },
+   "main": {
+    "calls": 140,
+    "tris": 343704
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 142,
+    "tris": 343708
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.9468716916666695,
+   "programs": 69,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 79937
+   },
+   "main": {
+    "calls": 136,
+    "tris": 371583
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 138,
+    "tris": 371587
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.812534566666665,
+   "programs": 69,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 80804
+   },
+   "main": {
+    "calls": 136,
+    "tris": 397193
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 138,
+    "tris": 397196
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.842437358333336,
+   "programs": 69,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 82172
+   },
+   "main": {
+    "calls": 129,
+    "tris": 413497
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 8690
+   },
+   "total": {
+    "calls": 132,
+    "tris": 422191
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.825721408333332,
+   "programs": 69,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 83117
+   },
+   "main": {
+    "calls": 128,
+    "tris": 430005
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 130,
+    "tris": 430009
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.217343941666667,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 85634
+   },
+   "main": {
+    "calls": 165,
+    "tris": 446834
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "864x558": {
+    "calls": 31,
+    "tris": 57858
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 9264
+   },
+   "total": {
+    "calls": 199,
+    "tris": 513960
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9021352666666664,
+   "programs": 70,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 86701
+   },
+   "864x558": {
+    "calls": 34,
+    "tris": 93964
+   },
+   "main": {
+    "calls": 200,
+    "tris": 540297
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 9408
+   },
+   "total": {
+    "calls": 237,
+    "tris": 643672
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.925435591666668,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 86016
+   },
+   "864x558": {
+    "calls": 48,
+    "tris": 146615
+   },
+   "main": {
+    "calls": 199,
+    "tris": 541371
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 248,
+    "tris": 687990
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.7883185833333335,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 87445
+   },
+   "864x558": {
+    "calls": 58,
+    "tris": 150513
+   },
+   "main": {
+    "calls": 247,
+    "tris": 552797
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 9606
+   },
+   "total": {
+    "calls": 308,
+    "tris": 712920
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.7744103333333348,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 87917
+   },
+   "864x558": {
+    "calls": 33,
+    "tris": 86353
+   },
+   "main": {
+    "calls": 223,
+    "tris": 549515
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 258,
+    "tris": 635872
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.455987049999999,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 88008
+   },
+   "main": {
+    "calls": 190,
+    "tris": 534978
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 192,
+    "tris": 534981
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.879202275000001,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 88038
+   },
+   "main": {
+    "calls": 144,
+    "tris": 517867
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 145,
+    "tris": 517871
+   },
+   "near": "ST06"
+  },
+  {
+   "fps": 63,
+   "gpu": 5.222023449999999,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 89559
+   },
+   "main": {
+    "calls": 156,
+    "tris": 522172
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 6544
+   },
+   "total": {
+    "calls": 158,
+    "tris": 528719
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 5.008373850000001,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 88305
+   },
+   "main": {
+    "calls": 204,
+    "tris": 541149
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "864x558": {
+    "calls": 3,
+    "tris": 6544
+   },
+   "total": {
+    "calls": 208,
+    "tris": 547696
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.126623566666667,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 88451
+   },
+   "864x558": {
+    "calls": 56,
+    "tris": 144904
+   },
+   "main": {
+    "calls": 238,
+    "tris": 553539
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 295,
+    "tris": 698446
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.591841191666667,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 89566
+   },
+   "864x558": {
+    "calls": 58,
+    "tris": 145222
+   },
+   "main": {
+    "calls": 251,
+    "tris": 537875
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 310,
+    "tris": 683100
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.5868268833333357,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 91335
+   },
+   "864x558": {
+    "calls": 43,
+    "tris": 88183
+   },
+   "main": {
+    "calls": 254,
+    "tris": 484142
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 5400
+   },
+   "total": {
+    "calls": 299,
+    "tris": 577729
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.790601891666666,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 89570
+   },
+   "864x558": {
+    "calls": 45,
+    "tris": 87765
+   },
+   "main": {
+    "calls": 284,
+    "tris": 461752
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 330,
+    "tris": 549521
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.8794380750000004,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 88876
+   },
+   "864x558": {
+    "calls": 45,
+    "tris": 85645
+   },
+   "main": {
+    "calls": 299,
+    "tris": 468756
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 346,
+    "tris": 554404
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.7420669,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 87852
+   },
+   "864x558": {
+    "calls": 45,
+    "tris": 85643
+   },
+   "main": {
+    "calls": 321,
+    "tris": 486880
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 368,
+    "tris": 572527
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.762434224999998,
+   "programs": 77,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 89294
+   },
+   "864x558": {
+    "calls": 45,
+    "tris": 85541
+   },
+   "main": {
+    "calls": 329,
+    "tris": 502729
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 6476
+   },
+   "total": {
+    "calls": 377,
+    "tris": 594749
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.995796766666668,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 91096
+   },
+   "864x558": {
+    "calls": 48,
+    "tris": 81107
+   },
+   "main": {
+    "calls": 340,
+    "tris": 516423
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 6910
+   },
+   "total": {
+    "calls": 391,
+    "tris": 604442
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8646425750000004,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 89522
+   },
+   "864x558": {
+    "calls": 43,
+    "tris": 73242
+   },
+   "main": {
+    "calls": 314,
+    "tris": 509663
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 358,
+    "tris": 582908
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.781290833333335,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 88964
+   },
+   "864x558": {
+    "calls": 37,
+    "tris": 67904
+   },
+   "main": {
+    "calls": 296,
+    "tris": 442074
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 335,
+    "tris": 509982
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.9677355666666663,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 88988
+   },
+   "864x558": {
+    "calls": 39,
+    "tris": 67680
+   },
+   "main": {
+    "calls": 300,
+    "tris": 370533
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 341,
+    "tris": 438217
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.9275529666666666,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 88479
+   },
+   "864x558": {
+    "calls": 42,
+    "tris": 72448
+   },
+   "main": {
+    "calls": 294,
+    "tris": 335836
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 4273
+   },
+   "total": {
+    "calls": 339,
+    "tris": 412561
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.6833412,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 85589
+   },
+   "864x558": {
+    "calls": 52,
+    "tris": 111095
+   },
+   "main": {
+    "calls": 233,
+    "tris": 419127
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 287,
+    "tris": 530225
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.6420241166666694,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 27,
+    "tris": 84697
+   },
+   "864x558": {
+    "calls": 63,
+    "tris": 143840
+   },
+   "main": {
+    "calls": 242,
+    "tris": 537788
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 307,
+    "tris": 681632
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.7462873416666653,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 35,
+    "tris": 102016
+   },
+   "864x558": {
+    "calls": 64,
+    "tris": 321195
+   },
+   "main": {
+    "calls": 246,
+    "tris": 761044
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 9581
+   },
+   "total": {
+    "calls": 313,
+    "tris": 1091824
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8773179166666667,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 39,
+    "tris": 109704
+   },
+   "864x558": {
+    "calls": 64,
+    "tris": 434897
+   },
+   "main": {
+    "calls": 243,
+    "tris": 867192
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 309,
+    "tris": 1302093
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.082188066666666,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 39,
+    "tris": 108739
+   },
+   "864x558": {
+    "calls": 63,
+    "tris": 433774
+   },
+   "main": {
+    "calls": 239,
+    "tris": 863470
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 304,
+    "tris": 1297247
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.978324891666667,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 39,
+    "tris": 108264
+   },
+   "864x558": {
+    "calls": 63,
+    "tris": 432849
+   },
+   "main": {
+    "calls": 238,
+    "tris": 856321
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 302,
+    "tris": 1289174
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.908471033333333,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 40,
+    "tris": 109418
+   },
+   "864x558": {
+    "calls": 61,
+    "tris": 399366
+   },
+   "main": {
+    "calls": 237,
+    "tris": 851738
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 9919
+   },
+   "total": {
+    "calls": 301,
+    "tris": 1261026
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.7939686000000004,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 39,
+    "tris": 107102
+   },
+   "864x558": {
+    "calls": 59,
+    "tris": 394875
+   },
+   "main": {
+    "calls": 238,
+    "tris": 852069
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 298,
+    "tris": 1246948
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8384581666666677,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 43,
+    "tris": 115413
+   },
+   "864x558": {
+    "calls": 33,
+    "tris": 188772
+   },
+   "main": {
+    "calls": 204,
+    "tris": 709108
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 7610
+   },
+   "total": {
+    "calls": 241,
+    "tris": 905493
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.965501241666667,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 48,
+    "tris": 128384
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 125996
+   },
+   "main": {
+    "calls": 248,
+    "tris": 726878
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 274,
+    "tris": 852877
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.8275162416666655,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 48,
+    "tris": 128994
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 125996
+   },
+   "main": {
+    "calls": 248,
+    "tris": 730301
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 274,
+    "tris": 856300
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.849935725,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 49,
+    "tris": 131436
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 125040
+   },
+   "main": {
+    "calls": 246,
+    "tris": 702405
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 10452
+   },
+   "total": {
+    "calls": 274,
+    "tris": 837901
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.879611016666666,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 51,
+    "tris": 130386
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 123844
+   },
+   "main": {
+    "calls": 249,
+    "tris": 684425
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 274,
+    "tris": 808272
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8765782833333344,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 51,
+    "tris": 131418
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 123844
+   },
+   "main": {
+    "calls": 249,
+    "tris": 686471
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 275,
+    "tris": 810319
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8960688916666664,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 49,
+    "tris": 132078
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 123844
+   },
+   "main": {
+    "calls": 254,
+    "tris": 688422
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 280,
+    "tris": 812269
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.8729581416666687,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 50,
+    "tris": 135833
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 123844
+   },
+   "main": {
+    "calls": 264,
+    "tris": 683599
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 10594
+   },
+   "total": {
+    "calls": 291,
+    "tris": 818041
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9061824749999987,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 47,
+    "tris": 131689
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 122450
+   },
+   "main": {
+    "calls": 267,
+    "tris": 643663
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 292,
+    "tris": 766117
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.133512716666669,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 27,
+    "tris": 89945
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 54135
+   },
+   "main": {
+    "calls": 248,
+    "tris": 460325
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7182
+   },
+   "total": {
+    "calls": 275,
+    "tris": 521646
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.197307808333336,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 90265
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 50236
+   },
+   "main": {
+    "calls": 248,
+    "tris": 439832
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 273,
+    "tris": 490072
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.796775141666667,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 92677
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 49868
+   },
+   "main": {
+    "calls": 249,
+    "tris": 461091
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 274,
+    "tris": 510962
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.5926015750000007,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 101899
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 49868
+   },
+   "main": {
+    "calls": 253,
+    "tris": 492823
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 279,
+    "tris": 542694
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.9233571916666667,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 108646
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 49868
+   },
+   "main": {
+    "calls": 252,
+    "tris": 504231
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 7847
+   },
+   "total": {
+    "calls": 279,
+    "tris": 561949
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.012602366666667,
+   "programs": 73,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 110748
+   },
+   "864x558": {
+    "calls": 24,
+    "tris": 49868
+   },
+   "main": {
+    "calls": 245,
+    "tris": 517934
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 271,
+    "tris": 567806
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.7702686333333326,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 120824
+   },
+   "864x558": {
+    "calls": 25,
+    "tris": 57347
+   },
+   "main": {
+    "calls": 255,
+    "tris": 548064
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 282,
+    "tris": 605415
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8159296916666663,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 125613
+   },
+   "864x558": {
+    "calls": 31,
+    "tris": 98973
+   },
+   "main": {
+    "calls": 347,
+    "tris": 603359
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 8679
+   },
+   "total": {
+    "calls": 380,
+    "tris": 711015
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.989206833333334,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 126160
+   },
+   "864x558": {
+    "calls": 31,
+    "tris": 93275
+   },
+   "main": {
+    "calls": 331,
+    "tris": 563357
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 363,
+    "tris": 656636
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.9610127999999993,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 129872
+   },
+   "864x558": {
+    "calls": 31,
+    "tris": 92916
+   },
+   "main": {
+    "calls": 306,
+    "tris": 505855
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 339,
+    "tris": 598775
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.854068666666668,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 131706
+   },
+   "864x558": {
+    "calls": 29,
+    "tris": 88501
+   },
+   "main": {
+    "calls": 293,
+    "tris": 443293
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 324,
+    "tris": 531798
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.9801876999999997,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 136143
+   },
+   "864x558": {
+    "calls": 30,
+    "tris": 91563
+   },
+   "main": {
+    "calls": 301,
+    "tris": 504022
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 6038
+   },
+   "total": {
+    "calls": 334,
+    "tris": 601627
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.000410950000003,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 134700
+   },
+   "864x558": {
+    "calls": 33,
+    "tris": 92808
+   },
+   "main": {
+    "calls": 337,
+    "tris": 619115
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 371,
+    "tris": 711926
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.824564791666666,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 136161
+   },
+   "864x558": {
+    "calls": 37,
+    "tris": 100437
+   },
+   "main": {
+    "calls": 362,
+    "tris": 614560
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 400,
+    "tris": 715000
+   },
+   "near": "ST01"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.671242208333333,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 138536
+   },
+   "864x558": {
+    "calls": 41,
+    "tris": 99182
+   },
+   "main": {
+    "calls": 357,
+    "tris": 614897
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 400,
+    "tris": 714083
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.7281060916666653,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 145124
+   },
+   "864x558": {
+    "calls": 45,
+    "tris": 97813
+   },
+   "main": {
+    "calls": 333,
+    "tris": 621536
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 9637
+   },
+   "total": {
+    "calls": 381,
+    "tris": 728990
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.725399541666668,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 145139
+   },
+   "864x558": {
+    "calls": 48,
+    "tris": 83910
+   },
+   "main": {
+    "calls": 318,
+    "tris": 636703
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 368,
+    "tris": 720616
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.515326983333332,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 148819
+   },
+   "864x558": {
+    "calls": 52,
+    "tris": 82973
+   },
+   "main": {
+    "calls": 317,
+    "tris": 658715
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 371,
+    "tris": 741692
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.510919308333334,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 148972
+   },
+   "864x558": {
+    "calls": 56,
+    "tris": 76707
+   },
+   "main": {
+    "calls": 330,
+    "tris": 665001
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 387,
+    "tris": 741712
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 59,
+   "gpu": 3.569092558333334,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 28,
+    "tris": 151428
+   },
+   "864x558": {
+    "calls": 58,
+    "tris": 76296
+   },
+   "main": {
+    "calls": 355,
+    "tris": 665718
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 10508
+   },
+   "total": {
+    "calls": 416,
+    "tris": 752526
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 60,
+   "gpu": 3.5700453666666663,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 26,
+    "tris": 147688
+   },
+   "864x558": {
+    "calls": 62,
+    "tris": 77246
+   },
+   "main": {
+    "calls": 353,
+    "tris": 664124
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 417,
+    "tris": 741373
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 58,
+   "gpu": 3.7504404833333336,
+   "programs": 76,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 25,
+    "tris": 120908
+   },
+   "864x558": {
+    "calls": 65,
+    "tris": 79919
+   },
+   "main": {
+    "calls": 336,
+    "tris": 583823
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 403,
+    "tris": 663746
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 59,
+   "gpu": 4.269240483333335,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 24,
+    "tris": 138775
+   },
+   "864x558": {
+    "calls": 69,
+    "tris": 79006
+   },
+   "main": {
+    "calls": 331,
+    "tris": 653447
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 401,
+    "tris": 732457
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 61,
+   "gpu": 4.429303308333331,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 24,
+    "tris": 138249
+   },
+   "864x558": {
+    "calls": 70,
+    "tris": 78328
+   },
+   "main": {
+    "calls": 344,
+    "tris": 652864
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 9594
+   },
+   "total": {
+    "calls": 417,
+    "tris": 740789
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 60,
+   "gpu": 4.307796366666665,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 24,
+    "tris": 131952
+   },
+   "864x558": {
+    "calls": 76,
+    "tris": 78507
+   },
+   "main": {
+    "calls": 305,
+    "tris": 648046
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 382,
+    "tris": 726557
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.992949483333333,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 24,
+    "tris": 126909
+   },
+   "864x558": {
+    "calls": 76,
+    "tris": 74193
+   },
+   "main": {
+    "calls": 252,
+    "tris": 633491
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 2,
+    "tris": 9471
+   },
+   "total": {
+    "calls": 331,
+    "tris": 717159
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.5769310666666665,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 23,
+    "tris": 120355
+   },
+   "864x558": {
+    "calls": 77,
+    "tris": 71082
+   },
+   "main": {
+    "calls": 219,
+    "tris": 623596
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 298,
+    "tris": 694681
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 60,
+   "gpu": 4.122324508333333,
+   "programs": 74,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 22,
+    "tris": 112309
+   },
+   "864x558": {
+    "calls": 79,
+    "tris": 71366
+   },
+   "main": {
+    "calls": 212,
+    "tris": 614494
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 293,
+    "tris": 685864
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.128789125000003,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 113,
+    "tris": 203733
+   },
+   "864x558": {
+    "calls": 97,
+    "tris": 197857
+   },
+   "main": {
+    "calls": 315,
+    "tris": 828791
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 4,
+    "tris": 12176
+   },
+   "total": {
+    "calls": 417,
+    "tris": 1038827
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.601637774999998,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 169,
+    "tris": 276602
+   },
+   "864x558": {
+    "calls": 108,
+    "tris": 281063
+   },
+   "main": {
+    "calls": 419,
+    "tris": 993432
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 529,
+    "tris": 1274499
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 61,
+   "gpu": 3.5737412249999987,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 24,
+    "tris": 37035
+   },
+   "864x558": {
+    "calls": 95,
+    "tris": 279085
+   },
+   "main": {
+    "calls": 305,
+    "tris": 662196
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 401,
+    "tris": 941284
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.777091875000001,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 0,
+    "tris": 0
+   },
+   "864x558": {
+    "calls": 71,
+    "tris": 268543
+   },
+   "main": {
+    "calls": 269,
+    "tris": 511623
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 342,
+    "tris": 780170
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 63,
+   "gpu": 3.7699130250000015,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 0,
+    "tris": 0
+   },
+   "864x558": {
+    "calls": 60,
+    "tris": 260878
+   },
+   "main": {
+    "calls": 255,
+    "tris": 470878
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "1024x1024": {
+    "calls": 1,
+    "tris": 4505
+   },
+   "total": {
+    "calls": 318,
+    "tris": 736264
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 3.8612696250000007,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 0,
+    "tris": 0
+   },
+   "864x558": {
+    "calls": 44,
+    "tris": 225699
+   },
+   "main": {
+    "calls": 224,
+    "tris": 429799
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 269,
+    "tris": 655501
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.371969641666666,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 0,
+    "tris": 0
+   },
+   "864x558": {
+    "calls": 35,
+    "tris": 198575
+   },
+   "main": {
+    "calls": 191,
+    "tris": 395801
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 228,
+    "tris": 594379
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.670389141666667,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 0,
+    "tris": 0
+   },
+   "864x558": {
+    "calls": 36,
+    "tris": 213193
+   },
+   "main": {
+    "calls": 218,
+    "tris": 415698
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 256,
+    "tris": 628895
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 62,
+   "gpu": 4.703234191666666,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 0,
+    "tris": 0
+   },
+   "864x558": {
+    "calls": 82,
+    "tris": 257339
+   },
+   "main": {
+    "calls": 186,
+    "tris": 454244
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 270,
+    "tris": 711587
+   },
+   "near": "ST07"
+  },
+  {
+   "fps": 63,
+   "gpu": 4.747754275000001,
+   "programs": 75,
+   "rt": 90.2,
+   "scale": 1,
+   "ratio": 1.25,
+   "shadow": {
+    "calls": 0,
+    "tris": 0
+   },
+   "864x558": {
+    "calls": 103,
+    "tris": 237410
+   },
+   "main": {
+    "calls": 148,
+    "tris": 430906
+   },
+   "1080x698": {
+    "calls": 1,
+    "tris": 2
+   },
+   "screen": {
+    "calls": 1,
+    "tris": 2
+   },
+   "total": {
+    "calls": 253,
+    "tris": 668320
+   },
+   "near": "ST07"
+  }
+ ],
+ "logs": []
+}

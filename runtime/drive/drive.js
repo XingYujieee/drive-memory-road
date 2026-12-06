@@ -119,11 +119,30 @@ export class Driver {
     const car = this.physics.car, f = car.forward(), yaw = Math.atan2(-f[2], f[0]);
     this.orbit.idle += dt; if (!this.orbit.drag && this.orbit.idle > 2) this.orbit.yaw = damp(this.orbit.yaw, 0, 1.5, dt);
     const sp = Math.abs(car.speed()), dist = this.orbit.dist * (1 + sp * 0.008), a = yaw + Math.PI + this.orbit.yaw;
-    const want = new T.Vector3(p.x + Math.cos(a) * dist * Math.cos(this.orbit.pitch), p.y + 1.6 + Math.sin(this.orbit.pitch) * dist, p.z - Math.sin(a) * dist * Math.cos(this.orbit.pitch));
-    const g = this.physics.groundAt(want.x, want.z); if (g !== null) want.y = Math.max(want.y, g + 1.2);
+    const at = (d, pitch) => { const w = new T.Vector3(p.x + Math.cos(a) * d * Math.cos(pitch), p.y + 1.6 + Math.sin(pitch) * d, p.z - Math.sin(a) * d * Math.cos(pitch));
+      const g = this.physics.groundAt(w.x, w.z); if (g !== null) w.y = Math.max(w.y, g + 1.2); return w; };
+    let want = at(dist, this.orbit.pitch);
     const look = new T.Vector3(p.x + f[0] * 4, p.y + 1.3, p.z + f[2] * 4);
+    // round 15: camera collision. A sphere (0.35 m) swept from just above the car body toward where the camera wants to be:
+    // it stops short of walls, houses, trunks, tree crowns and the ground (and the parts of buildings the car cannot reach).
+    // If the way is shut (under a tree's crown, beside a wall) it tries lower and closer before settling for the hit: the
+    // first of [as wanted, half the pitch, level, level and closer] the sweep reaches. It moves in at once, eases back out; the
+    // eased position is swept again, so it is never inside anything.
+    const origin = new T.Vector3(p.x, p.y + 0.55, p.z), cast = this.physics.castCamera;
+    if (cast) {
+      let best = null;
+      for (const [d, pt] of [[dist, this.orbit.pitch], [dist, this.orbit.pitch * 0.5], [dist, 0.02], [dist * 0.6, 0.02]]) {
+        const w = pt === this.orbit.pitch && d === dist ? want : at(d, pt), t = cast(origin, w);
+        if (t > 0.97) { best = { w, t: 1 }; break; } if (!best || t * d > best.t * best.d) best = { w, t, d };
+      }
+      want = best.t >= 1 ? best.w : origin.clone().lerp(best.w, Math.max(0, best.t - 0.03));
+    }
     if (this.first) { this.camPos.copy(want); this.camLook.copy(look); this.first = false; }
-    this.camPos.x = damp(this.camPos.x, want.x, 6, dt); this.camPos.y = damp(this.camPos.y, want.y, 6, dt); this.camPos.z = damp(this.camPos.z, want.z, 6, dt);
+    const dIn = want.distanceTo(origin) < this.camPos.distanceTo(origin);
+    const k = dIn ? 30 : 6;
+    this.camPos.x = damp(this.camPos.x, want.x, k, dt); this.camPos.y = damp(this.camPos.y, want.y, k, dt); this.camPos.z = damp(this.camPos.z, want.z, k, dt);
+    if (cast) { const t = cast(origin, this.camPos); if (t < 1) this.camPos.copy(origin).lerp(this.camPos.clone(), Math.max(0, t - 0.03)); }
+    this.model.visible = this.camPos.distanceTo(origin) > 1.6;                    // pulled right in: no car filling the view
     this.camLook.lerp(look, 1 - Math.exp(-10 * dt));
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     return p;

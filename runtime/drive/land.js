@@ -29,7 +29,7 @@ const X0 = -1792, Y0 = -1280, CELL = 8, NX = 448, NY = 320;
 const RS = 4, RNX = 897, RNY = 641;
 // inside these radii of a station the station's own road meshes are trusted and its hero ground is
 // left as exported; beyond them the drawn road and its bed take over (ST04 keeps its paved axis)
-const ROAD_CORE = { ST01: 110, ST02: 150, ST03: 180, ST04: 260, ST05: 160, ST06: 200, ST07: 260 };
+const ROAD_CORE = { ST01: 110, ST02: 150, ST03: 150, ST04: 260, ST05: 160, ST06: 200, ST07: 260 };
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
 function vnoise(x, y) {

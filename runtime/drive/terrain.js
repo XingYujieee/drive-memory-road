@@ -25,6 +25,7 @@ import { roomAtlas } from './rooms.js';
 import { AIRU } from './sky.js';
 import { decodePNG } from './util.js';
 import { ROAD_GLSL } from './land.js';
+import { LANES } from './veg.js';
 
 const TER = new URL('./terrain/', import.meta.url);
 let shared = null;
@@ -132,6 +133,9 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     vec3 bj = mix(vec3(0.27, 0.21, 0.12), aut, clump * 0.9);
     vec3 nj = mix(vec3(0.06, 0.14, 0.04), vec3(0.13, 0.22, 0.07), n2) * (0.7 + 0.4 * smoothstep(0.65, 0.15, cl));
     vec3 sand = mix(vec3(0.62, 0.43, 0.24), vec3(0.66, 0.53, 0.35), w6 / max(w2 + w6, 1e-3));
+    { float ff = 1.0 - smoothstep(35.0, 150.0, dist), gv = mix(0.5, tn(b * 1.6 + 2.0), ff) * 0.35 + tn(b * 0.4 + 9.0) * 0.35 + tn(b * 0.12 + 1.0) * 0.3;   // round 14: the same patchiness
+      float gk = 0.66 + 0.68 * gv; yun *= gk; nj *= gk; bj *= mix(1.0, gk, 0.7);
+      nj = mix(nj, nj * vec3(1.35, 1.15, 0.6), smoothstep(0.58, 0.82, tn(b * 0.05 + 4.0)) * 0.5); }
     vec3 cover = c * w1 + sand * (w2 + w6) + yun * w3 + bj * w4 + nj * w5 + mix(nj, vec3(0.1, 0.12, 0.1), 0.4) * w7;
     float arid = w2 + w6;
     float bare = clamp(max(steep, crest * 0.85) + arid * smoothstep(0.1, 0.3, slope), 0.0, 1.0);
@@ -180,6 +184,12 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     float tint = mix(0.45, 1.3, clamp((tfbm(b * 0.02) - 0.35) / 0.3, 0.0, 1.0));
     c *= (0.83 + 0.31 * va.a) * tint * mix(reg.rgb * 2.0, vec3(1.0, 0.86, 0.74), cliff * 0.6);
     c *= 1.0 - 0.4 * cliff * (1.0 - reg.a);       // grey cliffs are weathered rock, not the pale limestone scan (it read as snow at blue hour)
+    // round 14: grass reads as grass from the car: light and dark patches at ~0.6, 2.5 and 9 m (the finest fading before it
+    // aliases), straw-dry patches, so a slope is no longer one flat olive
+    { float gw = clamp(sw[0] + sw[1], 0.0, 1.0), dist = distance(w, cameraPosition), ff = 1.0 - smoothstep(35.0, 150.0, dist);
+      float gv = mix(0.5, tn(b * 1.6), ff) * 0.35 + tn(b * 0.4 + 7.0) * 0.35 + tn(b * 0.11 + 3.0) * 0.3;
+      c *= mix(1.0, 0.66 + 0.68 * gv, gw);
+      c = mix(c, c * vec3(1.3, 1.1, 0.6), smoothstep(0.55, 0.8, tn(b * 0.045 + 11.0)) * gw * 0.55); }
     sN = vec3(0.86 * (n.x - 0.5), 0.0, -0.86 * (n.y - 0.5));      // Blender adds it to the world normal (x, y)
     sR = r; gRB = 0.0;
     // round 11: the ranges' long shadows (room atlas tile 3), beyond the cascaded shadows' reach (the intro's overview)
@@ -324,6 +334,7 @@ export async function stationGround(ktx, tex, station, base, meta, origin, land 
         if (au > 1.5) au = Math.min(au, land.road(rect[0] + (i + 0.5) * px, rect[1] + (j + 0.5) * px).d);
         d[q] = Math.round(255 * Math.min(1, Math.max(0, au) / 8));
       }
+      Object.assign(LANES, { rect, n, d });
       roadDist = new T.DataTexture(d, n, n, T.RedFormat, T.UnsignedByteType); roadDist.magFilter = roadDist.minFilter = T.LinearFilter; roadDist.needsUpdate = true; roadDist.userData.shared = true;
     }
     return groundMaterial(tex, { name: 'Färlev · 牧草和碎石路', overlay: { map, rect, fade: 60, roadDist } });

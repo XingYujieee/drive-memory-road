@@ -241,6 +241,7 @@ export class World {
     // scrub for the roadside: ST01's tall grass clumps with their procedural colour
     const sp = await this.gltf.loadAsync(new URL('export/ST01/scatter/protos.glb', ROOT).href); this.classify(sp.scene, 0);
     this.scrubProtos = sp.scene.children.filter((o) => /tall/.test(o.name));
+    this.grassProtos = sp.scene.children.filter((o) => /short/.test(o.name));                  // round 14: the meadow (veg.js)
     return this;
   }
   /** compile every station's ground shader up front (behind the loading veil), so the first LOD0 of a

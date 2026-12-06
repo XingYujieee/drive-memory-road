@@ -22,6 +22,7 @@
 import * as T from 'three';
 import { decodePNG } from './util.js';
 import { withAir } from './sky.js';
+import { cardBroadleaf, cardSpruce, cardShrub, cardMaterial, leafTexture, frondTexture } from './veg.js';
 
 const X0 = -1792, Y0 = -1280, CELL = 8, NX = 448, NY = 320;
 // round 9: the ranges between the stations (terrain/relief.png, .work tools design.mjs), 4 m grid in cm
@@ -375,6 +376,16 @@ export class RangeVeg {
       im.name = 'range ' + name; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(im.count * 3 || Math.round(n * cap) * 3), 3); scene.add(im); return im;
     };
     this.kinds = { spruce: mk(spruceGeometry(), 9000, 'spruce'), broad: mk(broadleafGeometry(3), 9000, 'broadleaf'), scrub: mk(scrubGeometry(), 7000, 'scrub') };
+    // round 14: within NEAR m the card trees (veg.js) take over: real canopies with holes, needle tiers, leafy shrubs
+    this.NEAR = mobile ? 0 : 230; this.near = {};
+    if (this.NEAR) {
+      const leaf = leafTexture('broad', 1), frond = frondTexture(2), mkc = (geo, map, n, name, tr) => {
+        const m = cardMaterial(map, name, { translucent: tr }); const own = m.onBeforeCompile; withAir(m, own); world.prep(m);
+        const im = new T.InstancedMesh(geo, m, n); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.name = 'range card ' + name;
+        im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); scene.add(im); return im;
+      };
+      this.near = { spruce: mkc(cardSpruce(2), frond, 4500, 'spruce', 0.2), broad: mkc(cardBroadleaf(3), leaf, 3500, 'broadleaf', 0.35), scrub: mkc(cardShrub(5), leaf, 3500, 'shrub', 0.3) };
+    }
   }
   cell(cx, cy) {
     const out = [], L = this.land, rooms = this.world.rooms, rd = this.world.terrainTex?.rangeData; if (!rooms || !rd) return out;
@@ -402,7 +413,7 @@ export class RangeVeg {
     const fx = focus.x, fy = -focus.z;
     if (this.last && Math.hypot(fx - this.last[0], fy - this.last[1]) < 30) return;
     this.last = [fx, fy];
-    const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0), n = { spruce: 0, broad: 0, scrub: 0 };
+    const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0), n = { spruce: 0, broad: 0, scrub: 0 }, nn = { spruce: 0, broad: 0, scrub: 0 };
     let budget = 6; const R = this.R;
     for (let cx = Math.floor((fx - R) / 64); cx <= Math.floor((fx + R) / 64); cx++) for (let cy = Math.floor((fy - R) / 64); cy <= Math.floor((fy + R) / 64); cy++) {
       if (Math.hypot((cx + 0.5) * 64 - fx, (cy + 0.5) * 64 - fy) > R + 46) continue;
@@ -415,13 +426,15 @@ export class RangeVeg {
       items.pending = items.some((it) => it.z === null);
       for (const it of items) {
         if (it.z === null) continue;
-        const im = this.kinds[it.kind]; if (n[it.kind] >= im.instanceMatrix.count) continue;
-        const wide = it.kind === 'scrub' ? 1.3 : 0.62;
-        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - 0.3, -it.y); s.set(it.s * wide, it.s, it.s * wide);
-        m.compose(p, q, s); im.setMatrixAt(n[it.kind], m); im.setColorAt(n[it.kind], it.col); n[it.kind]++;
+        const nearIm = this.near[it.kind], isNear = nearIm && Math.hypot(it.x - fx, it.y - fy) < this.NEAR && nn[it.kind] < nearIm.instanceMatrix.count;
+        const im = isNear ? nearIm : this.kinds[it.kind], cnt = isNear ? nn : n; if (cnt[it.kind] >= im.instanceMatrix.count) continue;
+        const wide = isNear ? (it.kind === 'scrub' ? 1.2 : 0.95) : it.kind === 'scrub' ? 1.3 : 0.62;
+        q.setFromAxisAngle(up, it.yaw); p.set(it.x, it.z - (isNear ? 0.15 : 0.3), -it.y); s.set(it.s * wide, it.s, it.s * wide);
+        m.compose(p, q, s); im.setMatrixAt(cnt[it.kind], m); im.setColorAt(cnt[it.kind], isNear ? it.col.clone().multiplyScalar(1.25) : it.col); cnt[it.kind]++;
       }
     }
     if (this.cells.size > 900) this.cells.clear();
     for (const [k, im] of Object.entries(this.kinds)) { im.count = n[k]; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+    for (const [k, im] of Object.entries(this.near)) { im.count = nn[k]; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   }
 }

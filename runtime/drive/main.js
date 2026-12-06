@@ -25,6 +25,7 @@ import { Memories } from './memories.js';
 import { Rooms, REGION, setSkyTable } from './rooms.js';
 import { Intro, patchIntro, introMode } from './intro.js';
 import { lookOf } from './look.js';
+import { Meadow } from './veg.js';
 
 const qs = new URLSearchParams(location.search);
 const mobile = qs.get('q') ? qs.get('q') === 'low' : matchMedia('(pointer: coarse)').matches;
@@ -60,11 +61,12 @@ await world.warmGrounds(camera);
 if (!qs.has('cam') && introMode(qs) !== 'off') world.update(b2t((await json(new URL('./intro/timeline.json', import.meta.url))).land.at));
 const roadside = new Roadside(scene, world.land, world, world.scrubProtos, { mobile });
 const rangeVeg = new RangeVeg(scene, world.land, world, { mobile });                // round 11: the ranges' regional cover
+const meadow = mobile || qs.has('nomeadow') ? null : new Meadow(scene, world.land, world, world.grassProtos);   // round 14: grass along the roads and slopes (desktop)
 // their shaders now (with the scene's lights), not on the frame a first tree or rock appears (a phone stalled ~60-180 ms)
 try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
 const memories = await new Memories().init(world.routes, (p) => { paused = p; });
-window.__drive = { get look() { return look; }, rangeVeg, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+window.__drive = { get look() { return look; }, rangeVeg, meadow, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
     const tex = new Set(), geo = new Set(); let t = 0, g = 0;
@@ -269,6 +271,7 @@ renderer.setAnimationLoop(async (t) => {
   if (!(hero?.type === 'ORTHO')) roadside.update(driving ? focus() : camera.position);
   mark('roadside');
   if (!(hero?.type === 'ORTHO')) rangeVeg.update(driving ? focus() : camera.position); mark('rangeveg');
+  if (meadow && !(hero?.type === 'ORTHO') && !(intro && !intro.done && intro.focus().y > 200)) meadow.update(driving && !view11 ? camera.position : camera.position); mark('meadow');
   csm.update();
   if (!(hero?.type === 'ORTHO') && !qs.has('noocc')) occ.update(camera.position);
   water.update(view, scene);

@@ -551,7 +551,7 @@ export class World {
             ...sm.prototypes.map(async (p) => (await fetchOK(new URL('scatter/' + p.file, base))).arrayBuffer())]);
           this.classify(protos.scene, 0);
           const cg = new T.Group(); cg.name = 'carpet'; g.add(cg);
-          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : { near: 28, far: 95, floor: 0, cap: 1 });
+          g.userData.carpet = new Carpet(sm, protos.scene, bins, cg, this.mobile ? { near: cut.carpetNear ?? 12, far: cut.carpetFar ?? 45, floor: 0, cap: cut.carpetCap ?? 1 } : this.heroCarpet ? { near: 300, far: 600, floor: 0, cap: 1 } : { near: 28, far: 95, floor: 0, cap: 1 });      // round 14: a hero camera (static) sees its station's whole carpet (H02's reed belt)
         }
       }
       return g;

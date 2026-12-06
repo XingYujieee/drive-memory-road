@@ -124,7 +124,8 @@ async function applyPhase(ix, at, { region = false, air = true } = {}) {
   const r = rooms.update(b[0], b[1], at.y, { haze: air && region && !qs.has('nohaze'), banks: air && region && !qs.has('nobanks'), dest: region ? dest : null, light: regionLight });
   let A = { phase: ix, wb: [1, 1, 1], sat: 1, ev: 0, fogTint: [1, 1, 1], fogExt: 1, clouds: 1 }, B = A, t = 0;
   // round 14: a hero camera takes its station's palette too (white balance, saturation, haze colour), at its own phase
-  if (!region && heroStation && REGION[heroStation] && !qs.has('noregion')) { const g = REGION[heroStation]; A = B = { ...g, phase: ix, ev: 0, fogExt: Math.min(g.fogExt, 1.2) }; }
+  if (!region && heroStation && REGION[heroStation] && !qs.has('noregion')) { const g = REGION[heroStation], h = (v, k = 0.5) => 1 + (v - 1) * k;     // at half strength: the hero frames were balanced without it
+    A = B = { ...g, phase: ix, ev: 0, wb: g.wb.map((v) => h(v)), sat: h(g.sat), fogTint: g.fogTint.map((v) => h(v, 0.7)), fogExt: Math.min(g.fogExt, 1.2) }; }
   if (region) {
     // round 11: on a road, the change runs along the whole road between the two stations (eased over ~1.5 s
     // when the road or direction changes); off the roads, across the boundary as in round 9
@@ -181,6 +182,7 @@ async function placeHero(id) {
 }
 const driving = !qs.has('cam');
 const camId = qs.get('cam') || '01';
+if (!driving && !mobile) world.heroCarpet = true;               // round 14: a static hero view draws its station's whole carpet
 const hero = driving ? null : await placeHero(camId);
 if (hero) BDU.bdClear.value = 0;                                     // round 12: the hero cameras keep the backdrop's air as rendered before
 let driver = null, physics = null, carReady = false, spawn = null;

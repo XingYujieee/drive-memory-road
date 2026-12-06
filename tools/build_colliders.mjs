@@ -99,9 +99,36 @@ function trunkCapsule(pos) {
   return [c0[0], y0 + 0.45, c0[1], c1[0], y0 + top - 0.5, c1[1], Math.max(0.12, Math.min(1.2, r))];
 }
 
+/** Road clearance (runtime/drive/world.js clearRoads applies the same rule to what is drawn): an instance (tree, rock, prop)
+ *  with geometry in a road's driving band (over the 5.5 m deck, 0.3–2.5 m above its surface: the car's height) is not
+ *  placed. Vertices, not boxes: a crown that overhangs the road above the car stays. The ST02 oasis
+ *  poplars stood 7 m below the dune road and their crowns filled it; a car stopped dead in the leaves.
+ *  The road points (and the midpoints between them), station-local glTF (x, up, -y), bucketed by 16 m. */
+const ROAD_HALF = 2.75, ROAD_LO = 0.3, ROAD_HI = 2.5;
+function roadIndex(routes, origin) {
+  const cell = new Map(), add = (x, y, z) => { if (Math.abs(x) > 900 || Math.abs(z) > 900) return; const k = Math.floor(x / 16) + ',' + Math.floor(z / 16); let l = cell.get(k); if (!l) cell.set(k, l = []); l.push(x, y, z); };
+  for (const r of routes) { const P = r.points.map((p) => [p[0] - origin[0], p[2], -(p[1] - origin[1])]);
+    P.forEach((p, i) => { add(...p); if (i + 1 < P.length) add((p[0] + P[i + 1][0]) / 2, (p[1] + P[i + 1][1]) / 2, (p[2] + P[i + 1][2]) / 2); }); }
+  return cell;
+}
+function onRoad(pts, cell) {                                     // pts: world positions (x, y, z, ...)
+  for (let j = 0; j < pts.length; j += 3) { const px = pts[j], py = pts[j + 1], pz = pts[j + 2];
+    for (let gx = Math.floor((px - ROAD_HALF) / 16); gx <= Math.floor((px + ROAD_HALF) / 16); gx++)
+      for (let gz = Math.floor((pz - ROAD_HALF) / 16); gz <= Math.floor((pz + ROAD_HALF) / 16); gz++) {
+        const l = cell.get(gx + ',' + gz); if (!l) continue;
+        for (let i = 0; i < l.length; i += 3) { const dy = py - l[i + 1]; if (dy < ROAD_LO || dy > ROAD_HI) continue;
+          const dx = px - l[i], dz = pz - l[i + 2]; if (dx * dx + dz * dz < ROAD_HALF * ROAD_HALF) return true; } } }
+  return false;
+}
+function nearRoad(B, cell) { for (let gx = Math.floor((B.min.x - ROAD_HALF) / 16); gx <= Math.floor((B.max.x + ROAD_HALF) / 16); gx++) for (let gz = Math.floor((B.min.z - ROAD_HALF) / 16); gz <= Math.floor((B.max.z + ROAD_HALF) / 16); gz++) if (cell.has(gx + ',' + gz)) return true; return false; }
+function sample(pos, max = 600) { const n = pos.length / 3, st = Math.max(1, Math.ceil(n / max)), out = []; for (let i = 0; i < n; i += st) out.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); return new Float32Array(out); }
+const ROUTES = JSON.parse(fs.readFileSync(path.join(ROOT, 'export/routes.json'), 'utf8'));
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'world_manifest.json'), 'utf8'));
+
 for (const sid of process.argv.slice(2)) {
   const dir = path.join(ROOT, 'export', sid), doc = await io.read(path.join(dir, 'LOD0.glb'));
-  const F = [], I = [], shapes = [], stat = { cap: 0, hull: 0, mesh: 0, tris: 0, skipped: 0 };
+  const F = [], I = [], shapes = [], stat = { cap: 0, hull: 0, mesh: 0, tris: 0, skipped: 0, offRoad: 0 };
+  const roads = roadIndex(ROUTES, MANIFEST.stations.find((s) => s.id === sid).origin);
   const addF = (a) => { const o = F.length; for (const v of a) F.push(v); return o; };
   const push = (sh, b, kind, name) => { sh.k = kind; sh.bb = [b.min.x, b.min.y, b.min.z].map((v) => Math.floor(v * 100) / 100).concat([b.max.x, b.max.y, b.max.z].map((v) => Math.ceil(v * 100) / 100)); sh.nm = name.split(' | ')[0].slice(0, 24); shapes.push(sh); };
   const meshShape = (c, kind, name, err) => { const b = bbox(c.pos), sm = simplify(c, err), o = I.length; for (const v of sm.idx) I.push(v);
@@ -138,6 +165,16 @@ for (const sid of process.argv.slice(2)) {
     let skipNode = false; for (let n = node; n; n = n.getParentNode?.() ?? null) if (/ESTATE|Touring_wagon|Touring wagon/.test(n.getName())) skipNode = true;
     if (skipNode) continue;
     const W = new T.Matrix4().fromArray(node.getWorldMatrix()), inst = node.getExtension('EXT_mesh_gpu_instancing');
+    const instM = (i) => { const ta = inst.getAttribute('TRANSLATION'), ra = inst.getAttribute('ROTATION'), sa = inst.getAttribute('SCALE');
+      const t = new T.Vector3(...ta.getElement(i, [0, 0, 0])), q = ra ? new T.Quaternion(...ra.getElement(i, [0, 0, 0, 1])) : new T.Quaternion(), s = sa ? new T.Vector3(...sa.getElement(i, [0, 0, 0])) : new T.Vector3(1, 1, 1);
+      return W.clone().multiply(new T.Matrix4().compose(t, q, s)); };
+    const offRoad = new Set();                                   // instances not placed: their box (all primitives, leaves too) reaches a road's driving band
+    if (inst && inst.getAttribute('TRANSLATION')) { const S = []; for (const prim of mesh.listPrimitives()) { if (!geomCache.has(prim)) geomCache.set(prim, readPrim(prim)); S.push(...sample(geomCache.get(prim).pos)); }
+      const LS = new Float32Array(S), LB = bbox(LS);
+      for (let i = 0; i < inst.getAttribute('TRANSLATION').getCount(); i++) { const M = instM(i), B = LB.clone().applyMatrix4(M);
+        if (!nearRoad(B, roads)) continue;                                                  // (a cheap box test first)
+        if (onRoad(xform(LS, M), roads)) offRoad.add(i); }
+      stat.offRoad += offRoad.size; if (offRoad.size) console.log('  off the road:', node.getName() || '(unnamed)', offRoad.size, 'of', inst.getAttribute('TRANSLATION').getCount()); }
     for (const prim of mesh.listPrimitives()) {
       const mat = prim.getMaterial(), mn = mat?.getName() || '';
       if ((mat && mat.getAlphaMode() !== 'OPAQUE') || SKIP.test(mn)) { stat.skipped++; continue; }
@@ -145,15 +182,15 @@ for (const sid of process.argv.slice(2)) {
       if (!geomCache.has(prim)) geomCache.set(prim, readPrim(prim));
       const g = geomCache.get(prim);
       if (inst) {
-        const ta = inst.getAttribute('TRANSLATION'), ra = inst.getAttribute('ROTATION'), sa = inst.getAttribute('SCALE'), n = ta?.getCount() ?? 0, e = [0, 0, 0, 1];
+        const n = inst.getAttribute('TRANSLATION')?.getCount() ?? 0;
         const lb = bbox(g.pos), lsz = lb.getSize(new T.Vector3()); if (Math.max(lsz.x, lsz.y, lsz.z) < 0.3) { stat.skipped++; continue; }
         const local = kind === 'trunk' ? trunkCapsule(g.pos) : null, lex = kind === 'trunk' ? null : extremes(g.pos, Math.max(lsz.x, lsz.y, lsz.z) < 4).pts;
         let crownPts = null; if (local) { const up = []; let y0 = Infinity; for (let i = 1; i < g.pos.length; i += 3) y0 = Math.min(y0, g.pos[i]);
           for (let i = 0; i < g.pos.length; i += 3) if (g.pos[i + 1] > y0 + 2.6) up.push(g.pos[i], g.pos[i + 1], g.pos[i + 2]);       // above a car's roof on level ground
           crownPts = up.length >= 12 ? extremes(new Float32Array(up), true).pts : []; if (!crownPts.length) crownPts = null; }
         for (let i = 0; i < n; i++) {
-          const t = new T.Vector3(...ta.getElement(i, [0, 0, 0])), q = ra ? new T.Quaternion(...ra.getElement(i, e)) : new T.Quaternion(), s = sa ? new T.Vector3(...sa.getElement(i, [0, 0, 0])) : new T.Vector3(1, 1, 1);
-          const M = W.clone().multiply(new T.Matrix4().compose(t, q, s));
+          if (offRoad.has(i)) continue;
+          const M = instM(i);
           if (local) { const a = new T.Vector3(local[0], local[1], local[2]).applyMatrix4(M), b2 = new T.Vector3(local[3], local[4], local[5]).applyMatrix4(M), sc = new T.Vector3().setFromMatrixScale(M);
             const sh = { t: 'cap', f: addF([a.x, a.y, a.z, b2.x, b2.y, b2.z, local[6] * (sc.x + sc.z) / 2]) }; const bb = new T.Box3().setFromPoints([a, b2]).expandByScalar(local[6] * sc.x); push(sh, bb, 'solid', name); stat.cap++;
             // the branches from 2.6 m up (clear of a car's roof on level ground): a car on higher ground beside the tree meets them, and so does the camera

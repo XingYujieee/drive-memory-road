@@ -329,6 +329,42 @@ function coarse(geo, cards) {
   for (let t = 0; t < idx.length; t += 3) { const a = map[idx[t]], b = map[idx[t + 1]], c = map[idx[t + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
   const g = geo.clone(); g.setIndex(out); return g;
 }
+/* Road clearance (round 15; tools/build_colliders.mjs drops the same instances from the collision set): an instanced tree,
+   rock or prop with geometry over a road's 5.5 m deck, 0.3–2.5 m above it (the car's height), is not placed. The ST02 oasis
+   poplars stood 7 m below the dune road and their crowns filled it. Vertices, not boxes: a crown overhanging above the car
+   stays. The road points and midpoints, three world coordinates, bucketed by 16 m. */
+const ROAD_HALF = 2.75, ROAD_LO = 0.3, ROAD_HI = 2.5;
+function roadCells(routes) {
+  const cell = new Map(), add = (x, y, z) => { const k = Math.floor(x / 16) + ',' + Math.floor(z / 16); let l = cell.get(k); if (!l) cell.set(k, l = []); l.push(x, y, z); };
+  for (const r of routes) { const P = r.points.map((p) => [p[0], p[2], -p[1]]);
+    P.forEach((p, i) => { add(...p); if (i + 1 < P.length) add((p[0] + P[i + 1][0]) / 2, (p[1] + P[i + 1][1]) / 2, (p[2] + P[i + 1][2]) / 2); }); }
+  return cell;
+}
+function clearRoads(group, cells) {
+  group.updateMatrixWorld(true);
+  const sets = new Map();                     // a node's primitives: InstancedMeshes under one parent with the same instances
+  group.traverse((o) => { if (!o.isInstancedMesh || o.userData.lodFar || !o.count) return;
+    const k = o.parent.uuid + '|' + o.count + '|' + Array.from(o.instanceMatrix.array.subarray(0, 16), (v) => v.toFixed(3)).join(',');
+    let l = sets.get(k); if (!l) sets.set(k, l = []); l.push(o); });
+  const near = (B) => { for (let gx = Math.floor((B.min.x - ROAD_HALF) / 16); gx <= Math.floor((B.max.x + ROAD_HALF) / 16); gx++) for (let gz = Math.floor((B.min.z - ROAD_HALF) / 16); gz <= Math.floor((B.max.z + ROAD_HALF) / 16); gz++) if (cells.has(gx + ',' + gz)) return true; return false; };
+  const hit = (v) => { for (let gx = Math.floor((v.x - ROAD_HALF) / 16); gx <= Math.floor((v.x + ROAD_HALF) / 16); gx++) for (let gz = Math.floor((v.z - ROAD_HALF) / 16); gz <= Math.floor((v.z + ROAD_HALF) / 16); gz++) {
+    const l = cells.get(gx + ',' + gz); if (!l) continue;
+    for (let i = 0; i < l.length; i += 3) { const dy = v.y - l[i + 1]; if (dy < ROAD_LO || dy > ROAD_HI) continue; const dx = v.x - l[i], dz = v.z - l[i + 2]; if (dx * dx + dz * dz < ROAD_HALF * ROAD_HALF) return true; } } return false; };
+  let dropped = 0;
+  for (const sib of sets.values()) {
+    const pts = [], LB = new T.Box3(), v = new T.Vector3(), M = new T.Matrix4(), I = new T.Matrix4(), B = new T.Box3();
+    for (const o of sib) { const P = o.geometry.attributes.position, st = Math.max(1, Math.ceil(P.count / 600)); for (let i = 0; i < P.count; i += st) { const p = new T.Vector3().fromBufferAttribute(P, i); pts.push(p); LB.expandByPoint(p); } }
+    const o0 = sib[0], keep = [];
+    for (let i = 0; i < o0.count; i++) { o0.getMatrixAt(i, I); M.multiplyMatrices(o0.matrixWorld, I);
+      if (!near(B.copy(LB).applyMatrix4(M)) || !pts.some((p) => hit(v.copy(p).applyMatrix4(M)))) keep.push(i); }
+    if (keep.length === o0.count) continue;
+    dropped += o0.count - keep.length;
+    for (const o of sib) { keep.forEach((j, n) => { o.getMatrixAt(j, I); o.setMatrixAt(n, I); });        // (keep rises: a slot is read before it is written)
+      if (o.instanceColor) { const c = new T.Color(); keep.forEach((j, n) => { o.getColorAt(j, c); o.setColorAt(n, c); }); o.instanceColor.needsUpdate = true; }
+      o.count = keep.length; o.instanceMatrix.needsUpdate = true; o.boundingSphere = null; o.boundingBox = null; }
+  }
+  return dropped;
+}
 function treeLods(group) {
   const out = [];
   group.traverse((o) => {
@@ -626,7 +662,8 @@ export class World {
           hf.push({ x0: t.xy_local[0] + a * unit, z0: -(t.xy_local[1] + d * unit), step: unit, w, h, data: out });
         }
       }
-      if (!this.heroCarpet) { g.updateMatrixWorld(true); g.userData.treeLods = treeLods(model.scene); }      // round 15 (driving; a hero camera keeps the trees whole)
+      g.updateMatrixWorld(true); g.userData.offRoad = clearRoads(model.scene, this.roadCells ??= roadCells(this.routes));
+      if (!this.heroCarpet) g.userData.treeLods = treeLods(model.scene);      // round 15 (driving; a hero camera keeps the trees whole)
       if (lod === 0) {
         // 'distribution' scatters (grass/stone/weed/litter points) instance an empty point mesh in Blender,
         // so they do not render there; their clay stand-ins from export/ground.glb are not drawn here either.

@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drive · 动森风样板</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f5; font-family: ui-rounded, "SF Pro Rounded", "Nunito", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif; }
+  canvas { display: block; }
+  .chip { position: fixed; background: #fff8e7; color: #6b5435; border-radius: 999px; box-shadow: 0 3px 0 rgba(120, 90, 50, .25); padding: 8px 18px; font-weight: 700; }
+  #title { top: 16px; left: 16px; font-size: 15px; }
+  #title small { font-weight: 500; opacity: .7; margin-left: 6px; }
+  #clock { left: 20px; bottom: 20px; color: #fff; text-shadow: 0 2px 0 rgba(60, 80, 110, .45); }
+  #clock .t { font-size: 46px; font-weight: 800; letter-spacing: 1px; line-height: 1; }
+  #clock .d { margin-top: 6px; display: inline-block; background: #fff8e7; color: #6b5435; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: 14px; text-shadow: none; }
+  #arrive { top: 18px; left: 50%; transform: translate(-50%, -20px); opacity: 0; transition: .5s; text-align: center; padding: 10px 26px; }
+  #arrive.on { opacity: 1; transform: translate(-50%, 0); }
+  #arrive .en { font-size: 12px; letter-spacing: 2px; opacity: .65; }
+  #arrive .zh { font-size: 20px; }
+  #panel { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  #panel .row { display: flex; gap: 6px; background: #fff8e7; border-radius: 999px; padding: 6px 8px; box-shadow: 0 3px 0 rgba(120, 90, 50, .25); align-items: center; color: #6b5435; font-weight: 700; font-size: 13px; }
+  #panel button { border: 0; background: #f1e4c6; color: #6b5435; font: inherit; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  #panel button.on { background: #7fc6a4; color: #fff; }
+  #panel input { width: 150px; accent-color: #7fc6a4; }
+  #keys { top: 64px; left: 16px; font-size: 12px; font-weight: 600; padding: 6px 14px; opacity: .9; }
+</style>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="title" class="chip">Drive · 动森风样板<small>牧场 → 北京</small></div>
+<div id="keys" class="chip">W/S 油门刹车 · A/D 转向 · 拖动鼠标转视角</div>
+<div id="arrive" class="chip"><div class="en"></div><div class="zh"></div></div>
+<div id="clock" class="chip" style="background:none;box-shadow:none;padding:0"><div class="t">10:00</div><div class="d"></div></div>
+<div id="panel">
+  <div class="row">时间 <input id="time" type="range" min="0" max="24" step="0.05" value="10"><button id="flow" class="on">流动</button></div>
+  <div class="row"><button data-w="sun" class="on">晴</button><button data-w="rain">雨</button><button data-w="snow">雪</button><button id="auto">自动驾驶</button></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ── the curved world: everything drops away from the camera (shadow passes are orthographic and stay flat) ── */
+THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('gl_Position = projectionMatrix * mvPosition;',
+  'if (!isOrthographic) { float bd = min(length(mvPosition.xz), 240.0); mvPosition.y -= bd * bd * 0.0011; }\ngl_Position = projectionMatrix * mvPosition;');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 900);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+/* ── soft cartoon shading: a five-step ramp, linearly filtered so the bands melt into each other ── */
+const ramp = (() => { const t = new THREE.DataTexture(new Uint8Array([105, 160, 210, 240, 255]), 5, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: ramp, ...o });
+
+/* ── noise ── */
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnoise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return (hash(xi, yi) * (1 - u) + hash(xi + 1, yi) * u) * (1 - v) + (hash(xi, yi + 1) * (1 - u) + hash(xi + 1, yi + 1) * u) * v; };
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/* ── the road: one loop through the two stations ── */
+const ST = [
+  { id: 'ST01', x: -150, z: 0, r: 22, en: 'ON THE ROAD', zh: '在路上 · 牧场出发' },
+  { id: 'ST04', x: 150, z: 0, r: 26, en: 'BEIJING', zh: '北京 · 红墙与银杏' },
+];
+const loop = new THREE.CatmullRomCurve3([[-150, 0], [-125, -52], [-55, -72], [25, -58], [100, -56], [150, 0], [108, 58], [30, 70], [-50, 60], [-118, 54]]
+  .map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
+const hills = (x, z) => 3.2 * Math.sin(x * 0.021) * Math.cos(z * 0.018) + 1.6 * Math.sin(x * 0.047 + z * 0.031) + 4 * vnoise(x * 0.012, z * 0.012) + 9 * sstep(170, 300, Math.hypot(x, z));
+const N = 700, road = loop.getSpacedPoints(N).slice(0, N);
+road.forEach((p) => { p.y = hills(p.x, p.z); });
+{ const y = road.map((p) => p.y), k = 18; road.forEach((p, i) => { let s = 0; for (let j = -k; j <= k; j++) s += y[(i + j + N) % N]; p.y = s / (2 * k + 1); }); }
+let roadLen = 0; const roadS = road.map((p, i) => (i ? (roadLen += p.distanceTo(road[i - 1])) : 0)); roadLen += road[0].distanceTo(road[N - 1]);
+const cell = 12, grid = new Map(); road.forEach((p, i) => { const k = Math.floor(p.x / cell) + ',' + Math.floor(p.z / cell); (grid.get(k) ?? grid.set(k, []).get(k)).push(i); });
+function nearRoad(x, z) {
+  const cx = Math.floor(x / cell), cz = Math.floor(z / cell); let best = null, bd = 1e9;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of grid.get((cx + i) + ',' + (cz + j)) ?? []) { const p = road[k], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = k; } }
+  return best === null ? null : { i: best, d: Math.sqrt(bd), y: road[best].y };
+}
+const pads = ST.map((s) => ({ ...s, y: nearRoad(s.x, s.z).y }));
+const POND = { x: -95, z: 18, r: 13 }; POND.y = hills(POND.x, POND.z) - 0.2;
+function groundY(x, z) {
+  let h = hills(x, z);
+  const r = nearRoad(x, z); if (r) { const w = sstep(4.6, 12, r.d); h = r.y * (1 - w) + h * w; }
+  for (const p of pads) { const w = sstep(p.r, p.r + 12, Math.hypot(x - p.x, z - p.z)); h = p.y * (1 - w) + h * w; }
+  { const d = Math.hypot(x - POND.x, z - POND.z); if (d < POND.r + 6) h = Math.min(h, POND.y - 1.6 * (1 - sstep(POND.r - 4, POND.r + 4, d)) + 0.0 * d); }
+  return h;
+}
+const onRoadish = (x, z, m) => { const r = nearRoad(x, z); return (r && r.d < m) || pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + m - 4) || Math.hypot(x - POND.x, z - POND.z) < POND.r + 3; };
+
+/* ── painted textures: cobblestones and a grass tint ── */
+function cobbleTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#b8a07a'; g.fillRect(0, 0, 256, 256);
+  const pal = ['#ead8b2', '#e2cda2', '#f0e2c4', '#d9c194', '#e6d2ab'];
+  for (let r = 0; r < 8; r++) for (let q = -1; q < 9; q++) {
+    const w = 26 + hash(r, q) * 6, x = q * 32 + (r % 2) * 16 + hash(q, r) * 4, y = r * 32 + 3 + hash(r * 3, q) * 2;
+    g.fillStyle = pal[Math.floor(hash(q * 7, r * 5) * pal.length)];
+    g.beginPath(); g.roundRect(x + 2, y, w, 26, 9); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.roundRect(x + 6, y + 3, w * 0.55, 6, 3); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const cobble = cobbleTex();
+
+/* ── ground ── */
+{
+  const S = 640, n = 200, geo = new THREE.PlaneGeometry(S, S, n, n); geo.rotateX(-Math.PI / 2);
+  const P = geo.attributes.position, col = new Float32Array(P.count * 3), A = new THREE.Color('#86cc5e'), B = new THREE.Color('#6fb851'), E = new THREE.Color('#a4d97a'), D = new THREE.Color('#e3cf9c'), c = new THREE.Color();
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), z = P.getZ(i); P.setY(i, groundY(x, z));
+    c.copy(A).lerp(B, sstep(0.35, 0.65, vnoise(x * 0.04, z * 0.04)));
+    const r = nearRoad(x, z); if (r) c.lerp(E, (1 - sstep(4, 8, r.d)) * 0.7);
+    const pd = Math.hypot(x - POND.x, z - POND.z); if (pd < POND.r + 2.5) c.lerp(D, 1 - sstep(POND.r + 1, POND.r + 2.5, pd));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, toon({ vertexColors: true })); m.receiveShadow = true; scene.add(m);
+}
+/* the road ribbon and the station squares, paved */
+{
+  const pos = [], uv = [], idx = [], W = 3.8;
+  for (let i = 0; i <= N; i++) {
+    const p = road[i % N], a = road[(i + N - 1) % N], b = road[(i + 1) % N], t = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize();
+    const nx = -t.z, nz = t.x, v = (i === N ? roadLen : roadS[i]) / (2 * W);
+    for (const s of [-1, 1]) { const x = p.x + nx * W * s, z = p.z + nz * W * s; pos.push(x, groundY(x, z) * 0 + p.y + 0.06, z); uv.push(s < 0 ? 0 : 1, v); }
+    if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, toon({ map: cobble, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
+  for (const p of pads) {
+    const t = cobble.clone(); t.repeat.set(p.r / 4, p.r / 4); t.needsUpdate = true;
+    const d = new THREE.Mesh(new THREE.CircleGeometry(p.r, 48).rotateX(-Math.PI / 2), toon({ map: t, polygonOffset: true, polygonOffsetFactor: -3 }));
+    d.position.set(p.x, p.y + 0.07, p.z); d.receiveShadow = true; scene.add(d);
+  }
+  const w = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ color: '#63c4e6', gradientMap: ramp, transparent: true, opacity: 0.92 }));
+  w.position.set(POND.x, POND.y - 0.45, POND.z); scene.add(w);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(POND.r - 1.2, POND.r + 0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#c9f0fb', transparent: true, opacity: 0.55 }));
+  rim.position.set(POND.x, POND.y - 0.42, POND.z); scene.add(rim);
+}
+
+/* ── the kit: every static thing is built from rounded primitives, vertex-coloured, merged into two meshes ── */
+const solid = [], glow = [], colliders = [];
+const M4 = (x = 0, y = 0, z = 0, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));
+function prep(g, color, flat) {
+  g = g.index ? g.toNonIndexed() : g.clone();
+  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  if (flat || !g.attributes.normal) g.computeVertexNormals();
+  const c = new THREE.Color(color), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+}
+const put = (list, geo, color, base, local, flat) => { const g = prep(geo, color, flat); g.applyMatrix4(local ? base.clone().multiply(local) : base); list.push(g); };
+const G = {
+  ball: new THREE.IcosahedronGeometry(1, 2), lump: new THREE.IcosahedronGeometry(1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 14), trunk: new THREE.CylinderGeometry(0.75, 1, 1, 9),
+  cone: new THREE.ConeGeometry(1, 1, 10), box: new RoundedBoxGeometry(1, 1, 1, 3, 0.12), soft: new RoundedBoxGeometry(1, 1, 1, 4, 0.3), block: new THREE.BoxGeometry(1, 1, 1),
+  pyr: new THREE.ConeGeometry(Math.SQRT2 / 2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
+  prism: new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2).translate(0, 0.5, 0).scale(1 / 1.732, 1 / 1.5, 1),
+};
+const at = (x, z, dy = 0) => groundY(x, z) + dy;
+
+function tree(x, z, kind = 'round', s = 1) {
+  const y = at(x, z), B = M4(x, y, z, rnd() * 6.28, s);
+  if (kind === 'pine') {
+    put(solid, G.trunk, '#8a5a3b', B, M4(0, 0.8, 0, 0, 0.35, 1.6, 0.35));
+    [[1.6, 2.3, 2.6], [2.9, 1.9, 2.1], [4.0, 1.4, 1.6]].forEach(([h, r, l], i) => put(solid, G.cone, ['#3f9a6a', '#47a873', '#52b47c'][i], B, M4(0, h, 0, 0, r, l, r)));
+    colliders.push({ x, z, r: 0.7 * s }); return;
+  }
+  const leaf = kind === 'ginkgo' ? ['#f2c33c', '#f7d354', '#e9b02c'] : kind === 'apple' ? ['#4fae4a', '#5cbd52', '#45a144'] : ['#5bb55a', '#6cc565', '#4fa652'];
+  put(solid, G.trunk, '#9a6a45', B, M4(0, 1.1, 0, 0, 0.42, 2.2, 0.42));
+  const blobs = [[0, 3.4, 0, 1.9], [1.1, 3.0, 0.4, 1.35], [-1.0, 3.1, -0.3, 1.4], [0.2, 2.9, -1.1, 1.3], [-0.2, 3.0, 1.1, 1.3], [0.3, 4.3, 0.1, 1.25]];
+  blobs.forEach(([bx, by, bz, r], i) => put(solid, G.lump, leaf[i % 3], B, M4(bx, by, bz, i, r, r * 0.92, r)));
+  if (kind === 'apple') for (let i = 0; i < 6; i++) { const a = i * 1.05 + rnd(), h = 2.6 + rnd() * 1.6; put(solid, G.ball, '#e4423a', B, M4(Math.cos(a) * 1.9, h, Math.sin(a) * 1.9, 0, 0.24)); }
+  colliders.push({ x, z, r: 0.6 * s });
+}
+function bush(x, z, flowers = '#ffffff', s = 1) {
+  const B = M4(x, at(x, z), z, rnd() * 6, s);
+  [[0, 0.55, 0, 0.8], [0.6, 0.45, 0.2, 0.6], [-0.55, 0.45, -0.1, 0.62]].forEach(([a, b, c, r], i) => put(solid, G.lump, i ? '#58b356' : '#4ea84e', B, M4(a, b, c, i, r)));
+  if (flowers) for (let i = 0; i < 5; i++) { const a = i * 1.3; put(solid, G.ball, flowers, B, M4(Math.cos(a) * 0.55, 0.85 + (i % 2) * 0.2, Math.sin(a) * 0.55, 0, 0.13)); }
+}
+function fence(x0, z0, x1, z1) {
+  const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.6)), ry = Math.atan2(-(z1 - z0), x1 - x0);
+  for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; put(solid, G.box, '#e0a95e', M4(x, at(x, z) + 0.55, z, ry, 0.28, 1.1, 0.28)); put(solid, G.pyr, '#e0a95e', M4(x, at(x, z) + 1.1, z, ry, 0.28, 0.18, 0.28), null, true); }
+  for (const h of [0.45, 0.85]) { const x = (x0 + x1) / 2, z = (z0 + z1) / 2; put(solid, G.box, '#d39a50', M4(x, at(x, z) + h, z, ry, L, 0.14, 0.1)); }
+}
+function lamp(x, z) {
+  const y = at(x, z); put(solid, G.cyl, '#3f5a4f', M4(x, y + 1.6, z, 0, 0.1, 3.2, 0.1)); put(solid, G.cyl, '#3f5a4f', M4(x, y + 0.15, z, 0, 0.28, 0.3, 0.28));
+  put(solid, G.pyr, '#3f5a4f', M4(x, y + 3.7, z, 0, 0.62, 0.35, 0.62), null, true); put(glow, G.box, '#ffe7a3', M4(x, y + 3.45, z, 0, 0.42, 0.45, 0.42));
+  colliders.push({ x, z, r: 0.3 });
+}
+function cottage(x, z, ry, wall = '#f6ead2', roof = '#ee8a4f', s = 1) {
+  const B = M4(x, at(x, z), z, ry, s);
+  put(solid, G.soft, '#c8b08a', B, M4(0, 0.25, 0, 0, 6.4, 0.5, 5.4));
+  put(solid, G.soft, wall, B, M4(0, 2.2, 0, 0, 6, 3.6, 5));
+  put(solid, G.prism, roof, B, M4(0, 3.9, 0, 0, 7.2, 2.6, 6.2), true);
+  put(solid, G.box, '#a8603a', B, M4(1.6, 5.2, -1, 0, 0.8, 1.6, 0.8));
+  put(solid, G.soft, '#8c5a3a', B, M4(0, 1.45, 2.52, 0, 1.4, 2.4, 0.2));
+  put(solid, G.ball, '#e8c46a', B, M4(0.45, 1.4, 2.66, 0, 0.09));
+  for (const sx of [-1.9, 1.9]) { put(solid, G.box, '#ffffff', B, M4(sx, 2.4, 2.52, 0, 1.25, 1.25, 0.12)); put(glow, G.box, '#bfe6f7', B, M4(sx, 2.4, 2.56, 0, 1.0, 1.0, 0.08)); }
+  colliders.push({ x, z, r: 3.6 * s });
+}
+function barn(x, z, ry) {
+  const B = M4(x, at(x, z), z, ry);
+  put(solid, G.soft, '#d65a4a', B, M4(0, 3, 0, 0, 9, 6, 7));
+  put(solid, G.prism, '#7d4c3d', B, M4(0, 5.8, 0, 0, 10, 3.6, 7.8), true);
+  put(solid, G.box, '#f7efe0', B, M4(0, 6.2, 3.55, 0, 7.2, 0.3, 0.16));
+  put(solid, G.soft, '#a83f35', B, M4(0, 2.0, 3.52, 0, 3.6, 4, 0.2));
+  for (const r of [0.85, -0.85]) put(solid, G.box, '#f7efe0', B, M4(0, 2.0, 3.65, 0, 4.8, 0.25, 0.1, 0, r));
+  put(solid, G.box, '#f7efe0', B, M4(0, 2.0, 3.64, 0, 3.8, 4.2, 0.06).multiply(M4(0, 0, 0, 0, 1, 1, 1)));
+  put(solid, G.soft, '#d65a4a', B, M4(0, 2.0, 3.66, 0, 3.4, 3.8, 0.08));
+  for (const r of [0.85, -0.85]) put(solid, G.box, '#f7efe0', B, M4(0, 2.0, 3.72, 0, 4.9, 0.25, 0.08, 0, r));
+  put(glow, G.box, '#ffe2a0', B, M4(0, 5.2, 3.6, 0, 1.2, 1.2, 0.1));
+  put(solid, G.cyl, '#cfd6dc', B, M4(-7, 4.5, -1, 0, 1.8, 9, 1.8)); put(solid, G.ball, '#9fb1bf', B, M4(-7, 9, -1, 0, 1.8, 1.2, 1.8));
+  colliders.push({ x, z, r: 5.4 }, { x: x + Math.cos(ry) * -7 + Math.sin(ry) * -1, z: z - Math.sin(ry) * -7 + Math.cos(ry) * -1, r: 2 });
+}
+function hay(x, z) { const B = M4(x, at(x, z), z, rnd() * 3); put(solid, G.cyl, '#f0cf6a', B, M4(0, 0.85, 0, 0, 0.9, 1.6, 0.9, Math.PI / 2)); put(solid, G.cyl, '#e2b94f', B, M4(0, 0.85, 0, 0, 0.72, 1.64, 0.72, Math.PI / 2)); colliders.push({ x, z, r: 1 }); }
+function sheep(x, z) {
+  const B = M4(x, at(x, z), z, rnd() * 6.28, 0.9);
+  [[0, 1.05, 0, 0.75], [0.45, 1.1, 0.2, 0.55], [-0.45, 1.1, -0.1, 0.55], [0, 1.4, 0, 0.5]].forEach(([a, b, c, r]) => put(solid, G.lump, '#fbf8f1', B, M4(a, b, c, 0, r)));
+  put(solid, G.ball, '#4b3e3a', B, M4(0.95, 1.25, 0, 0, 0.34, 0.38, 0.3));
+  for (const [a, c] of [[0.4, 0.3], [0.4, -0.3], [-0.4, 0.3], [-0.4, -0.3]]) put(solid, G.cyl, '#4b3e3a', B, M4(a, 0.35, c, 0, 0.1, 0.7, 0.1));
+}
+/* Beijing in miniature: a vermilion wall with a glazed coping, a gate with a two-eaved pavilion, grey hutong houses, red lanterns */
+function wall(x0, z0, x1, z1) {
+  const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0), x = (x0 + x1) / 2, z = (z0 + z1) / 2, B = M4(x, at(x, z), z, ry);
+  put(solid, G.box, '#9a9187', B, M4(0, 0.4, 0, 0, L, 0.8, 1.6));
+  put(solid, G.soft, '#c8473b', B, M4(0, 2.6, 0, 0, L, 3.8, 1.3));
+  put(solid, G.prism, '#f0b93a', B, M4(0, 4.45, 0, Math.PI / 2, 1.0, 0.75, 1).multiply(M4(0, 0, 0, 0, 2.3, 1, L)), true);
+  for (let i = 0; i < Math.floor(L / 3); i++) colliders.push({ x: x0 + (x1 - x0) * (i + 0.5) / Math.floor(L / 3), z: z0 + (z1 - z0) * (i + 0.5) / Math.floor(L / 3), r: 1.4 });
+}
+function gate(x, z, ry) {
+  const B = M4(x, at(x, z), z, ry);
+  put(solid, G.soft, '#c8473b', B, M4(0, 3.2, 0, 0, 14, 6.4, 5));
+  put(solid, G.box, '#9a9187', B, M4(0, 0.5, 0, 0, 14.6, 1, 5.6));
+  put(solid, G.soft, '#5a2f2b', B, M4(0, 2.0, 2.45, 0, 3.0, 4.2, 0.3)); put(solid, G.ball, '#5a2f2b', B, M4(0, 4.1, 2.45, 0, 1.5, 1.2, 0.3));
+  for (const r of [-1, 1]) for (let k = 0; k < 3; k++) put(solid, G.ball, '#e8b94a', B, M4(r * 0.7, 1.2 + k * 0.9, 2.62, 0, 0.12));
+  put(solid, G.box, '#d8cbb3', B, M4(0, 6.5, 0, 0, 13, 0.4, 4.4));
+  for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) put(solid, G.cyl, '#b83a30', B, M4(i * 2.7, 8.0, s * 1.6, 0, 0.3, 3, 0.3));
+  put(solid, G.soft, '#d6a14a', B, M4(0, 7.7, 0, 0, 10, 2.0, 2.4));
+  put(solid, G.pyr, '#f0b93a', B, M4(0, 9.4, 0, 0, 15, 1.7, 7), null, true);
+  put(solid, G.box, '#2f6f73', B, M4(0, 9.45, 0, 0, 13.6, 0.35, 6.0));
+  put(solid, G.soft, '#c8473b', B, M4(0, 10.9, 0, 0, 7, 1.6, 3));
+  put(solid, G.pyr, '#f0b93a', B, M4(0, 11.6, 0, 0, 10.5, 2.6, 5.2), null, true);
+  put(solid, G.box, '#f0b93a', B, M4(0, 14.1, 0, 0, 7.5, 0.4, 0.45));
+  for (const s of [-1, 1]) { put(glow, G.ball, '#ff5b47', B, M4(s * 3.2, 6.1, 2.8, 0, 0.55, 0.7, 0.55)); put(solid, G.cyl, '#e8b94a', B, M4(s * 3.2, 6.75, 2.8, 0, 0.3, 0.16, 0.3)); }
+  colliders.push({ x, z, r: 5 }, { x: x + Math.cos(ry) * 4.5, z: z - Math.sin(ry) * 4.5, r: 3 }, { x: x - Math.cos(ry) * 4.5, z: z + Math.sin(ry) * 4.5, r: 3 });
+}
+function hutong(x, z, ry) {
+  const B = M4(x, at(x, z), z, ry);
+  put(solid, G.soft, '#a9a39b', B, M4(0, 1.6, 0, 0, 7, 3.2, 4.6));
+  put(solid, G.prism, '#59616b', B, M4(0, 3.1, 0, 0, 8.0, 1.9, 5.6), true);
+  put(solid, G.soft, '#c8473b', B, M4(-1.5, 1.2, 2.32, 0, 1.3, 2.2, 0.2)); put(solid, G.box, '#59616b', B, M4(-1.5, 2.5, 2.5, 0, 1.9, 0.25, 0.6));
+  put(solid, G.box, '#efe4cf', B, M4(1.6, 1.8, 2.32, 0, 1.6, 1.1, 0.12)); put(glow, G.box, '#ffd98a', B, M4(1.6, 1.8, 2.37, 0, 1.3, 0.85, 0.06));
+  put(glow, G.ball, '#ff5b47', B, M4(-0.55, 2.2, 2.6, 0, 0.3, 0.38, 0.3));
+  colliders.push({ x, z, r: 3.6 });
+}
+function booth(x, z, ry, accent) {
+  const B = M4(x, at(x, z), z, ry);
+  put(solid, G.cyl, '#f7efdc', B, M4(0, 0.15, 0, 0, 4.2, 0.3, 4.2));
+  for (let i = 0; i < 3; i++) {
+    const a = (i - 1) * 0.75, px = Math.sin(a) * 3, pz = -Math.cos(a) * 3, b = B.clone().multiply(M4(px, 0, pz, -a));
+    put(solid, G.cyl, '#b98a5c', b, M4(-0.8, 1.0, 0.1, 0, 0.08, 2, 0.08)); put(solid, G.cyl, '#b98a5c', b, M4(0.8, 1.0, 0.1, 0, 0.08, 2, 0.08));
+    put(solid, G.box, accent, b, M4(0, 1.9, 0, 0, 2.0, 1.5, 0.16)); put(glow, G.box, ['#f6d7a7', '#bfe0f2', '#cfe8c0'][i], b, M4(0, 1.9, 0.1, 0, 1.7, 1.2, 0.04));
+  }
+  put(solid, G.cyl, '#b98a5c', B, M4(0, 1.4, 2.6, 0, 0.1, 2.8, 0.1)); put(solid, G.soft, '#fff8e7', B, M4(0, 2.6, 2.6, 0, 2.2, 0.8, 0.2)); put(solid, G.box, accent, B, M4(0, 2.6, 2.72, 0, 1.6, 0.18, 0.04));
+  colliders.push({ x, z, r: 0.5 });
+}
+
+/* ── placing the two stations ── */
+// ST01 · the pasture: a red barn and silo, hay, a sheep paddock, apple trees, a little pond
+barn(-180, -8, -Math.PI / 2 + 0.15);
+for (const [x, z] of [[-165, -26], [-160, -30], [-170, 22]]) hay(x, z);
+fence(-178, 22, -160, 34); fence(-160, 34, -150, 52); fence(-150, 52, -175, 58); fence(-175, 58, -190, 40); fence(-190, 40, -178, 22);
+for (const [x, z] of [[-170, 40], [-176, 46], [-164, 46], [-168, 52]]) sheep(x, z);
+cottage(-138, -36, 0.4); cottage(-112, 34, Math.PI + 0.5, '#fff1dc', '#5aa0d8');
+booth(-150 + 14, 10, -2.2, '#e38b6b');
+// ST04 · Beijing: the gate faces the square; walls run north and south; hutong lanes behind the trees
+gate(186, 0, Math.PI / 2);
+wall(186, 8, 186, 52); wall(186, -8, 186, -52);
+for (const [x, z, r] of [[160, -40, 0.1], [148, -46, -0.2], [168, 38, Math.PI], [154, 44, Math.PI + 0.3]]) hutong(x, z, r);
+booth(160, 16, -2.6, '#c8473b');
+for (const [x, z] of [[172, -16], [172, 16], [176, -30], [176, 30], [140, -26], [138, 28]]) tree(x, z, 'ginkgo', 1.05);
+
+// the road's lamps, every ~38 m on alternating sides
+for (let i = 0; i < N; i += 26) { const p = road[i], q = road[(i + 1) % N], t = new THREE.Vector3(q.x - p.x, 0, q.z - p.z).normalize(), s = (i / 26) % 2 ? 1 : -1, x = p.x - t.z * 5.6 * s, z = p.z + t.x * 5.6 * s; if (!pads.some((d) => Math.hypot(x - d.x, z - d.z) < d.r + 2)) lamp(x, z); }
+// trees, bushes and flowers everywhere else
+const free = (x, z, m) => !onRoadish(x, z, m) && !colliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 2.2);
+for (let k = 0; k < 900; k++) {
+  const x = (rnd() - 0.5) * 560, z = (rnd() - 0.5) * 560, d = Math.hypot(x, z); if (d > 285 || !free(x, z, 9)) continue;
+  const east = x > 60, v = rnd();
+  if (v < 0.55) tree(x, z, east ? (v < 0.25 ? 'ginkgo' : 'round') : d > 200 ? 'pine' : v < 0.15 ? 'apple' : v < 0.4 ? 'round' : 'pine', 0.85 + rnd() * 0.5);
+  else bush(x, z, ['#ffffff', '#ffb7c9', '#ffe27a', null][Math.floor(rnd() * 4)], 0.9 + rnd() * 0.5);
+}
+for (let k = 0; k < 360; k++) { // flower beds: little clusters of dots
+  const x = (rnd() - 0.5) * 460, z = (rnd() - 0.5) * 460; if (!free(x, z, 6)) continue;
+  const c = ['#ffffff', '#ffd23f', '#ff8fb1', '#b59cff', '#ff6b5b'][Math.floor(rnd() * 5)];
+  for (let i = 0; i < 7; i++) { const a = rnd() * 6.28, r = rnd() * 1.4, fx = x + Math.cos(a) * r, fz = z + Math.sin(a) * r, y = at(fx, fz); put(solid, G.cyl, '#4c9e46', M4(fx, y + 0.18, fz, 0, 0.04, 0.36, 0.04)); put(solid, G.ball, c, M4(fx, y + 0.4, fz, 0, 0.17, 0.12, 0.17)); }
+}
+for (let k = 0; k < 1500; k++) { const x = (rnd() - 0.5) * 520, z = (rnd() - 0.5) * 520; if (onRoadish(x, z, 6)) continue; put(solid, G.cone, rnd() < 0.5 ? '#5fae4c' : '#78c45a', M4(x, at(x, z) + 0.25, z, rnd() * 6, 0.22, 0.5, 0.22)); }
+
+const solidMesh = new THREE.Mesh(mergeGeometries(solid), toon({ vertexColors: true })); solidMesh.castShadow = solidMesh.receiveShadow = true; scene.add(solidMesh);
+const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); const glowMesh = new THREE.Mesh(mergeGeometries(glow), glowMat); scene.add(glowMesh);
+
+/* ── clouds: fat, slow, white ── */
+const clouds = new THREE.Group(); scene.add(clouds);
+{ const parts = []; for (let k = 0; k < 16; k++) { const a = rnd() * 6.28, r = 120 + rnd() * 180, B = M4(Math.cos(a) * r, 58 + rnd() * 26, Math.sin(a) * r, rnd() * 3, 3 + rnd() * 2.5);
+    for (let i = 0; i < 6; i++) put(parts, G.ball, '#ffffff', B, M4((i - 2.5) * 1.5 + rnd(), rnd() * 0.8 + (i % 2) * 0.5, rnd() * 1.4 - 0.7, 0, 1.3 + rnd() * 0.8, 1.0 + rnd() * 0.6, 1.2)); }
+  const cm = new THREE.Mesh(mergeGeometries(parts), toon({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.25 })); clouds.add(cm); }
+
+/* ── the toy car ── */
+const car = new THREE.Group(); scene.add(car);
+const carParts = { wheels: [], lights: [] };
+{
+  const body = toon({ color: '#7fc0e6' }), white = toon({ color: '#fbf6ea' }), dark = toon({ color: '#3d3a40' }), glass = toon({ color: '#bfe8f7' });
+  const add = (g, m, x, y, z, s = [1, 1, 1], r = [0, 0, 0]) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(...s); o.rotation.set(...r); o.castShadow = true; car.add(o); return o; };
+  add(G.soft, body, 0, 0.95, 0, [2.3, 1.0, 3.8]);
+  add(G.soft, white, 0, 1.75, -0.35, [2.0, 0.9, 2.1]);
+  add(G.box, glass, 0, 1.8, 0.72, [1.7, 0.6, 0.05]); add(G.box, glass, 1.0, 1.8, -0.35, [0.05, 0.55, 1.6]); add(G.box, glass, -1.0, 1.8, -0.35, [0.05, 0.55, 1.6]);
+  add(G.box, dark, 0, 2.28, -0.35, [1.7, 0.12, 1.7]); add(G.soft, toon({ color: '#c98b4e' }), 0, 2.55, -0.45, [1.2, 0.45, 1.0]);
+  add(G.soft, white, 0, 0.75, 1.92, [2.0, 0.35, 0.2]); add(G.soft, white, 0, 0.75, -1.92, [2.0, 0.35, 0.2]);
+  add(G.cyl, dark, 0, 1.0, -2.05, [0.45, 0.25, 0.45], [Math.PI / 2, 0, 0]); add(G.cyl, white, 0, 1.0, -2.2, [0.25, 0.06, 0.25], [Math.PI / 2, 0, 0]);
+  for (const s of [-1, 1]) { const l = add(G.ball, new THREE.MeshBasicMaterial({ color: '#fff6d8' }), s * 0.75, 1.1, 1.92, [0.24, 0.24, 0.1]); carParts.lights.push(l); add(G.ball, new THREE.MeshBasicMaterial({ color: '#ff6b5b' }), s * 0.8, 1.1, -1.93, [0.18, 0.14, 0.08]); }
+  for (const [x, z] of [[1.05, 1.2], [-1.05, 1.2], [1.05, -1.25], [-1.05, -1.25]]) { const w = new THREE.Group(); w.position.set(x, 0.55, z); car.add(w); carParts.wheels.push(w);
+    const t = new THREE.Mesh(G.cyl, dark); t.scale.set(0.55, 0.45, 0.55); t.rotation.z = Math.PI / 2; t.castShadow = true; w.add(t);
+    const h = new THREE.Mesh(G.cyl, white); h.scale.set(0.28, 0.47, 0.28); h.rotation.z = Math.PI / 2; w.add(h); }
+}
+const drive = { x: -140, z: -4, yaw: 0, v: 0, auto: false };
+{ const r = nearRoad(-150, 0), a = road[r.i], b = road[(r.i + 3) % N]; drive.x = a.x; drive.z = a.z; drive.yaw = Math.atan2(b.x - a.x, b.z - a.z); }
+
+/* ── light, sky, time and weather ── */
+const hemi = new THREE.HemisphereLight('#bfe6ff', '#7cbf5a', 1.2); scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff3dc', 2.4); sun.castShadow = true; scene.add(sun, sun.target);
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 260 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 4;
+const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, stars: { value: 0 } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 top, hor, sunDir, sunCol; uniform float stars; varying vec3 vD;
+    float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
+    void main(){ float y = max(vD.y, 0.0); vec3 c = mix(hor, top, pow(smoothstep(-0.02, 0.55, y), 0.8));
+      float s = max(dot(vD, sunDir), 0.0); c += sunCol * (pow(s, 600.0) * 2.0 + pow(s, 24.0) * 0.25);
+      vec3 q = floor(vD * 260.0); c += stars * step(0.996, h(q)) * smoothstep(0.05, 0.3, y);
+      gl_FragColor = vec4(c, 1.0); }` }));
+scene.add(sky); scene.fog = new THREE.Fog('#cdeeff', 110, 360);
+const KEYS = [ // hour, sky top, horizon, sun colour, sun, hemisphere, night
+  [0, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1], [5, '#1f2a5c', '#5a4f7d', '#9fb4ff', 0.3, 0.5, 0.9], [6.2, '#5b78c4', '#f6a98a', '#ffb98a', 1.1, 0.75, 0.35],
+  [8, '#6fbdf3', '#ffe2c4', '#fff0d6', 2.2, 1.05, 0], [12, '#58b1f0', '#d3f0ff', '#fff6e6', 2.5, 1.2, 0], [16.5, '#62b0ec', '#e6f2ff', '#fff0d6', 2.3, 1.1, 0],
+  [18.3, '#6e95d6', '#ffb07c', '#ffa060', 1.6, 0.85, 0.15], [19.6, '#38457f', '#e07c6c', '#ff8a5c', 0.6, 0.6, 0.6], [21, '#141d42', '#2f3a6c', '#9fb4ff', 0.35, 0.45, 1], [24, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1]];
+const env = { t: 10, flow: true, weather: 'sun', wet: 0, night: 0 };
+const C = (h) => new THREE.Color(h), tmp = { a: new THREE.Color(), b: new THREE.Color() };
+function applyTime() {
+  const t = env.t; let i = 0; while (KEYS[i + 1][0] < t) i++; const A = KEYS[i], B = KEYS[i + 1], f = (t - A[0]) / (B[0] - A[0]);
+  const lc = (k) => tmp.a.set(A[k]).lerp(tmp.b.set(B[k]), f).clone(), ln = (k) => A[k] + (B[k] - A[k]) * f;
+  const wet = env.wet, grey = C('#9aa7b4');
+  const top = lc(1).lerp(grey, wet * 0.6), hor = lc(2).lerp(grey.clone().offsetHSL(0, 0, 0.1), wet * 0.65);
+  skyU.top.value.copy(top); skyU.hor.value.copy(hor); scene.fog.color.copy(hor);
+  scene.fog.near = 110 - wet * 50; scene.fog.far = 360 - wet * 150;
+  const e = (t - 6) / 12 * Math.PI, day = Math.sin(e) > -0.05, dir = new THREE.Vector3(Math.cos(e) * 0.75, Math.abs(Math.sin(e)) * 0.9 + 0.12, Math.cos(e) * 0.4 - 0.55).normalize();
+  if (!day) dir.set(-0.4, 0.75, -0.5).normalize();
+  skyU.sunDir.value.copy(dir); skyU.sunCol.value.copy(lc(3)).multiplyScalar(day ? 1 - wet : 0.25 * (1 - wet)); skyU.stars.value = ln(6) * (1 - wet);
+  sun.color.copy(lc(3)); sun.intensity = ln(4) * (1 - wet * 0.65); sun.userData.dir = dir;
+  hemi.color.copy(top).lerp(C('#ffffff'), 0.45); hemi.groundColor.set('#6fae55').lerp(C('#26304f'), ln(6) * 0.8); hemi.intensity = ln(5) * (1 - wet * 0.2);
+  env.night = ln(6); glowMat.color.setScalar(0.35 + 0.9 * env.night); carParts.lights.forEach((l) => l.material.color.set(env.night > 0.4 ? '#fff1b8' : '#fff6d8'));
+  renderer.toneMappingExposure = 1.0 + env.night * 0.15;
+  const hh = Math.floor(t) % 24, mm = Math.floor((t % 1) * 60); document.querySelector('#clock .t').textContent = `${hh}:${String(mm).padStart(2, '0')}`;
+}
+document.querySelector('#clock .d').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+// rain and snow fall around the camera
+const fallN = 2600, fallPos = new Float32Array(fallN * 6);
+for (let i = 0; i < fallN; i++) { const x = (rnd() - 0.5) * 80, y = rnd() * 40, z = (rnd() - 0.5) * 80; fallPos.set([x, y, z, x, y - 0.9, z], i * 6); }
+const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(fallPos, 3));
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: '#d9ecff', transparent: true, opacity: 0.55, fog: false })); rain.frustumCulled = false; scene.add(rain);
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(fallPos.filter((_, i) => i % 6 < 3), 3));
+const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.35, transparent: true, opacity: 0.95 })); snow.frustumCulled = false; scene.add(snow);
+
+/* ── input, UI ── */
+const keys = {}; addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; }); addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+const orbit = { yaw: 0, drag: false, lx: 0, idle: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => { orbit.drag = true; orbit.lx = e.clientX; });
+addEventListener('pointerup', () => { orbit.drag = false; }); addEventListener('pointermove', (e) => { if (orbit.drag) { orbit.yaw -= (e.clientX - orbit.lx) * 0.006; orbit.lx = e.clientX; orbit.idle = 0; } });
+const timeEl = document.getElementById('time'); timeEl.addEventListener('input', () => { env.t = +timeEl.value; applyTime(); });
+document.getElementById('flow').onclick = (e) => { env.flow = !env.flow; e.target.classList.toggle('on', env.flow); };
+const setWeather = (w) => { env.weather = w; document.querySelectorAll('[data-w]').forEach((b) => b.classList.toggle('on', b.dataset.w === w)); };
+document.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => setWeather(b.dataset.w)));
+document.getElementById('auto').onclick = (e) => { drive.auto = !drive.auto; e.target.classList.toggle('on', drive.auto); };
+const arrive = document.getElementById('arrive'); let here = null;
+window.__lab = { env, drive, setWeather, applyTime, set time(t) { env.t = t; timeEl.value = t; applyTime(); } };
+
+/* ── the loop ── */
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let first = true, last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (document.hidden) return requestAnimationFrame(frame);
+  if (env.flow) { env.t = (env.t + dt / 60) % 24; timeEl.value = env.t; }
+  env.wet += ((env.weather === 'sun' ? 0 : 1) - env.wet) * Math.min(1, dt * 1.5); applyTime();
+  // driving: arcade, on the ground
+  let gas = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), steer = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0);
+  if (drive.auto && !gas && !steer) {
+    const r = nearRoad(drive.x, drive.z), tgt = road[(r.i + 14) % N]; let want = Math.atan2(tgt.x - drive.x, tgt.z - drive.z) - drive.yaw;
+    want = Math.atan2(Math.sin(want), Math.cos(want)); steer = Math.max(-1, Math.min(1, want * 2.5)); gas = drive.v < 13 ? 1 : 0;
+  }
+  drive.v += (gas > 0 ? 9 : gas < 0 ? (drive.v > 0 ? -18 : -6) : -drive.v * 0.9) * dt; drive.v = Math.max(-6, Math.min(17, drive.v));
+  drive.yaw += steer * dt * 1.6 * Math.min(1, Math.abs(drive.v) / 5) * Math.sign(drive.v || 1);
+  let nx = drive.x + Math.sin(drive.yaw) * drive.v * dt, nz = drive.z + Math.cos(drive.yaw) * drive.v * dt;
+  for (const c of colliders) { const dx = nx - c.x, dz = nz - c.z, d = Math.hypot(dx, dz), m = c.r + 1.4; if (d < m && d > 1e-4) { nx = c.x + dx / d * m; nz = c.z + dz / d * m; drive.v *= 0.92; } }
+  if (Math.hypot(nx, nz) > 280) { nx = drive.x; nz = drive.z; drive.v *= -0.3; }
+  drive.x = nx; drive.z = nz;
+  const fy = groundY(drive.x + Math.sin(drive.yaw) * 1.4, drive.z + Math.cos(drive.yaw) * 1.4), by = groundY(drive.x - Math.sin(drive.yaw) * 1.4, drive.z - Math.cos(drive.yaw) * 1.4);
+  const ly = groundY(drive.x + Math.cos(drive.yaw) * 1.0, drive.z - Math.sin(drive.yaw) * 1.0), ry = groundY(drive.x - Math.cos(drive.yaw) * 1.0, drive.z + Math.sin(drive.yaw) * 1.0);
+  const bob = Math.sin(now * 0.02) * 0.02 * Math.min(1, Math.abs(drive.v) / 4);
+  car.position.set(drive.x, (fy + by) / 2 + bob, drive.z); car.rotation.set(Math.atan2(by - fy, 2.8), drive.yaw, Math.atan2(ly - ry, 2.0) * -1, 'YXZ');
+  carParts.wheels.forEach((w, i) => { w.rotation.x += drive.v * dt / 0.55; if (i < 2) w.rotation.y = steer * 0.35; });
+  // the chase camera: high and a little far, the way a toy is looked at
+  orbit.idle += dt; if (!orbit.drag && orbit.idle > 2) orbit.yaw *= Math.exp(-1.5 * dt);
+  const a = drive.yaw + Math.PI + orbit.yaw, d = 15 + Math.abs(drive.v) * 0.25;
+  const want = new THREE.Vector3(drive.x + Math.sin(a) * d, 0, drive.z + Math.cos(a) * d); want.y = Math.max(groundY(want.x, want.z) + 2, car.position.y + 7.5);
+  const look = new THREE.Vector3(drive.x + Math.sin(drive.yaw) * 5, car.position.y + 1.4, drive.z + Math.cos(drive.yaw) * 5);
+  if (first) { camPos.copy(want); camLook.copy(look); first = false; }
+  camPos.lerp(want, 1 - Math.exp(-4 * dt)); camLook.lerp(look, 1 - Math.exp(-8 * dt)); camera.position.copy(camPos); camera.lookAt(camLook);
+  sky.position.copy(camera.position);
+  sun.target.position.copy(car.position); sun.position.copy(car.position).addScaledVector(sun.userData.dir, 120);
+  clouds.rotation.y += dt * 0.004;
+  // weather
+  rain.visible = env.weather === 'rain' && env.wet > 0.05; snow.visible = env.weather === 'snow' && env.wet > 0.05;
+  if (rain.visible || snow.visible) {
+    const P = (rain.visible ? rainGeo : snowGeo).attributes.position, st = rain.visible ? 2 : 1, sp = rain.visible ? 38 : 4;
+    for (let i = 0; i < fallN; i++) { const k = i * st; let y = P.getY(k) - sp * dt; let x = P.getX(k), z = P.getZ(k);
+      if (y < -2) { y += 40; x = (rnd() - 0.5) * 80; z = (rnd() - 0.5) * 80; }
+      if (snow.visible) x += Math.sin(now * 0.001 + i) * 0.01;
+      P.setXYZ(k, x, y, z); if (rain.visible) P.setXYZ(k + 1, x, y - 0.9, z); }
+    P.needsUpdate = true; (rain.visible ? rain : snow).position.set(camera.position.x, camera.position.y - 14, camera.position.z);
+  }
+  // arriving
+  const st = pads.find((p) => Math.hypot(drive.x - p.x, drive.z - p.z) < p.r + 6);
+  if (st !== here) { here = st; if (st) { arrive.querySelector('.en').textContent = st.en; arrive.querySelector('.zh').textContent = st.zh; } arrive.classList.toggle('on', !!st); }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+applyTime(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

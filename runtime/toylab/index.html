@@ -43,7 +43,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ── the curved world: everything drops away from the camera (shadow passes are orthographic and stay flat) ── */
 THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('gl_Position = projectionMatrix * mvPosition;',
-  'if (!isOrthographic) { float bd = min(length(mvPosition.xz), 240.0); mvPosition.y -= bd * bd * 0.0011; }\ngl_Position = projectionMatrix * mvPosition;');
+  'if (projectionMatrix[2][3] != 0.0) { float bd = min(length(mvPosition.xz), 240.0); mvPosition.y -= bd * bd * 0.0011; }\ngl_Position = projectionMatrix * mvPosition;');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));

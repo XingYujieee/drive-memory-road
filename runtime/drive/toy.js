@@ -39,7 +39,7 @@ if (TOY) {
     `roughnessFactor *= texelRoughness.g;\n#endif\nroughnessFactor = mix( roughnessFactor, 0.92, ${F(TOYK.matte)} );\n#ifdef USE_ROUGHNESSMAP`);
   patch('metalnessmap_fragment', 'metalnessFactor *= texelMetalness.b;', 'metalnessFactor *= texelMetalness.b * 0.3;');
   // the curved world, in view space (x right, z toward the viewer): perspective views only
-  patch('project_vertex', 'gl_Position = projectionMatrix * mvPosition;', `if ( ! isOrthographic ) {
+  patch('project_vertex', 'gl_Position = projectionMatrix * mvPosition;', `if ( projectionMatrix[2][3] != 0.0 ) {   // perspective only (depth materials have no isOrthographic)
   float toyD = min( length( mvPosition.xz ), ${F(TOYK.bendMax.value)} );
   mvPosition.y -= toyD * toyD * ${(TOYK.bend.value).toExponential(4)};
 }

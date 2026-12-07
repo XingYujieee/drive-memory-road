@@ -29,6 +29,7 @@
 <body>
 <div id="title" class="chip">Drive · 动森风样板<small>牧场 → 北京</small></div>
 <div id="keys" class="chip">W/S 油门刹车 · A/D 转向 · 拖动鼠标转视角</div>
+<div id="loading" class="chip" style="top:50%;left:50%;transform:translate(-50%,-50%)">正在搭小镇…</div>
 <div id="arrive" class="chip"><div class="en"></div><div class="zh"></div></div>
 <div id="clock" class="chip" style="background:none;box-shadow:none;padding:0"><div class="t">10:00</div><div class="d"></div></div>
 <div id="panel">
@@ -348,7 +349,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.Shad
 scene.add(sky); scene.fog = new THREE.Fog('#cdeeff', 140, 420);
 const KEYS = [ // hour, sky top, horizon, sun colour, sun, hemisphere, night
   [0, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1], [5, '#1f2a5c', '#5a4f7d', '#9fb4ff', 0.3, 0.5, 0.9], [6.2, '#5b78c4', '#f6a98a', '#ffb98a', 1.1, 0.75, 0.35],
-  [8, '#5fb4f2', '#ffe2c4', '#fff0d6', 2.2, 1.05, 0], [12, '#4aa8f0', '#a9dcf7', '#fff6e6', 2.5, 1.2, 0], [16.5, '#55aaee', '#bfe4f8', '#fff0d6', 2.3, 1.1, 0],
+  [7.3, '#6cb8ef', '#ffd9b8', '#ffe6c8', 1.9, 0.95, 0], [9, '#4fabf0', '#bfe5f8', '#fff3e0', 2.2, 1.05, 0], [12, '#4aa8f0', '#a9dcf7', '#fff6e6', 2.5, 1.2, 0], [16.5, '#55aaee', '#bfe4f8', '#fff0d6', 2.3, 1.1, 0],
   [18.3, '#6e95d6', '#ffb07c', '#ffa060', 1.6, 0.85, 0.15], [19.6, '#38457f', '#e07c6c', '#ff8a5c', 0.6, 0.6, 0.6], [21, '#141d42', '#2f3a6c', '#9fb4ff', 0.35, 0.45, 1], [24, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1]];
 const env = { t: 10, flow: true, weather: 'sun', wet: 0, night: 0 };
 const C = (h) => new THREE.Color(h), tmp = { a: new THREE.Color(), b: new THREE.Color() };
@@ -440,7 +441,7 @@ function frame(now) {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-applyTime(); requestAnimationFrame(frame);
+applyTime(); document.getElementById('loading').remove(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>

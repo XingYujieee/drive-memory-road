@@ -360,11 +360,11 @@ function applyTime() {
   const top = lc(1).lerp(grey, wet * 0.6), hor = lc(2).lerp(grey.clone().offsetHSL(0, 0, 0.1), wet * 0.65);
   skyU.top.value.copy(top); skyU.hor.value.copy(hor); scene.fog.color.copy(hor);
   scene.fog.near = 140 - wet * 70; scene.fog.far = 420 - wet * 190;
-  const e = (t - 6) / 12 * Math.PI, day = Math.sin(e) > -0.05, dir = new THREE.Vector3(Math.cos(e) * 0.75, Math.abs(Math.sin(e)) * 0.9 + 0.12, Math.cos(e) * 0.4 - 0.55).normalize();
+  const e = (t - 6) / 12 * Math.PI, day = Math.sin(e) > -0.05, dir = new THREE.Vector3(Math.cos(e) * 0.8 + 0.25, Math.abs(Math.sin(e)) * 0.5 + 0.28, -0.65).normalize();
   if (!day) dir.set(-0.4, 0.75, -0.5).normalize();
   skyU.sunDir.value.copy(dir); skyU.sunCol.value.copy(lc(3)).multiplyScalar(day ? 1 - wet : 0.25 * (1 - wet)); skyU.stars.value = ln(6) * (1 - wet);
-  sun.color.copy(lc(3)); sun.intensity = ln(4) * (1 - wet * 0.65); sun.userData.dir = dir;
-  hemi.color.copy(top).lerp(C('#ffffff'), 0.45); hemi.groundColor.set('#6fae55').lerp(C('#26304f'), ln(6) * 0.8); hemi.intensity = ln(5) * (1 - wet * 0.2);
+  sun.color.copy(lc(3)); sun.intensity = ln(4) * 1.15 * (1 - wet * 0.65); sun.userData.dir = dir;
+  hemi.color.copy(top).lerp(C('#ffffff'), 0.45); hemi.groundColor.set('#6fae55').lerp(C('#26304f'), ln(6) * 0.8); hemi.intensity = ln(5) * 0.8 * (1 - wet * 0.2);
   env.night = ln(6); glowMat.color.setScalar(0.35 + 0.9 * env.night); carParts.lights.forEach((l) => l.material.color.set(env.night > 0.4 ? '#fff1b8' : '#fff6d8'));
   renderer.toneMappingExposure = 1.0 + env.night * 0.15;
   const hh = Math.floor(t) % 24, mm = Math.floor((t % 1) * 60); document.querySelector('#clock .t').textContent = `${hh}:${String(mm).padStart(2, '0')}`;

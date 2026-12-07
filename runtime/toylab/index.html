@@ -97,8 +97,8 @@ const onRoadish = (x, z, m) => { const r = nearRoad(x, z); return (r && r.d < m)
 /* ── painted textures: cobblestones and a grass tint ── */
 function cobbleTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#b8a07a'; g.fillRect(0, 0, 256, 256);
-  const pal = ['#ead8b2', '#e2cda2', '#f0e2c4', '#d9c194', '#e6d2ab'];
+  g.fillStyle = '#cdb68e'; g.fillRect(0, 0, 256, 256);
+  const pal = ['#ecdcbb', '#e6d4ae', '#f1e5ca', '#e0cca4', '#e9d9b6'];
   for (let r = 0; r < 8; r++) for (let q = -1; q < 9; q++) {
     const w = 26 + hash(r, q) * 6, x = q * 32 + (r % 2) * 16 + hash(q, r) * 4, y = r * 32 + 3 + hash(r * 3, q) * 2;
     g.fillStyle = pal[Math.floor(hash(q * 7, r * 5) * pal.length)];
@@ -129,15 +129,15 @@ const cobble = cobbleTex();
   for (let i = 0; i <= N; i++) {
     const p = road[i % N], a = road[(i + N - 1) % N], b = road[(i + 1) % N], t = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize();
     const nx = -t.z, nz = t.x, v = (i === N ? roadLen : roadS[i]) / (2 * W);
-    for (const s of [-1, 1]) { const x = p.x + nx * W * s, z = p.z + nz * W * s; pos.push(x, groundY(x, z) * 0 + p.y + 0.06, z); uv.push(s < 0 ? 0 : 1, v); }
+    for (const s of [-1, 1]) { const x = p.x + nx * W * s, z = p.z + nz * W * s; pos.push(x, p.y + 0.22, z); uv.push(s < 0 ? 0 : 2, v * 2); }
     if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, toon({ map: cobble, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
   for (const p of pads) {
-    const t = cobble.clone(); t.repeat.set(p.r / 4, p.r / 4); t.needsUpdate = true;
+    const t = cobble.clone(); t.repeat.set(p.r / 2, p.r / 2); t.needsUpdate = true;
     const d = new THREE.Mesh(new THREE.CircleGeometry(p.r, 48).rotateX(-Math.PI / 2), toon({ map: t, polygonOffset: true, polygonOffsetFactor: -3 }));
-    d.position.set(p.x, p.y + 0.07, p.z); d.receiveShadow = true; scene.add(d);
+    d.position.set(p.x, p.y + 0.24, p.z); d.receiveShadow = true; scene.add(d);
   }
   const w = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ color: '#63c4e6', gradientMap: ramp, transparent: true, opacity: 0.92 }));
   w.position.set(POND.x, POND.y - 0.45, POND.z); scene.add(w);
@@ -341,14 +341,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.Shad
   vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform vec3 top, hor, sunDir, sunCol; uniform float stars; varying vec3 vD;
     float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
-    void main(){ float y = max(vD.y, 0.0); vec3 c = mix(hor, top, pow(smoothstep(-0.02, 0.55, y), 0.8));
+    void main(){ float y = max(vD.y, 0.0); vec3 c = mix(hor, top, smoothstep(0.0, 0.28, y));
       float s = max(dot(vD, sunDir), 0.0); c += sunCol * (pow(s, 600.0) * 2.0 + pow(s, 24.0) * 0.25);
       vec3 q = floor(vD * 260.0); c += stars * step(0.996, h(q)) * smoothstep(0.05, 0.3, y);
       gl_FragColor = vec4(c, 1.0); }` }));
-scene.add(sky); scene.fog = new THREE.Fog('#cdeeff', 110, 360);
+scene.add(sky); scene.fog = new THREE.Fog('#cdeeff', 140, 420);
 const KEYS = [ // hour, sky top, horizon, sun colour, sun, hemisphere, night
   [0, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1], [5, '#1f2a5c', '#5a4f7d', '#9fb4ff', 0.3, 0.5, 0.9], [6.2, '#5b78c4', '#f6a98a', '#ffb98a', 1.1, 0.75, 0.35],
-  [8, '#6fbdf3', '#ffe2c4', '#fff0d6', 2.2, 1.05, 0], [12, '#58b1f0', '#d3f0ff', '#fff6e6', 2.5, 1.2, 0], [16.5, '#62b0ec', '#e6f2ff', '#fff0d6', 2.3, 1.1, 0],
+  [8, '#5fb4f2', '#ffe2c4', '#fff0d6', 2.2, 1.05, 0], [12, '#4aa8f0', '#a9dcf7', '#fff6e6', 2.5, 1.2, 0], [16.5, '#55aaee', '#bfe4f8', '#fff0d6', 2.3, 1.1, 0],
   [18.3, '#6e95d6', '#ffb07c', '#ffa060', 1.6, 0.85, 0.15], [19.6, '#38457f', '#e07c6c', '#ff8a5c', 0.6, 0.6, 0.6], [21, '#141d42', '#2f3a6c', '#9fb4ff', 0.35, 0.45, 1], [24, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1]];
 const env = { t: 10, flow: true, weather: 'sun', wet: 0, night: 0 };
 const C = (h) => new THREE.Color(h), tmp = { a: new THREE.Color(), b: new THREE.Color() };
@@ -358,7 +358,7 @@ function applyTime() {
   const wet = env.wet, grey = C('#9aa7b4');
   const top = lc(1).lerp(grey, wet * 0.6), hor = lc(2).lerp(grey.clone().offsetHSL(0, 0, 0.1), wet * 0.65);
   skyU.top.value.copy(top); skyU.hor.value.copy(hor); scene.fog.color.copy(hor);
-  scene.fog.near = 110 - wet * 50; scene.fog.far = 360 - wet * 150;
+  scene.fog.near = 140 - wet * 70; scene.fog.far = 420 - wet * 190;
   const e = (t - 6) / 12 * Math.PI, day = Math.sin(e) > -0.05, dir = new THREE.Vector3(Math.cos(e) * 0.75, Math.abs(Math.sin(e)) * 0.9 + 0.12, Math.cos(e) * 0.4 - 0.55).normalize();
   if (!day) dir.set(-0.4, 0.75, -0.5).normalize();
   skyU.sunDir.value.copy(dir); skyU.sunCol.value.copy(lc(3)).multiplyScalar(day ? 1 - wet : 0.25 * (1 - wet)); skyU.stars.value = ln(6) * (1 - wet);
@@ -417,7 +417,7 @@ function frame(now) {
   // the chase camera: high and a little far, the way a toy is looked at
   orbit.idle += dt; if (!orbit.drag && orbit.idle > 2) orbit.yaw *= Math.exp(-1.5 * dt);
   const a = drive.yaw + Math.PI + orbit.yaw, d = 15 + Math.abs(drive.v) * 0.25;
-  const want = new THREE.Vector3(drive.x + Math.sin(a) * d, 0, drive.z + Math.cos(a) * d); want.y = Math.max(groundY(want.x, want.z) + 2, car.position.y + 7.5);
+  const want = new THREE.Vector3(drive.x + Math.sin(a) * d, 0, drive.z + Math.cos(a) * d); want.y = Math.max(groundY(want.x, want.z) + 2, car.position.y + 9.5);
   const look = new THREE.Vector3(drive.x + Math.sin(drive.yaw) * 5, car.position.y + 1.4, drive.z + Math.cos(drive.yaw) * 5);
   if (first) { camPos.copy(want); camLook.copy(look); first = false; }
   camPos.lerp(want, 1 - Math.exp(-4 * dt)); camLook.lerp(look, 1 - Math.exp(-8 * dt)); camera.position.copy(camPos); camera.lookAt(camLook);

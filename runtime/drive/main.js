@@ -10,6 +10,7 @@
    Round 11: on a road the light changes along the whole road between two stations (rooms.js), through dusk where the
    step is large; ?view=x,y,z,tx,ty,tz[,fov] holds a free camera (Blender metres) for range and aerial checks. */
 import * as T from 'three';
+import { TOY, TOYK } from './toy.js';     // round 16: ?style=toy (patches three's shader chunks before anything compiles)
 import { CSM } from 'three/addons/csm/CSM.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createRenderer } from './render.js';
@@ -72,7 +73,7 @@ const meadow = mobile || qs.has('nomeadow') ? null : new Meadow(scene, world.lan
 try { await renderer.compileAsync(scene, camera); } catch (e) { /* compiled on first draw */ }
 let paused = false;
 let memories = { present() {}, update() {} };   // the gallery stops, built once physics exists (they have colliders)
-window.__drive = { get safety() { return safety; }, get look() { return look; }, rangeVeg, meadow, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
+window.__drive = { toy: TOY ? TOYK : null, get safety() { return safety; }, get look() { return look; }, rangeVeg, meadow, get rooms() { return world.rooms; }, get memories() { return memories; }, ready: false, world, scene, renderer, camera, sky, csm, R, AIRU, get physics() { return physics; }, get driver() { return driver; },
   /** approximate GPU memory in MiB: textures, geometry buffers, render targets and shadow maps */
   gpuMem() {
     const tex = new Set(), geo = new Set(); let t = 0, g = 0;

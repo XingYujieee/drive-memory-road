@@ -1,6 +1,7 @@
 /* Renderer and the one display transform: scene-linear HDR target → × 2^exposure → Blender's
    AgX (+ look) as a 3D LUT baked by tools/bake_view_lut.py → display sRGB. No other tone mapping. */
 import * as T from 'three';
+import { TOY } from './toy.js';
 
 export async function createRenderer(canvas, { mobile }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
@@ -89,6 +90,10 @@ export async function createRenderer(canvas, { mobile }) {
         o = mix(o, o * o * (3.0 - 2.0 * o), gCon);
         o *= mix(gSh, gHi, smoothstep(0.08, 0.7, dot(o, vec3(0.2126, 0.7152, 0.0722))));
         { vec2 v = vUv - 0.5; o *= 1.0 - gVig * smoothstep(0.15, 1.0, dot(v, v) * 2.0); }
+        ${TOY ? `{ // round 16 · the toy look: more colour, lifted lavender shadows, warm highlights, no hard blacks
+          o = clamp(o, 0.0, 1.0); float L = dot(o, vec3(0.2126, 0.7152, 0.0722));
+          o = max(mix(vec3(L), o, 1.22), 0.0);
+          o = vec3(0.075, 0.07, 0.095) + o * 0.9 + vec3(0.025, 0.012, -0.01) * smoothstep(0.4, 0.9, L); }` : ''}
         // 8-bit output: a little triangular dither so smooth skies do not band
         float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) + fract(sin(dot(gl_FragCoord.xy, vec2(39.3468, 11.135))) * 24634.6345) - 1.0;
         outColor = vec4(o + n * dither / 255.0, 1.0);
@@ -130,8 +135,8 @@ export async function createRenderer(canvas, { mobile }) {
     setScale(s) { scale = s; const d = renderer.getDrawingBufferSize(new T.Vector2()); target.setSize(Math.round(d.x * s), Math.round(d.y * s)); aoRT?.setSize(Math.ceil(target.width / 2), Math.ceil(target.height / 2)); },
     AOU, ao: AO,
     /** exposure: Blender view exposure (phase exposure + grade offset); lut: 'global' | 'sealed_04' */
-    setGrade(exposure, lut = 'global', wb = [1, 1, 1], sat = 1, look = null) { U.exposure.value = exposure; U.lut.value = luts[lut].tex; U.wb.value.set(...wb); U.sat.value = sat * (look?.gsat ?? 1);
-      U.gCon.value = look?.con ?? 0; U.gBlk.value = look?.blk ?? 0; U.gSh.value.fromArray(look?.sh ?? [1, 1, 1]); U.gHi.value.fromArray(look?.hi ?? [1, 1, 1]); U.gVig.value = look?.vig ?? 0; },
+    setGrade(exposure, lut = 'global', wb = [1, 1, 1], sat = 1, look = null) { U.exposure.value = exposure + (TOY ? 0.3 : 0); U.lut.value = luts[lut].tex; U.wb.value.set(...wb); U.sat.value = sat * (look?.gsat ?? 1);
+      U.gCon.value = (look?.con ?? 0) * (TOY ? 0.25 : 1); U.gBlk.value = look?.blk ?? 0; U.gSh.value.fromArray(look?.sh ?? [1, 1, 1]); U.gHi.value.fromArray(look?.hi ?? [1, 1, 1]); U.gVig.value = (look?.vig ?? 0) * (TOY ? 0.3 : 1); },
     render(scene, camera) {
       timer.begin();
       renderer.setRenderTarget(target); renderer.render(scene, camera);

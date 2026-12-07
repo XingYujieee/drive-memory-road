@@ -19,6 +19,7 @@
     overview asks for them (sunShadeW), and the world's last 250 m fade into the far land's colour (glsl.js FAR_GLSL).
   KTX2 rows are stored top-down, so a Blender image coordinate v reads at 1 - v. */
 import * as T from 'three';
+import { TOY } from './toy.js';
 import { withAir } from './sky.js';
 import { NOISE, FAR_GLSL } from './glsl.js';
 import { roomAtlas } from './rooms.js';
@@ -183,8 +184,8 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     vec3 c = vec3(0.0), n = vec3(0.0); float r = 0.0;
     for (int i = 0; i < 8; i++) {
       if (sw[i] < 0.004) continue;
-      vec3 o = texture(tOrm, vec3(uv, float(i))).rgb, cc = texture(tCol, vec3(uv, float(i))).rgb, nn = texture(tNor, vec3(uv, float(i))).rgb;
-      if (top < 0.999) { cc = mix(texture(tCol, vec3(uvs, float(i))).rgb, cc, top); nn = mix(vec3(0.5, 0.5, 1.0), nn, top); }
+      vec3 o = texture(tOrm, vec3(uv, float(i))).rgb, cc = texture(tCol, vec3(uv, float(i))${TOY ? ', 4.0' : ''}).rgb, nn = mix(vec3(0.5, 0.5, 1.0), texture(tNor, vec3(uv, float(i))).rgb, ${TOY ? '0.2' : '1.0'});
+      if (top < 0.999) { cc = mix(texture(tCol, vec3(uvs, float(i))${TOY ? ', 4.0' : ''}).rgb, cc, top); nn = mix(vec3(0.5, 0.5, 1.0), nn, top); }
       c += sw[i] * cc * (0.78 + 0.22 * o.r);
       n += sw[i] * nn;
       r += sw[i] * o.g;
@@ -196,7 +197,7 @@ export const SPLAT_GLSL = FAR_GLSL + /* glsl */`
     // aliases), straw-dry patches, so a slope is no longer one flat olive
     { float gw = clamp(sw[0] + sw[1], 0.0, 1.0), dist = distance(w, cameraPosition), ff = 1.0 - smoothstep(35.0, 150.0, dist);
       float gv = mix(0.5, tn(b * 1.6), ff) * 0.35 + tn(b * 0.4 + 7.0) * 0.35 + tn(b * 0.11 + 3.0) * 0.3;
-      c *= mix(1.0, 0.66 + 0.68 * gv, gw);
+      c *= mix(1.0, ${TOY ? '0.86 + 0.28' : '0.66 + 0.68'} * gv, gw);
       c = mix(c, c * vec3(1.3, 1.1, 0.6), smoothstep(0.55, 0.8, tn(b * 0.045 + 11.0)) * gw * 0.55); }
     sN = vec3(0.86 * (n.x - 0.5), 0.0, -0.86 * (n.y - 0.5));      // Blender adds it to the world normal (x, y)
     sR = r; gRB = 0.0;
@@ -256,8 +257,8 @@ export function groundMaterial(tex, opts = {}) {
           vec2 e = min(b - overRect.xy, overRect.xy + overRect.zw - b);
           float wo = smoothstep(0.0, overFade, min(e.x, e.y));
           // the meadow image is 0.23 m/px but flat: borrow the grass scan's light/dark and relief
-          vec3 gs = texture(tCol, vec3(vec2(b.x, 1.0 - b.y), 0.0)).rgb; float det = clamp(dot(gs, vec3(0.333)) / 0.22, 0.6, 1.5);
-          vec3 ov = texture(tOver, vec2(q.x, 1.0 - q.y)).rgb;
+          vec3 gs = texture(tCol, vec3(vec2(b.x, 1.0 - b.y), 0.0)).rgb; float det = ${TOY ? '1.0' : 'clamp(dot(gs, vec3(0.333)) / 0.22, 0.6, 1.5)'};
+          vec3 ov = texture(tOver, vec2(q.x, 1.0 - q.y)${TOY ? ', 2.5' : ''}).rgb;
           // round 14: the painted beige road becomes meadow, and the dirt track is drawn from the distance to the route
           // centreline (the drive's road ribbon draws the same track beyond the station core: land.js ROAD_GLSL)
           ov = mix(ov, vec3(0.150, 0.220, 0.061), smoothstep(-0.03, 0.04, ov.r - ov.g));

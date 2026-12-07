@@ -5,6 +5,7 @@
    Autopilot (?auto): follows the manifest routes from station to station at road speed; used to
    measure frame time while stations stream in and out. */
 import * as T from 'three';
+import { TOY } from './toy.js';
 import { b2t } from './util.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -14,7 +15,7 @@ export class Driver {
   constructor({ scene, camera, physics, world, canvas, ktx }) {
     Object.assign(this, { scene, camera, physics, world, canvas });
     this.input = { gas: 0, brake: 0, left: 0, right: 0, boost: 0, hand: 0 };
-    this.orbit = { yaw: 0, pitch: 0.16, dist: 10, drag: false, idle: 0 };
+    this.orbit = TOY ? { yaw: 0, pitch: 0.34, dist: 11.5, drag: false, idle: 0 } : { yaw: 0, pitch: 0.16, dist: 10, drag: false, idle: 0 };   // round 16: the toy look rides higher
     this.camPos = new T.Vector3(); this.camLook = new T.Vector3(); this.first = true;
     this.model = new T.Group(); scene.add(this.model);
     this.loaded = world.gltf.loadAsync(new URL('./car.glb', import.meta.url).href).then((g) => {

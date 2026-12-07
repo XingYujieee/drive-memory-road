@@ -68,8 +68,8 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 
 /* ── the road: one loop through the two stations ── */
 const ST = [
-  { id: 'ST01', x: -150, z: 0, r: 22, en: 'ON THE ROAD', zh: '在路上 · 牧场出发' },
-  { id: 'ST04', x: 150, z: 0, r: 26, en: 'BEIJING', zh: '北京 · 红墙与银杏' },
+  { id: 'ST01', x: -150, z: 0, r: 15, en: 'ON THE ROAD', zh: '在路上 · 牧场出发' },
+  { id: 'ST04', x: 150, z: 0, r: 17, en: 'BEIJING', zh: '北京 · 红墙与银杏' },
 ];
 const loop = new THREE.CatmullRomCurve3([[-150, 0], [-125, -52], [-55, -72], [25, -58], [100, -56], [150, 0], [108, 58], [30, 70], [-50, 60], [-118, 54]]
   .map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
@@ -136,7 +136,7 @@ const cobble = cobbleTex();
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, toon({ map: cobble, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
   for (const p of pads) {
-    const t = cobble.clone(); t.repeat.set(p.r / 2, p.r / 2); t.needsUpdate = true;
+    const t = cobble.clone(); t.repeat.set(p.r / 3.5, p.r / 3.5); t.needsUpdate = true;
     const d = new THREE.Mesh(new THREE.CircleGeometry(p.r, 48).rotateX(-Math.PI / 2), toon({ map: t, polygonOffset: true, polygonOffsetFactor: -3 }));
     d.position.set(p.x, p.y + 0.24, p.z); d.receiveShadow = true; scene.add(d);
   }
@@ -279,12 +279,12 @@ for (const [x, z] of [[-165, -26], [-160, -30], [-170, 22]]) hay(x, z);
 fence(-178, 22, -160, 34); fence(-160, 34, -150, 52); fence(-150, 52, -175, 58); fence(-175, 58, -190, 40); fence(-190, 40, -178, 22);
 for (const [x, z] of [[-170, 40], [-176, 46], [-164, 46], [-168, 52]]) sheep(x, z);
 cottage(-138, -36, 0.4); cottage(-112, 34, Math.PI + 0.5, '#fff1dc', '#5aa0d8');
-booth(-150 + 14, 10, -2.2, '#e38b6b');
+booth(-150 + 10, 9, -2.2, '#e38b6b');
 // ST04 · Beijing: the gate faces the square; walls run north and south; hutong lanes behind the trees
 gate(186, 0, Math.PI / 2);
 wall(186, 8, 186, 52); wall(186, -8, 186, -52);
 for (const [x, z, r] of [[160, -40, 0.1], [148, -46, -0.2], [168, 38, Math.PI], [154, 44, Math.PI + 0.3]]) hutong(x, z, r);
-booth(160, 16, -2.6, '#c8473b');
+booth(160, 12, -2.6, '#c8473b');
 for (const [x, z] of [[172, -16], [172, 16], [176, -30], [176, 30], [140, -26], [138, 28]]) tree(x, z, 'ginkgo', 1.05);
 
 // the road's lamps, every ~38 m on alternating sides
@@ -350,7 +350,7 @@ scene.add(sky); scene.fog = new THREE.Fog('#cdeeff', 140, 420);
 const KEYS = [ // hour, sky top, horizon, sun colour, sun, hemisphere, night
   [0, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1], [5, '#1f2a5c', '#5a4f7d', '#9fb4ff', 0.3, 0.5, 0.9], [6.2, '#5b78c4', '#f6a98a', '#ffb98a', 1.1, 0.75, 0.35],
   [7.3, '#6cb8ef', '#ffd9b8', '#ffe6c8', 1.9, 0.95, 0], [9, '#4fabf0', '#bfe5f8', '#fff3e0', 2.2, 1.05, 0], [12, '#4aa8f0', '#a9dcf7', '#fff6e6', 2.5, 1.2, 0], [16.5, '#55aaee', '#bfe4f8', '#fff0d6', 2.3, 1.1, 0],
-  [18.3, '#6e95d6', '#ffb07c', '#ffa060', 1.6, 0.85, 0.15], [19.6, '#38457f', '#e07c6c', '#ff8a5c', 0.6, 0.6, 0.6], [21, '#141d42', '#2f3a6c', '#9fb4ff', 0.35, 0.45, 1], [24, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1]];
+  [18.3, '#7a9fdc', '#f6c39a', '#ffc08a', 1.6, 0.9, 0.15], [19.6, '#4a5a9a', '#d99a96', '#ffa982', 0.7, 0.62, 0.6], [21, '#141d42', '#2f3a6c', '#9fb4ff', 0.35, 0.45, 1], [24, '#121a3a', '#2b3566', '#9fb4ff', 0.35, 0.45, 1]];
 const env = { t: 10, flow: true, weather: 'sun', wet: 0, night: 0 };
 const C = (h) => new THREE.Color(h), tmp = { a: new THREE.Color(), b: new THREE.Color() };
 function applyTime() {
@@ -358,7 +358,7 @@ function applyTime() {
   const lc = (k) => tmp.a.set(A[k]).lerp(tmp.b.set(B[k]), f).clone(), ln = (k) => A[k] + (B[k] - A[k]) * f;
   const wet = env.wet, grey = C('#9aa7b4');
   const top = lc(1).lerp(grey, wet * 0.6), hor = lc(2).lerp(grey.clone().offsetHSL(0, 0, 0.1), wet * 0.65);
-  skyU.top.value.copy(top); skyU.hor.value.copy(hor); scene.fog.color.copy(hor);
+  skyU.top.value.copy(top); skyU.hor.value.copy(hor); scene.fog.color.copy(hor).lerp(top, 0.35);
   scene.fog.near = 140 - wet * 70; scene.fog.far = 420 - wet * 190;
   const e = (t - 6) / 12 * Math.PI, day = Math.sin(e) > -0.05, dir = new THREE.Vector3(Math.cos(e) * 0.8 + 0.25, Math.abs(Math.sin(e)) * 0.5 + 0.28, -0.65).normalize();
   if (!day) dir.set(-0.4, 0.75, -0.5).normalize();

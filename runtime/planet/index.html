@@ -599,6 +599,8 @@ waterMat.onBeforeCompile = (sh) => { sh.uniforms.uTime = uTime;
 }
 
 /* ════════════════════════════════ the stations ════════════════════════════════ */
+const PAL = { green: ['#3e9a4c', '#5cbc58', '#9adb72'], deep: ['#2c7a45', '#45a052', '#78c463'], gold: ['#d08c18', '#f0be38', '#ffe27a'], pink: ['#d76f98', '#f3a3c2', '#ffd6e6'], poplar: ['#5f9a38', '#8fc24a', '#c6e47a'], teal: ['#2f7d5f', '#3f9a6a', '#6fc08a'] };
+const lerp3 = (pal, t, out) => { t = clamp(t); return t < 0.5 ? out.set(pal[0]).lerp(C(pal[1]), t * 2) : out.set(pal[1]).lerp(C(pal[2]), t * 2 - 1); };
 function rectPatch(s, e0, e1, n0, n1, bkt, tint) { const ne = Math.max(2, Math.round((e1 - e0) / 1)), nn = Math.max(2, Math.round((n1 - n0) / 1)), g = new THREE.PlaneGeometry(1, 1, ne, nn), P = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < P.count; i++) { const e = e0 + (P.getX(i) + 0.5) * (e1 - e0), n = n0 + (P.getY(i) + 0.5) * (n1 - n0), d = soff(s, e, n); d.multiplyScalar(R + groundH(d) + 0.13); P.setXYZ(i, d.x, d.y, d.z); uv.setXY(i, e / 2.2, n / 2.2); }
   g.computeVertexNormals(); add(bkt, g, null, tint); }
@@ -657,8 +659,6 @@ for (let i = 0; i < RN; i += 3) { const p = road[i], st = nearestST(p); if (st.s
   const t = road[(i + 3) % RN].clone().sub(p).normalize(), side = p.clone().cross(t).normalize(); for (const s of [-1, 1]) { const d = p.clone().addScaledVector(side, s * 6.2 / R).normalize(); if (inWater(d, 2)) continue; fenceSeg(placeM(d, faceTo(d, road[(i + 3) % RN].clone().addScaledVector(side, s * 6.2 / R).normalize()) + Math.PI / 2), 2.6); } }
 
 /* ════════════════════════════════ trees, bushes, flowers, grass, rocks ════════════════════════════════ */
-const PAL = { green: ['#3e9a4c', '#5cbc58', '#9adb72'], deep: ['#2c7a45', '#45a052', '#78c463'], gold: ['#d08c18', '#f0be38', '#ffe27a'], pink: ['#d76f98', '#f3a3c2', '#ffd6e6'], poplar: ['#5f9a38', '#8fc24a', '#c6e47a'], teal: ['#2f7d5f', '#3f9a6a', '#6fc08a'] };
-const lerp3 = (pal, t, out) => { t = clamp(t); return t < 0.5 ? out.set(pal[0]).lerp(C(pal[1]), t * 2) : out.set(pal[1]).lerp(C(pal[2]), t * 2 - 1); };
 const crownCol = (pal, y0, y1) => (p, n, c) => lerp3(pal, 0.55 * (0.5 + 0.5 * n.y) + 0.45 * clamp((p.y - y0) / (y1 - y0)) + (h3(p.x, p.y, p.z) - 0.5) * 0.08, c);
 const trunkCol = (p, n, c) => c.set('#7a4f33').lerp(C('#b07a4c'), clamp(p.y / 3) * 0.7 + 0.3 * (0.5 + 0.5 * n.x));
 function protoRound(pal, sd, extra) {

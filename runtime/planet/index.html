@@ -709,12 +709,12 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.Sha
       c += vec3(0.95, 0.97, 1.0) * smoothstep(0.9990, 0.9993, m) * (1.0 - smoothstep(0.2, 0.5, day));
       vec3 cell = floor(vD * 320.0); float st = step(0.9968, h(cell)) * (0.6 + 0.4 * sin(uTime * 3.0 + h(cell + 1.0) * 30.0));
       c += (1.0 - smoothstep(0.15, 0.45, day)) * st * 0.95 * smoothstep(-0.05, 0.2, y);
-      gl_FragColor = vec4(c, 1.0); }` }));
+      gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0); }` }));
 scene.add(sky);
 scene.fog = new THREE.Fog('#cfeaff', 130, 420);
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.2, 64, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   vertexShader: 'varying vec3 vN, vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-  fragmentShader: 'varying vec3 vN, vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.5); gl_FragColor = vec4(vec3(0.55, 0.8, 1.0) * f * 1.4, f); }' }));
+  fragmentShader: 'varying vec3 vN, vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.5); gl_FragColor = vec4(vec3(0.27, 0.6, 1.0) * f * 1.4, f); }' }));
 scene.add(atmo);
 const clouds = new THREE.Group(); scene.add(clouds);
 { const parts = []; for (let k = 0; k < 22; k++) { const d = V(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(), M = placeM(d, rnd() * 6, 0, 2.4 + rnd() * 1.4, 62 + rnd() * 26);
@@ -940,7 +940,7 @@ window.__planet = { drive, view, scene, camera, renderer, ST, look, shot(i, e, n
 const fr0 = (d, f) => { const up = d.clone().normalize(), ff = f.clone().addScaledVector(up, -f.dot(up)).normalize(); return { up, f: ff, r: ff.clone().cross(up) }; };
 const off2 = (d, fr, right, fwd) => d.clone().addScaledVector(fr.r, right / R).addScaledVector(fr.f, fwd / R).normalize();
 
-let qT = 0, qN = 0, qSum = 0, lodN = 0;
+let qT = 0, qN = 0, qSum = 0, lodN = 0; const lastInfo = { t: 0, c: 0 };
 function tick(now) {
   requestAnimationFrame(tick); if (document.hidden || now - last < 1000 / 62) return;   // at most 60 frames a second, nothing while hidden
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; uTime.value += dt; renderer.info.reset();
@@ -986,10 +986,10 @@ function tick(now) {
   for (const s of spinners) s.o.rotation[s.axis] += s.k * dt;
   const st = ST.find((s) => s.d.angleTo(drive.d) < PAD + 8 / R);
   if (st !== here) { here = st; if (st) { arrive.querySelector('.en').textContent = st.en; arrive.querySelector('.zh').textContent = st.zh; } arrive.classList.toggle('on', !!st); }
-  frames++; fpsT += dt; if (fpsT > 0.5) { stat.textContent = `${Math.round(frames / fpsT)} fps · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · ${renderer.info.render.calls} calls · 画质 ${(post.q * renderer.getPixelRatio()).toFixed(2)}× · ${treeCount} trees · ${grassCount} tufts`; frames = 0; fpsT = 0; }
+  frames++; fpsT += dt; if (fpsT > 0.5) { stat.textContent = `${Math.round(frames / fpsT)} fps · ${(lastInfo.t / 1000).toFixed(0)}k tris · ${lastInfo.c} calls · 画质 ${(post.q * renderer.getPixelRatio()).toFixed(2)}× · ${treeCount} trees · ${grassCount} tufts`; frames = 0; fpsT = 0; }
   npcUpdate(dt, uTime.value); lifeUpdate(dt, uTime.value, fr, dayK);
   cull(); if (lodN++ % 6 === 0 || first) treeLOD();
-  post.render(0.25 + (1 - dayK) * 0.9);
+  post.render(0.25 + (1 - dayK) * 0.9); lastInfo.t = renderer.info.render.triangles; lastInfo.c = renderer.info.render.calls;
 }
 document.getElementById('loading').remove(); requestAnimationFrame(tick);
 </script>

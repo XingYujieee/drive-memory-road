@@ -112,8 +112,9 @@ function groundH(d) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, toon({ color: '#e6d4ae', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
-  for (const s of ST) { const disc = new THREE.Mesh(new THREE.CircleGeometry(PAD * R, 40).rotateX(-Math.PI / 2), toon({ color: '#efe3c6', polygonOffset: true, polygonOffsetFactor: -3 }));
-    disc.matrixAutoUpdate = false; disc.matrix.copy(placeM(s.d, 0, 0.22)); disc.receiveShadow = true; scene.add(disc); }
+  for (const s of ST) { const g = new THREE.CircleGeometry(PAD * R, 48, 0, Math.PI * 2).toNonIndexed(), P = g.attributes.position, f = frame(s.d);
+    for (let i = 0; i < P.count; i++) { const q = s.d.clone().addScaledVector(f.east, P.getX(i) / R).addScaledVector(f.north, P.getY(i) / R).normalize().multiplyScalar(R + s.h + 0.24); P.setXYZ(i, q.x, q.y, q.z); }
+    g.computeVertexNormals(); const disc = new THREE.Mesh(g, toon({ color: '#efe3c6', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 })); disc.receiveShadow = true; scene.add(disc); }
 }
 
 /* ── grey-box kit: everything merged into two meshes (solid, glow) ── */
@@ -125,28 +126,33 @@ const G = { box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), cyl: new T
   ball: new THREE.IcosahedronGeometry(1, 1), roof: new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2).translate(0, 0.5, 0).scale(1 / 1.732, 1 / 1.5, 1).toNonIndexed() };
 G.roof.computeVertexNormals();
 const L = (x, y, z, ry = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), ry), V(sx, sy, sz));
-/** a building block at offset (e, n) metres from the station centre */
-function block(s, e, n, ry, parts, rad) { const d = offset(s.d, e, n), M = placeM(d, ry); for (const [geo, c, l] of parts) put(geo === 'glow' ? glow : solid, geo === 'glow' ? G.box : geo, c, M.clone().multiply(l)); colliders.push({ d, r: rad / R }); }
+/** station frame: n runs along the road through the square, e across it */
+function soff(s, e, n) { if (!s.t) { const i = nearRoad(s.d).i, t = road[(i + 3) % RN].clone().sub(road[(i + RN - 3) % RN]); s.t = t.addScaledVector(s.d, -t.dot(s.d)).normalize(); s.e = s.t.clone().cross(s.d); }
+  return s.d.clone().addScaledVector(s.e, e / R).addScaledVector(s.t, n / R).normalize(); }
+/** heading that turns an object's front (+z) towards point c */
+function faceTo(d, c) { const f = frame(d), to = c.clone().sub(d); to.addScaledVector(d, -to.dot(d)); const back = to.negate(); return Math.atan2(back.dot(f.east), back.dot(f.north)); }
+/** a building block at (e across, n along the road) metres from the station centre, facing the square */
+function block(s, e, n, ry, parts, rad) { const d = soff(s, e, n), M = placeM(d, faceTo(d, s.d) + ry); for (const [geo, c, l] of parts) put(geo === 'glow' ? glow : solid, geo === 'glow' ? G.box : geo, c, M.clone().multiply(l)); colliders.push({ d, r: rad / R }); }
 const house = (wall, roof, w = 6, h = 3.6, dd = 5) => [[G.box, wall, L(0, 0, 0, 0, w, h, dd)], [G.roof, roof, L(0, h, 0, 0, w + 0.8, 2.2, dd + 0.8)], ['glow', '#ffe2a0', L(w * 0.25, h * 0.45, dd / 2 + 0.01, 0, 1, 1, 0.1)]];
 const LAND = {
-  ST01: (s) => { block(s, -24, 6, 1.4, [[G.box, '#d65a4a', L(0, 0, 0, 0, 9, 6, 7)], [G.roof, '#7d4c3d', L(0, 6, 0, 0, 10, 3.6, 7.8)], ['glow', '#ffe2a0', L(0, 4.5, 3.52, 0, 1.2, 1.2, 0.1)]], 6);
+  ST01: (s) => { block(s, -24, 6, 0, [[G.box, '#d65a4a', L(0, 0, 0, 0, 9, 6, 7)], [G.roof, '#7d4c3d', L(0, 6, 0, 0, 10, 3.6, 7.8)], ['glow', '#ffe2a0', L(0, 4.5, 3.52, 0, 1.2, 1.2, 0.1)]], 6);
     block(s, -24, -6, 0, [[G.cyl, '#cfd6dc', L(0, 0, 0, 0, 1.8, 10, 1.8)], [G.ball, '#9fb1bf', L(0, 10, 0, 0, 1.8, 1.2, 1.8)]], 2.2);
     for (const [e, n] of [[10, 22], [16, 20], [20, 14]]) block(s, e, n, rnd() * 6, [[G.ball, '#fbf8f1', L(0, 1, 0, 0, 0.8)]], 1); },
   ST02: (s) => { for (const [e, n, r] of [[-26, 8, 9], [-20, -14, 7], [22, 16, 8]]) block(s, e, n, 0, [[G.ball, '#e8c27a', L(0, -r * 0.55, 0, 0, r, r * 0.6, r * 1.4)]], r * 0.8);
     block(s, 18, -18, 0, [[G.cyl, '#7fd3e8', L(0, -0.3, 0, 0, 7, 0.35, 5)]], 1); },
-  ST03: (s) => { for (let i = 0; i < 4; i++) block(s, -22 - i * 3, -4, 1.57, [[G.box, i % 2 ? '#8fc46a' : '#a3d67a', L(0, 0, 0, 0, 14 - i * 2.5, 1.2 + i * 1.2, 3)]], 2);
+  ST03: (s) => { for (let i = 0; i < 4; i++) block(s, -22 - i * 3, -4, 0, [[G.box, i % 2 ? '#8fc46a' : '#a3d67a', L(0, 0, 0, 0, 14 - i * 2.5, 1.2 + i * 1.2, 3)]], 2);
     block(s, 20, 14, 0.4, house('#f1e6d2', '#5c4b44', 5, 3.2, 4.4), 3.4); block(s, 22, -6, -0.3, house('#efe4cf', '#5c4b44', 5, 3, 4.4), 3.4); },
-  ST04: (s) => { block(s, -26, 0, 1.57, [[G.box, '#c8473b', L(0, 0, 0, 0, 14, 6.4, 5)], [G.box, '#d6a14a', L(0, 6.4, 0, 0, 10, 2, 2.4)], [G.cone, '#f0b93a', L(0, 8.2, 0, Math.PI / 4, 9, 2.2, 9)]], 6);
-    for (const n of [-14, 14]) block(s, -26, n, 1.57, [[G.box, '#c8473b', L(0, 0, 0, 0, 14, 3.8, 1.3)], [G.roof, '#f0b93a', L(0, 3.8, 0, 0, 2.2, 0.8, 14)]], 4);
+  ST04: (s) => { block(s, -26, 0, 0, [[G.box, '#c8473b', L(0, 0, 0, 0, 14, 6.4, 5)], [G.box, '#d6a14a', L(0, 6.4, 0, 0, 10, 2, 2.4)], [G.cone, '#f0b93a', L(0, 8.2, 0, Math.PI / 4, 9, 2.2, 9)]], 6);
+    for (const n of [-14, 14]) block(s, -26, n, 0, [[G.box, '#c8473b', L(0, 0, 0, 0, 14, 3.8, 1.3)], [G.roof, '#f0b93a', L(0, 3.8, 0, 0, 2.2, 0.8, 14)]], 4);
     block(s, 18, -16, 0.3, house('#a9a39b', '#59616b'), 3.6); block(s, 20, 12, -0.4, house('#a9a39b', '#59616b'), 3.6); },
-  ST07: (s) => { for (let i = 0; i < 5; i++) block(s, -24, -16 + i * 8, 1.57, [[G.box, ['#d8cbb3', '#c9b99c', '#e0d4bd'][i % 3], L(0, 0, 0, 0, 6.5, 9 + (i % 3) * 3, 6)], ['glow', '#ffd98a', L(0, 3, 3.01, 0, 4.5, 4, 0.1)]], 4);
+  ST07: (s) => { for (let i = 0; i < 5; i++) block(s, -24, -16 + i * 8, 0, [[G.box, ['#d8cbb3', '#c9b99c', '#e0d4bd'][i % 3], L(0, 0, 0, 0, 6.5, 9 + (i % 3) * 3, 6)], ['glow', '#ffd98a', L(0, 3, 3.01, 0, 4.5, 4, 0.1)]], 4);
     block(s, 26, 0, 0, [[G.cyl, '#d9727f', L(0, 0, 0, 0, 0.8, 20, 0.8)], [G.ball, '#d9727f', L(0, 9, 0, 0, 2.4)], [G.ball, '#d9727f', L(0, 16, 0, 0, 1.6)]], 2.6); },
 };
 for (const s of ST) {
   LAND[s.id](s);
   // the photo booth: three easels on the square's edge, and the station's sign
-  const bd = offset(s.d, 9, 9);
-  for (let i = 0; i < 3; i++) { const M = placeM(offset(bd, (i - 1) * 2.6, 0), 0.6); put(solid, G.box, '#b98a5c', M.clone().multiply(L(0, 0, 0, 0, 0.15, 2.4, 0.15))); put(glow, G.box, ['#f6d7a7', '#bfe0f2', '#cfe8c0'][i], M.clone().multiply(L(0, 1.5, 0.1, 0, 2, 1.5, 0.1))); }
+  const bd = soff(s, 11, 6);
+  for (let i = 0; i < 3; i++) { const di = soff(s, 11, 6 + (i - 1) * 2.6), M = placeM(di, faceTo(di, s.d)); put(solid, G.box, '#b98a5c', M.clone().multiply(L(0, 0, 0, 0, 0.15, 2.4, 0.15))); put(glow, G.box, ['#f6d7a7', '#bfe0f2', '#cfe8c0'][i], M.clone().multiply(L(0, 1.5, 0.1, 0, 2, 1.5, 0.1))); }
   colliders.push({ d: bd, r: 4 / R });
 }
 // lamps along the road; trees and bushes everywhere else
@@ -254,7 +260,7 @@ function tick(now) {
   const dayK = sstep(-0.25, 0.35, drive.d.dot(sunDir));
   skyU.up.value.copy(view.orbit ? camPos.clone().normalize() : fr.up); skyU.day.value = view.orbit ? 1 : dayK;
   sun.position.copy(car.position).addScaledVector(sunDir, 150); sun.target.position.copy(car.position); sun.intensity = 2.6 * sstep(-0.1, 0.25, drive.d.dot(sunDir)) + (view.orbit ? 2.6 : 0);
-  amb.intensity = 0.35 + 0.75 * (view.orbit ? 1 : dayK); amb.color.set(dayK > 0.5 ? '#cfe9ff' : '#7d8fd6');
+  amb.intensity = 0.6 + 0.5 * (view.orbit ? 1 : dayK); amb.color.set(dayK > 0.5 ? '#cfe9ff' : '#7d8fd6');
   glowMat.color.setScalar(0.4 + 1.0 * (1 - dayK));
   egypt.rotation.y += dt * 0.02;
   // arriving

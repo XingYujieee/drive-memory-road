@@ -17,13 +17,13 @@
   #panel button { border: 0; background: #f1e4c6; color: #6b5435; font: inherit; font-weight: 700; font-size: 14px; border-radius: 999px; min-height: 44px; padding: 0 18px; cursor: pointer; touch-action: manipulation; }
   #stat { display: none; pointer-events: none; } body.dbg #stat { display: block; }
   #cards { top: 16px; right: 16px; font-size: 14px; cursor: pointer; min-height: 28px; display: flex; align-items: center; }
-  #card { position: fixed; left: 50%; bottom: 90px; transform: translate(-50%, 30px); opacity: 0; transition: .5s; background: #fff8e7; border-radius: 18px; padding: 12px 12px 14px; box-shadow: 0 6px 0 rgba(120, 90, 50, .25), 0 12px 40px rgba(0,0,0,.18); color: #6b5435; text-align: center; pointer-events: none; }
-  #card.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; } #card img { width: 240px; height: 150px; object-fit: cover; border-radius: 10px; display: block; border: 6px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  #card { position: fixed; right: 16px; top: 64px; transform: translate(0, -12px); opacity: 0; transition: .5s; background: #fff8e7; border-radius: 18px; padding: 12px 12px 14px; box-shadow: 0 6px 0 rgba(120, 90, 50, .25), 0 12px 40px rgba(0,0,0,.18); color: #6b5435; text-align: center; pointer-events: none; }
+  #card.on { opacity: 1; transform: translate(0, 0); pointer-events: auto; } #card img { width: 200px; height: 125px; object-fit: cover; border-radius: 10px; display: block; border: 6px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
   #card .t { font-weight: 800; margin-top: 8px; font-size: 16px; } #card .s { font-size: 12px; opacity: .7; margin-top: 2px; }
   #album { position: fixed; inset: 0; background: rgba(30, 24, 40, .45); display: none; align-items: center; justify-content: center; }
   #album.on { display: flex; } #album .box { background: #fff8e7; border-radius: 22px; padding: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; max-width: 760px; width: calc(100% - 40px); color: #6b5435; font-weight: 700; }
   #album .c { text-align: center; font-size: 13px; } #album .c img, #album .c .q { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 10px; border: 5px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.1); background: #efe4cc; display: flex; align-items: center; justify-content: center; font-size: 28px; color: #c9b896; }
-  @media (max-width: 600px) { #keys { display: none; } body.arrived #title { opacity: 0; } #title, #arrive { transition: opacity .4s, transform .6s; } #arrive { top: 14px; } #cards { top: 66px; } }
+  @media (max-width: 600px) { #keys { display: none; } body.arrived #title { opacity: 0; } #title, #arrive { transition: opacity .4s, transform .6s; } #arrive { top: 14px; } #cards { top: auto; bottom: 16px; left: 16px; right: auto; } #arrive { max-width: calc(100% - 40px); white-space: nowrap; } #card { top: 84px; } #card img { width: 150px; height: 94px; } }
   #panel button.on { background: #7fc6a4; color: #fff; }
   #stat { position: fixed; left: 16px; bottom: 14px; color: #fff; font: 600 11px ui-monospace, monospace; opacity: .55; text-shadow: 0 1px 2px #0006; }
   #loading { top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 15px; }
@@ -449,14 +449,25 @@ function naxi(M, o = {}) {
   for (let i = 0; i < 4; i++) add('foliage', blob(1, 0.35, i * 3), mul(M, L(-w / 2 + 0.5 + i * 0.5, 0.4, d / 2 + 0.7, 0, 0.45)), i % 2 ? '#5db85a' : '#e98ab0');
   solidAt(M, Math.max(w, d) * 0.6);
 }
-function terraces2(M) { const up = V().setFromMatrixPosition(M).normalize(), tiers = 6;
-  add('paint', G.sph, mul(M, L(0, -3.5, -10, 0, 26, 10.5, 20)), (p, n, c) => c.set('#5f9f48').lerp(C('#7dba5a'), clamp(n.dot(up))));
-  for (let i = 0; i < tiers; i++) { const r = 33 - i * 3.4, y = 0.3 + i * 1.12, span = 0.6 + 0.12 * Math.sin(i * 1.7), off = 0.09 * Math.sin(i * 2.3), hh = y + 3.5;
-    add('paint2', new THREE.CylinderGeometry(r, r + 0.35, hh, 40, 1, false, -span + off, span * 2).translate(0, y - hh / 2, 0), M, (p, n, c) => n.dot(up) > 0.85 ? c.set(i % 2 ? '#a8ddd0' : '#bfe6a8').lerp(C('#ffffff'), 0.06 * (i % 3)) : c.set('#9a7b55').lerp(C('#6fae52'), clamp((p.clone().sub(V().setFromMatrixPosition(M)).dot(up) - y + 0.6) / 0.6)));
-    add('foliage', new THREE.TorusGeometry(r - 0.15, 0.14, 4, 40, span * 2).rotateX(Math.PI / 2).rotateY(-Math.PI / 2 + span - off), mul(M, L(0, y + 0.08, 0)), '#4f9a3c');
-    add('paint', G.rbox, mul(M, L(2.2, y - 0.05, r - 0.9, 0, 1.2, 0.3, 1.2)), '#d8ccb4');
-    for (let k = 0; k < 7; k++) { const a = -span + off + rnd() * span * 2, rr = r - 0.6 - rnd() * 2.2; add('foliage', G.cone, mul(M, L(Math.sin(a) * rr, y + 0.25, Math.cos(a) * rr, 0, 0.07, 0.4, 0.07)), '#86c860'); } }
-  solidAt(mul(M, L(0, 0, 8)), 24); solidAt(mul(M, L(0, 0, 22)), 12); }
+function terraces3(s, ce, cn) { const gb = groundH(soff(s, ce + 28, cn)), P = [], Cc = [], I = [], tiers = 6, N = 30;
+  const vtx = (e, n, h, col) => { const d = soff(s, e, n).multiplyScalar(R + h); P.push(d.x, d.y, d.z); Cc.push(col.r, col.g, col.b); return P.length / 3 - 1; };
+  const at2 = (a, rr) => [ce + rr * Math.cos(a), cn + rr * Math.sin(a)];
+  const grid = (rows) => { /* rows: [[i0..iN], ...] → quads between consecutive rows */ for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < rows[r].length - 1; k++) { const A = rows[r][k], B = rows[r][k + 1], Cq = rows[r + 1][k], D = rows[r + 1][k + 1]; I.push(A, Cq, B, B, Cq, D); } };
+  const bund = C('#4f9a3c'), earth = C('#8a6a48'), turf = C('#6fae52'), deep = gb - 1.6, TI = [];
+  for (let i = 0; i < tiers; i++) { const rout = 30 - 3.6 * i, rin = rout - 3.6, h = gb + 0.55 + 1.05 * i, span = 0.95 - 0.09 * i + 0.03 * Math.sin(i * 2.1), off = 0.04 * Math.sin(i * 1.9), a0 = off - span, a1 = off + span, hLow = i ? TI[i - 1].h : deep;
+    const pad = i % 2 ? C('#a6dccb') : C('#bfe3a0'), pad2 = pad.clone().lerp(C('#ffffff'), 0.12); TI.push({ rout, rin, h, a0, a1 });
+    const ring = (rr, hh, col) => { const row = []; for (let k = 0; k <= N; k++) { const a = a0 + (a1 - a0) * k / N, [e, n] = at2(a, rr); row.push(vtx(e, n, hh + (rr === rout ? 0.12 : 0), typeof col === 'function' ? col(k) : col)); } return row; };
+    grid([ring(rout, h, bund), ring(rout - 0.45, h, pad), ring(rout - 2, h, (k) => k % 3 ? pad : pad2), ring(rin, h, pad)]);         // the paddy, with its green bund at the lip
+    grid([ring(rout, hLow, earth), ring(rout + 0.02, h - 0.25, turf), ring(rout, h, bund)].reverse());                               // the riser below the lip
+    grid([ring(rin, h, earth), ring(rin, deep, earth)]);                                                                               // the back wall
+    for (const a of [a0, a1]) { const top = [], bot = []; for (let k = 0; k <= 6; k++) { const rr = rin + (rout - rin) * k / 6, [e, n] = at2(a, rr); top.push(vtx(e, n, h, turf)); bot.push(vtx(e, n, deep, earth)); } grid([top, bot]); }
+    for (let k = 0; k < 26; k++) { const a = a0 + 0.05 + rnd() * (a1 - a0 - 0.1), rr = rin + 0.4 + rnd() * (rout - rin - 1.1), [e, n] = at2(a, rr); add('foliage', G.cone, placeM(soff(s, e, n), 0, 0.2, 1, h).multiply(L(0, 0, 0, 0, 0.08, 0.45, 0.08)), i % 2 ? '#7cc45c' : '#8fd068'); }
+    { const a = off + span * 0.6, [e, n] = at2(a, rout - 1.6), [e2, n2] = at2(a, rout + 0.4); add('paint', G.rbox, placeM(soff(s, e, n), 0, 0.06, 1, h).multiply(L(0, 0, 0, 0, 1.3, 0.22, 1.3)), '#d8ccb4'); add('paint', G.rbox, placeM(soff(s, e2, n2), 0, -0.45, 1, h).multiply(L(0, 0, 0, 0, 1.2, 0.22, 1.0)), '#cfc2a8'); }
+    for (let k = 0; k <= 4; k++) { const [e, n] = at2(a0 + (a1 - a0) * k / 4, (rin + rout) / 2); colliders.push({ d: soff(s, e, n), r: 2.2 / R }); } }
+  { const T = TI[tiers - 1], rows = []; for (const [f, dh] of [[1, 0], [0.6, 0.9], [0.25, 1.4], [0.02, 1.55]]) { const row = []; for (let k = 0; k <= N; k++) { const a = T.a0 + (T.a1 - T.a0) * k / N, [e, n] = at2(a, T.rin * f); row.push(vtx(e, n, T.h + dh, turf.clone().lerp(C('#8cc865'), 1 - f))); } rows.push(row); } grid(rows); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setIndex(I);
+  add('paint2', g, null, undefined);
+  for (let k = 0; k < 5; k++) { const [e, n] = at2(-0.2 + k * 0.1, 8); add('foliage', blob(1, 0.3, 90 + k), placeM(soff(s, e, n), 0, 0, 1, TI[tiers - 1].h + 1.4).multiply(L(0, 0.6, 0, 0, 1.2, 1.4, 1.2)), '#3f8a4a'); } }
 function terraces(M) { for (let i = 0; i < 6; i++) { const r = 15 - i * 2.2, y = -0.6 + i * 1.15;
   add('paint', new THREE.CylinderGeometry(r, r + 0.4, 1.2, 40), mul(M, L(0, y, 0)), (p, n, c) => c.set(n.dot(V().copy(p).normalize()) > 0.9 ? (i % 2 ? '#9fd9c9' : '#b5e2a0') : '#6fae52'));
   add('foliage', new THREE.TorusGeometry(r - 0.1, 0.16, 5, 40), mul(M, L(0, y + 0.62, 0, 0, 1, 1, 1, Math.PI / 2)), '#4f9a3c');
@@ -627,7 +638,7 @@ const onWater = (s, e, n, look) => { const d = soff(s, e, n); return placeM(d, f
   for (let i = 0; i < 30; i++) { const d = soff(s, 30 + (rnd() - 0.5) * 36, 8 + (rnd() - 0.5) * 36), w = WATER[1], a = w.d.angleTo(d) * R; if (a > w.r - 0.5 && a < w.r + 3) add('paint', blob(0, 0.3, i % 5), placeM(d, rnd() * 6, 0, 0.5 + rnd() * 0.4), '#fbfaf5'); }
 }
 { const s = ST[2];  // Yunnan
-  terraces2(at(s, -50, 0)); naxi(at(s, 22, -12)); naxi(at(s, 25.5, 9, 0.45), { w: 5.6 }); naxi(at(s, 33, -5, -0.35), { w: 5.2 });
+  terraces3(s, -52, 0); naxi(at(s, 22, -12)); naxi(at(s, 25.5, 9, 0.45), { w: 5.6 }); naxi(at(s, 33, -5, -0.35), { w: 5.2 });
   for (let j = 0; j < 3; j++) for (let k = 0; k < 7; k++) { const d = soff(s, -10.4 - j * 1.7, -19 + k * 1.45); add('foliage', blob(1, 0.3, j * 7 + k), placeM(d, rnd() * 6, 0, 1).multiply(L(0, 0.35, 0, 0, 0.75, 0.55, 0.65)), j % 2 ? '#3f8a4a' : '#4a9a52'); colliders.push({ d, r: 0.5 / R }); }
   rectPatch(s, 14, 18.5, -14.5, -10.5, 'paving', '#e8e2d6'); rectPatch(s, 14, 21, 6, 10, 'paving', '#e8e2d6');
   waterWheel(atL(s, 17, 26, soff(s, 24, 30), Math.PI / 2)); bench(at(s, 9, -12));
@@ -923,7 +934,7 @@ function npcUpdate(dt, t) {
     if (dist < 17 && !view.orbit && Math.abs(drive.v) < 6.5) { _proj.copy(_cv).addScaledVector(_cv.clone().normalize(), n.top * 1.1).project(camera); if (_proj.z < 1 && Math.abs(_proj.x) < 0.9 && Math.abs(_proj.y) < 0.9) { n.cand = true; n.px = _proj.x; n.py = _proj.y; n.wp = _cv.clone().addScaledVector(_cv.clone().normalize(), n.top * 0.7); } }
   }
   let best = null; for (const n of NPC) if (n.cand && (!best || n.dist < best.dist)) best = n;
-  if (best && (bubT++ % 8 === 0 || best !== lastBest)) { lastBest = best; const to = best.wp.clone().sub(camera.position), L2 = to.length(); _ray.set(camera.position, to.divideScalar(L2)); _ray.far = L2 - 0.9; occluded = _ray.intersectObjects(OCCL.filter((o) => o.visible), false).length > 0; }
+  if (best && (bubT++ % 8 === 0 || best !== lastBest)) { lastBest = best; const to = best.wp.clone().sub(camera.position), L2 = to.length(); _ray.set(camera.position, to.divideScalar(L2)); _ray.far = L2 - 0.9; occluded = _ray.intersectObjects([...OCCL.filter((o) => o.visible), ...car.children], false).length > 0; }
   for (const n of NPC) { const on = n === best && !occluded; if (on) { n.bub.style.left = ((n.px + 1) / 2 * innerWidth) + 'px'; n.bub.style.top = ((1 - n.py) / 2 * innerHeight) + 'px'; } n.bub.classList.toggle('on', on); }
 }
 let bubT = 0, lastBest = null, occluded = false; const _ray = new THREE.Raycaster();

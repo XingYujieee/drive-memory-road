@@ -33,16 +33,17 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40)));
 
 /* ════════════════════════════════ basics ════════════════════════════════ */
 const R = 120;                                    // the planet: 750 m around
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.3, 6000);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); post?.resize(); });
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (c) => new THREE.Color(c);
 let seed = 20261208; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -51,6 +52,12 @@ function n3(x, y, z) { const xi = Math.floor(x), yi = Math.floor(y), zi = Math.f
   const L = (a, b, t) => a + (b - a) * t, c = (i, j, k) => h3(xi + i, yi + j, zi + k);
   return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v), L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w); }
 const nd = (d, f, o = 0) => n3(d.x * f + o, d.y * f + o * 0.7, d.z * f - o * 0.3);
+/* the planet is cut into 42 cells (an icosahedron's vertices): everything static is merged per cell, so the far side,
+   whatever sits below the horizon and whatever is out of view is never drawn */
+const REGD = (() => { let g = new THREE.IcosahedronGeometry(1, 1); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g); const P = g.attributes.position, o = []; for (let i = 0; i < P.count; i++) o.push(V().fromBufferAttribute(P, i).normalize()); return o; })();
+const region = (d) => { let b = 0, bd = -2; for (let i = 0; i < REGD.length; i++) { const c = REGD[i].dot(d); if (c > bd) { bd = c; b = i; } } return b; };
+const CHUNKS = [];
+let post = null;
 const uTime = { value: 0 }, uSun = { value: V(0.55, 0.42, 0.72).normalize() };
 
 function frame(up) { let east = V(0, 1, 0).cross(up); if (east.lengthSq() < 1e-6) east = V(1, 0, 0); east.normalize(); return { up, east, north: up.clone().cross(east) }; }
@@ -173,11 +180,14 @@ const windy = (m, amp, from) => hook(m, 'wind' + amp + from, (sh) => { sh.unifor
     #ifdef USE_INSTANCING
     ip = instanceMatrix[3].xyz;
     #endif
+    #ifdef USE_BATCHING
+    ip = batchingMatrix[3].xyz;
+    #endif
     float k = max(0.0, position.y - ${from.toFixed(2)}) * ${amp.toFixed(3)};
     transformed.x += sin(uTime * 1.6 + ip.x * 0.37 + ip.z * 0.21) * k; transformed.z += cos(uTime * 1.3 + ip.y * 0.29) * k * 0.7; }`); });
 
 const BK = {};
-const bucket = (name, mat, shadow = true) => (BK[name] = { mat, list: [], shadow });
+const bucket = (name, mat, shadow = true) => (BK[name] = { mat, lists: [], shadow });
 const KEEP = new Set(['position', 'normal', 'uv', 'color']), _c = C('#fff'), _p = V(), _n = V();
 function prep(geo, M, color) {
   let g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -191,7 +201,8 @@ function prep(geo, M, color) {
   else { _c.set(color ?? '#ffffff'); for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; } }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
 }
-const add = (name, geo, M, color) => BK[name].list.push(prep(geo, M, color));
+const _bc = V(), add = (name, geo, M, color) => { const g = prep(geo, M, color); g.computeBoundingBox(); g.boundingBox.getCenter(_bc); (BK[name].lists[region(_bc.normalize())] ??= []).push(g); };
+function chunk(o, dir, far = Infinity, h) { if (h === undefined) { const P = o.geometry.attributes.position; let m = 0; for (let i = 0; i < P.count; i += 3) m = Math.max(m, Math.hypot(P.getX(i), P.getY(i), P.getZ(i))); h = Math.max(0, m - R); } CHUNKS.push({ o, dir, h, far, rad: 0.42 }); }
 const vc = { vertexColors: true };
 bucket('paint', toon(vc)); bucket('foliage', rimmed(toon(vc), '#fff6c8', 0.3));
 bucket('glow', nightGlow(new THREE.MeshBasicMaterial({ ...vc, toneMapped: false }), true), false);
@@ -246,7 +257,7 @@ function hipRoof(w, d, h, ov, curl, tile = 1.2) {
 }
 const colliders = [];
 const solidAt = (M, r) => { const p = V().setFromMatrixPosition(M).normalize(); colliders.push({ d: p, r: r / R }); };
-const spinners = [];
+const spinners = [], SMOKE = [];
 
 /* ════════════════════════════════ building kit ════════════════════════════════ */
 const FLOWERS = ['#ff7fa8', '#ffd54a', '#ffffff', '#ff6b5b', '#b48cff'];
@@ -294,7 +305,7 @@ function cottage(M, o = {}) {
   gableFill(M, w / 2, [[d / 2, top], [0, top + rh * (d / 2) / (d / 2 + ov) + 0.2]], 'plaster', o.wall ?? '#fff1dc');
   add('paint', G.cyl, mul(M, L(0, top + rh + 0.2, 0, 0, 0.2, w + ov * 2 + 0.1, 0.2, 0, Math.PI / 2)), o.ridge ?? '#a84f2c');
   for (const s of [1, -1]) windowAt(M, s * w / 2 + 0.01, top + rh * 0.35, 0, s * Math.PI / 2, trim, false);
-  add('brick', tbox(0.85, 2.2, 0.85, 0.8), mul(M, L(w * 0.27, top + rh * 0.55 + 0.6, -d * 0.18)), '#d08a78'); add('paint', G.rbox, mul(M, L(w * 0.27, top + rh * 0.55 + 1.75, -d * 0.18, 0, 1.05, 0.25, 1.05)), '#8f5a4c');
+  add('brick', tbox(0.85, 2.2, 0.85, 0.8), mul(M, L(w * 0.27, top + rh * 0.55 + 0.6, -d * 0.18)), '#d08a78'); SMOKE.push(V().setFromMatrixPosition(mul(M, L(w * 0.27, top + rh * 0.55 + 2.0, -d * 0.18)))); add('paint', G.rbox, mul(M, L(w * 0.27, top + rh * 0.55 + 1.75, -d * 0.18, 0, 1.05, 0.25, 1.05)), '#8f5a4c');
   doorAt(M, -w * 0.2, d / 2, o.door ?? '#a0623c');
   windowAt(M, w * 0.22, 1.85, d / 2, 0, trim); windowAt(M, 0, 1.85, -d / 2, Math.PI, trim);
   for (const s of [1, -1]) windowAt(M, s * w / 2, 1.85, 0, s * Math.PI / 2, trim);
@@ -470,10 +481,11 @@ function easel(M, i, sid) {
   add('planks', tbox(0.1, 2.5, 0.1, 0.2), mul(M, L(-0.6, 1.2, 0, 0, 1, 1, 1, 0, 0.12)), '#b98a5c'); add('planks', tbox(0.1, 2.5, 0.1, 0.2), mul(M, L(0.6, 1.2, 0, 0, 1, 1, 1, 0, -0.12)), '#b98a5c'); add('planks', tbox(0.1, 2.4, 0.1, 0.2), mul(M, L(0, 1.15, -0.5, 0, 1, 1, 1, -0.35)), '#b98a5c');
   add('paint', G.box, mul(M, L(0, 1.0, 0.1, 0, 1.6, 0.1, 0.3)), '#b98a5c'); add('paint', G.box, mul(M, L(0, 1.75, 0.08, 0, 1.75, 1.3, 0.1)), '#fff4dc');
   const g = new THREE.PlaneGeometry(1.5, 1.12), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / 3);
-  PAINT[sid].list.push(prep(g, mul(M, L(0, 1.75, 0.14)), '#ffffff')); solidAt(M, 0.9);
+  add('paint_' + sid, g, mul(M, L(0, 1.75, 0.14)), '#ffffff'); solidAt(M, 0.9);
 }
 
 /* ════════════════════════════════ ground, road, squares, water ════════════════════════════════ */
+let groundGeo = null;
 const BIOME = { ST01: C('#8fd46a'), ST02: C('#cfd07c'), ST03: C('#6fc25a'), ST04: C('#a6cf62'), ST07: C('#86cf74') };
 function groundColor(d, out) {
   let tw = 0; out.setRGB(0, 0, 0); for (const s of ST) { const w = Math.exp(-s.d.angleTo(d) * R / 40); out.r += BIOME[s.id].r * w; out.g += BIOME[s.id].g * w; out.b += BIOME[s.id].b * w; tw += w; } out.multiplyScalar(1 / tw);
@@ -486,8 +498,10 @@ function groundColor(d, out) {
 {
   const g0 = new THREE.IcosahedronGeometry(1, 72); g0.deleteAttribute('uv'); g0.deleteAttribute('normal'); const g = mergeVertices(g0), P = g.attributes.position, col = new Float32Array(P.count * 3), d = V(), c = C('#fff');
   for (let i = 0; i < P.count; i++) { d.fromBufferAttribute(P, i).normalize(); const h = groundH(d); P.setXYZ(i, d.x * (R + h), d.y * (R + h), d.z * (R + h)); groundColor(d, c); col.set([c.r, c.g, c.b], i * 3); }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, toon(vc)); m.receiveShadow = true; scene.add(m);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); groundGeo = g;
+  const idx = g.index.array, parts = REGD.map(() => []), c3 = V(), gm = toon(vc);
+  for (let t = 0; t < idx.length; t += 3) { c3.set(0, 0, 0); for (let k = 0; k < 3; k++) { c3.x += P.getX(idx[t + k]); c3.y += P.getY(idx[t + k]); c3.z += P.getZ(idx[t + k]); } parts[region(c3.normalize())].push(idx[t], idx[t + 1], idx[t + 2]); }
+  parts.forEach((ix, r) => { if (!ix.length) return; const gg = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) gg.setAttribute(k, g.attributes[k]); gg.setIndex(ix); gg.computeBoundingSphere(); const m = new THREE.Mesh(gg, gm); m.receiveShadow = true; scene.add(m); chunk(m, REGD[r], Infinity, 14); });
 }
 { // the road: a painted dirt track with grass tufts at its edges, and stones along both sides
   const pos = [], uv = [], idx = [], W = 3.4; let v = 0;
@@ -518,18 +532,18 @@ for (const s of ST) { // the squares: curved to the planet, cobbled (Beijing, Sh
   const wood = toon({ color: '#c58b5a' }), board = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.15, 0.12), [wood, wood, wood, wood, toon({ map: sign }), toon({ map: sign })]);
   board.matrixAutoUpdate = false; board.matrix.copy(mul(SM, L(0, 2.65, 0.12))); board.castShadow = true; scene.add(board); solidAt(SM, 1.6);
 }
-const waterMat = toon({ color: '#5fc8e8', transparent: true, opacity: 0.88 });
+const waterMat = toon({ vertexColors: true, transparent: true, opacity: 0.9 });
 waterMat.onBeforeCompile = (sh) => { sh.uniforms.uTime = uTime;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP2;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP2 = transformed;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP2; uniform float uTime;').replace('#include <opaque_fragment>', `{ vec3 q = vWP2 * 0.55; float r = sin(q.x + uTime * 1.1) * sin(q.z * 1.3 - uTime * 0.8) + sin(q.y * 1.7 + q.x * 0.6 + uTime * 0.6) * 0.6;
     outgoingLight += vec3(0.85, 0.95, 1.0) * smoothstep(1.05, 1.35, r) * 0.55; }\n#include <opaque_fragment>`); };
 { const parts = [], foam = [];
   for (const w of WATER) { const f = frame(w.d), mk = (r0, r1, y) => { const g = new THREE.RingGeometry(r0, r1, 40, 2), P = g.attributes.position;
-      for (let i = 0; i < P.count; i++) { const q = w.d.clone().addScaledVector(f.east, P.getX(i) / R).addScaledVector(f.north, P.getY(i) / R).normalize().multiplyScalar(R + w.level + y); P.setXYZ(i, q.x, q.y, q.z); } g.computeVertexNormals(); return prep(g, null, '#ffffff'); };
+      for (let i = 0; i < P.count; i++) { const q = w.d.clone().addScaledVector(f.east, P.getX(i) / R).addScaledVector(f.north, P.getY(i) / R).normalize().multiplyScalar(R + w.level + y); P.setXYZ(i, q.x, q.y, q.z); } g.computeVertexNormals(); return prep(g, null, (p, n, c) => c.set('#2f9ccf').lerp(C('#9be6f3'), sstep(0.2, 1.05, w.d.angleTo(V().copy(p).normalize()) * R / w.r))); };
     parts.push(mk(0.01, w.r + 1.2, -0.1)); foam.push(mk(w.r - 0.4, w.r + 0.6, -0.05));
     if (w.kind === 'pond') for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, rr = rnd() * (w.r - 2), d = w.d.clone().addScaledVector(f.east, Math.cos(a) * rr / R).addScaledVector(f.north, Math.sin(a) * rr / R).normalize();
       add('foliage', new THREE.CylinderGeometry(0.45, 0.45, 0.04, 12, 1, false, 0.3, 5.6), placeM(d, rnd() * 6, -0.05, 1, w.level), '#5fb04f'); if (i < 2) add('paint', G.sph1, placeM(d, 0, 0.1, 1, w.level).multiply(L(0.1, 0, 0.1, 0, 0.12)), '#ff9fc0'); } }
-  scene.add(new THREE.Mesh(mergeGeometries(parts), waterMat)); scene.add(new THREE.Mesh(mergeGeometries(foam), new THREE.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0.55, depthWrite: false })));
+  scene.add(new THREE.Mesh(mergeGeometries(parts), waterMat)); scene.add(new THREE.Mesh(mergeGeometries(foam), new THREE.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0.55, depthWrite: false, vertexColors: false })));
 }
 
 /* ════════════════════════════════ the stations ════════════════════════════════ */
@@ -609,8 +623,7 @@ const PROTO = {
 };
 const MIX = { ST01: { round: 4, apple: 2, pine: 2.5, bushW: 1, bushP: 1 }, ST02: { poplar: 5, pine: 1.5, bush: 1.5, bushY: 1 }, ST03: { deep: 3, bamboo: 3, cherry: 1, pine: 1, bushP: 1, bushW: 0.8 }, ST04: { ginkgo: 5, round: 2, pine: 1.5, bushY: 1 }, ST07: { round: 3, cherry: 3, ginkgo: 1, bushP: 1, bushW: 1 } };
 const DENS = { ST01: 1, ST02: 0.45, ST03: 1.15, ST04: 0.9, ST07: 0.85 };
-const oct = (d) => (d.x > 0 ? 1 : 0) + (d.y > 0 ? 2 : 0) + (d.z > 0 ? 4 : 0);   // instanced meshes per octant, so the far side and the shadow pass can cull them
-const inst = {}; const push = (type, v, d, M) => { const key = type + '|' + v + '|' + oct(d); (inst[key] ??= { type, v, list: [] }).list.push(M); };
+const inst = []; const push = (type, v, d, M) => inst.push({ type, v, d, M });
 const foliageMat = windy(rimmed(toon(vc), '#fff6c8', 0.3), 0.03, 2.2);
 const bigCol = colliders.slice();
 const freeFor = (d, roadM, padM, colM) => { const r = nearRoad(d); return (r.i < 0 || r.a > roadM / R) && ST.every((s) => s.d.angleTo(d) > PAD + padM / R) && !inWater(d, 2.5) && bigCol.every((c) => c.d.angleTo(d) > c.r + colM / R); };
@@ -623,8 +636,29 @@ for (let k = 0; k < 3800; k++) {
   const v = Math.floor(rnd() * PROTO[type].length), sc = 0.8 + rnd() * 0.55; push(type, v, d, placeM(d, rnd() * 6.28, -0.1, sc));
   if (!type.startsWith('bush')) colliders.push({ d, r: 0.55 * sc / R });
 }
-let treeCount = 0;
-for (const { type, v, list } of Object.values(inst)) { const im = new THREE.InstancedMesh(PROTO[type][v], foliageMat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; scene.add(im); treeCount += list.length; }
+const LOW = (() => { const tr = (h = 2.6) => prep(new THREE.CylinderGeometry(0.22, 0.4, h, 5), L(0, h / 2, 0), trunkCol), o = {};
+  const round = (pal) => mergeGeometries([tr(), prep(blob(1, 0.3, 2, 1.05, 0.9, 1.05), L(0, 4.0, 0, 0, 2.3), crownCol(pal, 2.0, 6.3))]);
+  o.round = round(PAL.green); o.deep = round(PAL.deep); o.apple = o.round; o.ginkgo = round(PAL.gold); o.cherry = round(PAL.pink);
+  o.pine = mergeGeometries([tr(2), prep(new THREE.ConeGeometry(2.2, 3.2, 7), L(0, 3.2, 0), crownCol(PAL.teal, 1.4, 6)), prep(new THREE.ConeGeometry(1.4, 2.4, 7), L(0, 5.0, 0), crownCol(PAL.teal, 1.4, 6))]);
+  o.poplar = mergeGeometries([tr(2.4), prep(blob(1, 0.25, 2, 1, 2.5, 1), L(0, 4.6, 0, 0, 1.3), crownCol(PAL.poplar, 1.8, 7.8))]);
+  o.bamboo = mergeGeometries([prep(new THREE.CylinderGeometry(0.5, 0.6, 6, 6), L(0, 3, 0), '#6fae4c'), prep(blob(1, 0.3, 4, 1.4, 0.7, 1.4), L(0, 6, 0, 0, 1.2), crownCol(PAL.green, 2, 8))]);
+  const bush = (fl) => mergeGeometries([prep(blob(1, 0.3, 3, 1.2, 0.85, 1.2), L(0, 0.55, 0, 0, 0.9), crownCol(PAL.green, 0, 1.4))]); o.bush = o.bushW = o.bushP = o.bushY = bush(); return o; })();
+let treeCount = inst.length; const TREES = [];
+const forest = (() => { let nv = 0; const ids = {}, low = {}; for (const t in PROTO) { PROTO[t].forEach((g) => (nv += g.attributes.position.count)); nv += LOW[t].attributes.position.count; }
+  const bm = new THREE.BatchedMesh(inst.length + 8, nv + 16, 0, foliageMat);
+  for (const t in PROTO) { ids[t] = PROTO[t].map((g) => bm.addGeometry(g)); low[t] = bm.addGeometry(LOW[t]); }
+  for (const { type, v, d, M } of inst) { const id = bm.addInstance(ids[type][v]); bm.setMatrixAt(id, M); TREES.push({ id, hi: ids[type][v], lo: low[type], d, p: V().setFromMatrixPosition(M), vis: true, lvl: 0 }); }
+  bm.castShadow = bm.receiveShadow = true; bm.perObjectFrustumCulled = true; scene.add(bm); return bm; })();
+/** trees: hide those under the horizon, simple crowns beyond 85 m (every few frames) */
+function treeLOD() { const cp = camera.position, Dc = cp.length(), cd = cp.clone().divideScalar(Dc), hz = Math.acos(Math.min(1, R / Dc)) + Math.acos(R / (R + 9)), near = view.orbit ? 0 : 85;
+  for (const t of TREES) { const vis = Math.acos(clamp(t.d.dot(cd), -1, 1)) < hz; if (vis !== t.vis) { forest.setVisibleAt(t.id, vis); t.vis = vis; } if (!vis) continue;
+    const lvl = t.p.distanceTo(cp) < near ? 0 : 1; if (lvl !== t.lvl) { forest.setGeometryIdAt(t.id, lvl ? t.lo : t.hi); t.lvl = lvl; } } }
+/* soft contact shade on the ground under trees, houses and rocks, baked into the ground colours */
+const aoGrid = new Map(); for (const c of colliders) { const k = gk(Math.floor(c.d.x / CELL), Math.floor(c.d.y / CELL), Math.floor(c.d.z / CELL)); (aoGrid.get(k) ?? aoGrid.set(k, []).get(k)).push(c); }
+function aoAt(d) { const cx = Math.floor(d.x / CELL), cy = Math.floor(d.y / CELL), cz = Math.floor(d.z / CELL); let k = 0;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let l = -1; l <= 1; l++) for (const c of aoGrid.get(gk(cx + i, cy + j, cz + l)) ?? []) { const a = c.d.angleTo(d) * R, r = c.r * R; if (a < r + 3.2) k += (1 - sstep(r * 0.4, r + 3.2, a)) * 0.3; }
+  return Math.min(0.42, k); }
+{ const P = groundGeo.attributes.position, Cl = groundGeo.attributes.color, d = V(); for (let i = 0; i < P.count; i++) { d.fromBufferAttribute(P, i).normalize(); const k = 1 - aoAt(d); if (k < 1) Cl.setXYZ(i, Cl.getX(i) * k, Cl.getY(i) * k, Cl.getZ(i) * (k * 0.9 + 0.1)); } Cl.needsUpdate = true; }
 { // rocks and mushrooms
   const rock = blob(1, 0.38, 5, 1, 0.65, 1), rm = []; for (let k = 0; k < 900 && rm.length < 260; k++) { const d = V(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(); if (!freeFor(d, 5, 5, 1.5)) continue; rm.push(placeM(d, rnd() * 6, -0.15, 0.3 + rnd() ** 2 * 1.1)); }
   const im = new THREE.InstancedMesh(rock, toon({ color: '#ffffff' }), rm.length); rm.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, C(pick(['#c9c3b8', '#b5aea2', '#d8d2c6']))); }); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; scene.add(im);
@@ -637,24 +671,24 @@ for (const { type, v, list } of Object.values(inst)) { const im = new THREE.Inst
   const hm = [], cols = []; for (let k = 0; k < 1500; k++) { const c0 = V(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(); if (!freeFor(c0, 5, 3, 1.2)) continue; const st = nearestST(c0); if (st.s.id === 'ST02' && rnd() < 0.6) continue;
     const col = pick(st.s.id === 'ST04' ? ['#ffd23f', '#ff9f43', '#ffffff'] : st.s.id === 'ST03' ? ['#ff8fb1', '#b59cff', '#ffffff', '#ff6b5b'] : ['#ffffff', '#ffd23f', '#ff8fb1', '#b59cff', '#ff6b5b', '#8fd3ff']);
     for (let i = 0; i < 7; i++) { const d = c0.clone().addScaledVector(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5), 2.4 / R).normalize(); hm.push(placeM(d, rnd() * 6, -0.05, 0.9 + rnd() * 0.6)); cols.push(col); } }
-  const hmat = toon(vc), smat = toon(vc), byOct = Array.from({ length: 8 }, () => []); hm.forEach((m, i) => byOct[oct(V().setFromMatrixPosition(m))].push(i));
-  for (const ids of byOct) { if (!ids.length) continue; const a = new THREE.InstancedMesh(head, hmat, ids.length), b = new THREE.InstancedMesh(stem, smat, ids.length);
-    ids.forEach((id, i) => { a.setMatrixAt(i, hm[id]); b.setMatrixAt(i, hm[id]); a.setColorAt(i, C(cols[id])); }); a.computeBoundingSphere(); b.computeBoundingSphere(); scene.add(a, b); }
+  const hmat = toon(vc), smat = toon(vc), byOct = REGD.map(() => []); hm.forEach((m, i) => byOct[region(V().setFromMatrixPosition(m).normalize())].push(i));
+  for (const [r, ids] of byOct.entries()) { if (!ids.length) continue; const a = new THREE.InstancedMesh(head, hmat, ids.length), b = new THREE.InstancedMesh(stem, smat, ids.length);
+    ids.forEach((id, i) => { a.setMatrixAt(i, hm[id]); b.setMatrixAt(i, hm[id]); a.setColorAt(i, C(cols[id])); }); a.computeBoundingSphere(); b.computeBoundingSphere(); scene.add(a, b); chunk(a, REGD[r], 95, 1); chunk(b, REGD[r], 95, 1); }
 }
 let grassCount = 0;
 { // grass: three-blade tufts everywhere, swaying, coloured from the ground beneath
   const pos = [], col = [], nrm = []; for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.3, w = 0.07, h = 0.45 + i * 0.1, lx = Math.cos(a) * 0.08, lz = Math.sin(a) * 0.08, px = -Math.sin(a) * w, pz = Math.cos(a) * w, tip = [lx * 2.5 + Math.cos(a) * 0.12, h, lz * 2.5 + Math.sin(a) * 0.12];
     pos.push(lx - px, 0, lz - pz, lx + px, 0, lz + pz, ...tip); col.push(0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 1.15, 1.15, 1.0); nrm.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  const groups = Array.from({ length: 8 }, () => ({ ms: [], cs: [] })), c = C('#fff'), gm = windy(toon({ vertexColors: true, side: THREE.DoubleSide }), 0.16, 0);
+  const groups = REGD.map(() => ({ ms: [], cs: [] })), c = C('#fff'), gm = windy(toon({ vertexColors: true, side: THREE.DoubleSide }), 0.16, 0);
   for (let k = 0; k < 52000; k++) { const d = V(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(), st = nearestST(d); if (st.s.id === 'ST02' && rnd() < 0.7) continue;
     const r = nearRoad(d); if ((r.i >= 0 && r.a < 3.6 / R) || ST.some((s) => s.d.angleTo(d) < PAD + 0.3 / R) || inWater(d, 0.5) || bigCol.some((q) => q.d.angleTo(d) < q.r * 0.9)) continue;
-    const G2 = groups[oct(d)]; G2.ms.push(placeM(d, rnd() * 6.28, -0.03, 0.8 + rnd() * 0.8)); groundColor(d, c); G2.cs.push(c.clone().offsetHSL(0, 0.05, 0.04)); }
-  for (const { ms, cs } of groups) { if (!ms.length) continue; const im = new THREE.InstancedMesh(g, gm, ms.length); ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); }); im.computeBoundingSphere(); im.receiveShadow = true; scene.add(im); grassCount += ms.length; }
+    const G2 = groups[region(d)]; G2.ms.push(placeM(d, rnd() * 6.28, -0.03, 0.8 + rnd() * 0.8)); groundColor(d, c); G2.cs.push(c.clone().offsetHSL(0, 0.05, 0.04).multiplyScalar(1 - aoAt(d) * 0.8)); }
+  for (const [r, { ms, cs }] of groups.entries()) { if (!ms.length) continue; const im = new THREE.InstancedMesh(g, gm, ms.length); ms.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cs[i]); }); im.computeBoundingSphere(); im.receiveShadow = true; scene.add(im); chunk(im, REGD[r], 70, 1); grassCount += ms.length; }
 }
 
 /* ════════════════════════════════ merge the buckets ════════════════════════════════ */
-for (const b of Object.values(BK)) { if (!b.list.length) continue; const m = new THREE.Mesh(mergeGeometries(b.list), b.mat); m.castShadow = b.shadow; m.receiveShadow = true; scene.add(m); b.list = null; }
+for (const b of Object.values(BK)) b.lists.forEach((list, r) => { if (!list?.length) return; const m = new THREE.Mesh(mergeGeometries(list), b.mat); m.castShadow = b.shadow; m.receiveShadow = true; scene.add(m); chunk(m, REGD[r]); });
 
 /* ════════════════════════════════ sky, clouds, light ════════════════════════════════ */
 const sun = new THREE.DirectionalLight('#fff1d6', 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -823,6 +857,70 @@ function npcUpdate(dt, t) {
   }
 }
 
+/* ════════════════════════════════ small life: chimney smoke, butterflies, birds ════════════════════════════════ */
+const smoke = (() => { const n = SMOKE.length * 7, im = new THREE.InstancedMesh(blob(1, 0.25, 11), toon({ color: '#f6f2ec', transparent: true, opacity: 0.85 }), n); im.frustumCulled = false; scene.add(im); return { im, n }; })();
+const butter = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.1, -0.32, 0.05, 0.02, -0.26, 0, 0.22, 0, 0, -0.1, 0.32, 0.05, 0.02, 0.26, 0, 0.22], 3)); g.computeVertexNormals();
+  const n = 16, im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), n); im.frustumCulled = false; scene.add(im);
+  const cols = ['#ffd23f', '#ff8fb1', '#ffffff', '#8fd3ff', '#ff9f43', '#b59cff']; for (let i = 0; i < n; i++) im.setColorAt(i, C(cols[i % cols.length]));
+  return { im, n, a: Array.from({ length: n }, () => ({ e: 0, f: 0, ph: rnd() * 6, k: 0.6 + rnd() * 0.6, set: false })) }; })();
+const birds = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, -1, 0.25, -0.1, 0, 0, -0.2, 0, 0, 0.3, 1, 0.25, -0.1, 0, 0, -0.2], 3)); g.computeVertexNormals();
+  const n = 7, im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#4a4f62', side: THREE.DoubleSide }), n); im.frustumCulled = false; scene.add(im); return { im, n }; })();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V(), _x = V();
+function lifeUpdate(dt, t, fr, dayK) {
+  for (let i = 0; i < smoke.n; i++) { const base = SMOKE[Math.floor(i / 7)], u = (t * 0.22 + (i % 7) / 7) % 1, up = _x.copy(base).normalize();
+    _s.copy(base).addScaledVector(up, u * 6).addScaledVector(frame(up).east, Math.sin(u * 5 + i) * 0.5 + u * 1.5); const sc = (0.3 + u * 0.9) * (u > 0.75 ? (1 - u) * 4 : 1);
+    smoke.im.setMatrixAt(i, _m.compose(_s, _q.identity(), V(sc, sc, sc))); }
+  smoke.im.instanceMatrix.needsUpdate = true;
+  butter.im.visible = dayK > 0.4 && !view.orbit; if (butter.im.visible) butter.a.forEach((b, i) => {
+    if (!b.set || b.o.distanceTo(car.position) > 34) { b.o = car.position.clone().normalize().multiplyScalar(R); b.o = off2(b.o.normalize(), fr, (rnd() - 0.5) * 40, 8 + rnd() * 26); b.o = b.o.multiplyScalar(R + groundH(b.o) + 0.6); b.set = true; }
+    const up = _x.copy(b.o).normalize(), f = frame(up), tt = t * b.k + b.ph; _s.copy(b.o).addScaledVector(f.east, Math.sin(tt) * 2.2).addScaledVector(f.north, Math.sin(tt * 0.7) * 2.2).addScaledVector(up, 0.4 + Math.abs(Math.sin(tt * 2.3)) * 1.2);
+    _q.setFromRotationMatrix(_m.makeBasis(f.east, up, f.north)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), tt)); const fl = 0.25 + Math.abs(Math.sin(t * 18 + i)) * 0.75;
+    butter.im.setMatrixAt(i, _m.compose(_s, _q, V(fl, 1, 1))); });
+  butter.im.instanceMatrix.needsUpdate = true;
+  birds.im.visible = dayK > 0.3 && !view.orbit; if (birds.im.visible) for (let i = 0; i < birds.n; i++) { const a = t * 0.18 + (i < 4 ? i * 0.06 : 2 + i * 0.05), rr = 30 + (i % 3) * 2, h = 26 + (i % 4) * 1.2;
+    const c = car.position.clone().normalize(), f = frame(c); _s.copy(c).multiplyScalar(R + h).addScaledVector(f.east, Math.cos(a) * rr).addScaledVector(f.north, Math.sin(a) * rr);
+    const fw = f.east.clone().multiplyScalar(-Math.sin(a)).addScaledVector(f.north, Math.cos(a)); _q.setFromRotationMatrix(_m.makeBasis(fw.clone().cross(c), c, fw.clone().negate())); const fl = 0.7 + Math.sin(t * 9 + i) * 0.3;
+    birds.im.setMatrixAt(i, _m.compose(_s, _q, V(1.3, 1.3 * fl, 1.3))); }
+  birds.im.instanceMatrix.needsUpdate = true;
+}
+
+/* ════════════════════════════════ the picture: a light post pass ════════════════════════════════
+   scene → half-float target (4× MSAA) at an adaptive resolution → a quarter-size blurred copy → composite: a gentle
+   tilt-shift at the top and bottom (the miniature look), bloom from the lamps and windows at night, vignette, tone mapping */
+post = (() => {
+  const main = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }), a = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), b = a.clone();
+  const qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
+  const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', sm = (u, fs, tm = false) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: tm });
+  const down = sm({ t: { value: null }, px: { value: new THREE.Vector2() } }, 'uniform sampler2D t; uniform vec2 px; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv + px * vec2(-1.0, -1.0)).rgb + texture2D(t, vUv + px * vec2(1.0, -1.0)).rgb + texture2D(t, vUv + px * vec2(-1.0, 1.0)).rgb + texture2D(t, vUv + px).rgb; gl_FragColor = vec4(min(c * 0.25, vec3(8.0)), 1.0); }');
+  const blur = sm({ t: { value: null }, dir: { value: new THREE.Vector2() } }, `uniform sampler2D t; uniform vec2 dir; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227;
+    c += (texture2D(t, vUv + dir * 1.38).rgb + texture2D(t, vUv - dir * 1.38).rgb) * 0.316; c += (texture2D(t, vUv + dir * 3.23).rgb + texture2D(t, vUv - dir * 3.23).rgb) * 0.070; gl_FragColor = vec4(c, 1.0); }`);
+  const comp = sm({ tS: { value: null }, tB: { value: null }, bloom: { value: 0.3 }, tilt: { value: 0.75 } }, `uniform sampler2D tS, tB; uniform float bloom, tilt; varying vec2 vUv;
+    void main(){ vec3 s = texture2D(tS, vUv).rgb, b = texture2D(tB, vUv).rgb;
+      vec3 c = mix(s, b, smoothstep(0.2, 0.5, abs(vUv.y - 0.5)) * tilt);
+      c += b * smoothstep(0.8, 1.8, dot(b, vec3(0.2126, 0.7152, 0.0722))) * bloom;
+      vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.5;
+      c = mix(c, c * vec3(1.03, 1.0, 0.96), 0.6);
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`, true);
+  const api = { q: Math.min(1, 1.35 / renderer.getPixelRatio()), qMax: Math.min(1, 1.6 / renderer.getPixelRatio()),
+    resize() { const s = renderer.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, Math.round(s.x * api.q)), h = Math.max(2, Math.round(s.y * api.q)); main.setSize(w, h); a.setSize(Math.ceil(w / 4), Math.ceil(h / 4)); b.setSize(Math.ceil(w / 4), Math.ceil(h / 4)); },
+    render(bloomK) { renderer.setRenderTarget(main); renderer.render(scene, camera);
+      quad.material = down; down.uniforms.t.value = main.texture; down.uniforms.px.value.set(1.5 / main.width, 1.5 / main.height); renderer.setRenderTarget(a); renderer.render(qs, qc);
+      quad.material = blur; blur.uniforms.t.value = a.texture; blur.uniforms.dir.value.set(1 / a.width, 0); renderer.setRenderTarget(b); renderer.render(qs, qc);
+      blur.uniforms.t.value = b.texture; blur.uniforms.dir.value.set(0, 1 / a.height); renderer.setRenderTarget(a); renderer.render(qs, qc);
+      quad.material = comp; comp.uniforms.tS.value = main.texture; comp.uniforms.tB.value = a.texture; comp.uniforms.bloom.value = bloomK; comp.uniforms.tilt.value = view.orbit ? 0.35 : 0.75;
+      renderer.setRenderTarget(null); renderer.render(qs, qc); } };
+  api.resize(); return api;
+})();
+/** horizon / distance culling of the merged cells, grass and flowers */
+function cull() { const cp = camera.position, Dc = cp.length(), cd = cp.clone().divideScalar(Dc), hz = Math.acos(Math.min(1, R / Dc));
+  for (const c of CHUNKS) { const a = Math.acos(clamp(c.dir.dot(cd), -1, 1)) - c.rad; let vis = a < hz + Math.acos(R / (R + c.h + 2)); if (vis && c.far < Infinity) vis = !view.orbit && a * R < c.far; c.o.visible = vis; } }
+// a soft round shade under the car, day or night
+{ const t = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.42)'); r.addColorStop(0.6, 'rgba(0,0,0,.18)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, false);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.0), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.06; car.add(m); }
+
 /* ════════════════════════════════ driving ════════════════════════════════ */
 const drive = { d: ST[0].d.clone(), f: V(), v: 0, auto: false };
 { const i = nearRoadAll(soff(ST[0], 0, -24)); drive.d.copy(road[i]); drive.f.copy(road[(i + 4) % RN]).sub(road[i]).normalize(); }
@@ -842,8 +940,11 @@ window.__planet = { drive, view, scene, camera, renderer, ST, look, shot(i, e, n
 const fr0 = (d, f) => { const up = d.clone().normalize(), ff = f.clone().addScaledVector(up, -f.dot(up)).normalize(); return { up, f: ff, r: ff.clone().cross(up) }; };
 const off2 = (d, fr, right, fwd) => d.clone().addScaledVector(fr.r, right / R).addScaledVector(fr.f, fwd / R).normalize();
 
+let qT = 0, qN = 0, qSum = 0, lodN = 0;
 function tick(now) {
-  requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden) return; uTime.value += dt;
+  requestAnimationFrame(tick); if (document.hidden || now - last < 1000 / 62) return;   // at most 60 frames a second, nothing while hidden
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; uTime.value += dt; renderer.info.reset();
+  qSum += raw; qN++; qT += raw; if (qT > 2) { const avg = qSum / qN; if (avg > 1 / 45 && post.q > 0.5) { post.q = Math.max(0.5, post.q - 0.1); post.resize(); } else if (avg < 1 / 57 && post.q < post.qMax) { post.q = Math.min(post.qMax, post.q + 0.05); post.resize(); } qT = qSum = qN = 0; }
   let gas = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), steer = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0);
   const up = drive.d;
   if (drive.auto && !gas && !steer) { const r = nearRoad(up), i = r.i >= 0 ? r.i : nearRoadAll(up), tgt = road[(i + 14) % RN].clone().sub(up), want = tgt.addScaledVector(up, -tgt.dot(up)).normalize();
@@ -885,9 +986,10 @@ function tick(now) {
   for (const s of spinners) s.o.rotation[s.axis] += s.k * dt;
   const st = ST.find((s) => s.d.angleTo(drive.d) < PAD + 8 / R);
   if (st !== here) { here = st; if (st) { arrive.querySelector('.en').textContent = st.en; arrive.querySelector('.zh').textContent = st.zh; } arrive.classList.toggle('on', !!st); }
-  frames++; fpsT += dt; if (fpsT > 0.5) { stat.textContent = `${Math.round(frames / fpsT)} fps · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · ${renderer.info.render.calls} calls · ${treeCount} trees · ${grassCount} tufts`; frames = 0; fpsT = 0; }
-  npcUpdate(dt, uTime.value);
-  renderer.render(scene, camera);
+  frames++; fpsT += dt; if (fpsT > 0.5) { stat.textContent = `${Math.round(frames / fpsT)} fps · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · ${renderer.info.render.calls} calls · 画质 ${(post.q * renderer.getPixelRatio()).toFixed(2)}× · ${treeCount} trees · ${grassCount} tufts`; frames = 0; fpsT = 0; }
+  npcUpdate(dt, uTime.value); lifeUpdate(dt, uTime.value, fr, dayK);
+  cull(); if (lodN++ % 6 === 0 || first) treeLOD();
+  post.render(0.25 + (1 - dayK) * 0.9);
 }
 document.getElementById('loading').remove(); requestAnimationFrame(tick);
 </script>

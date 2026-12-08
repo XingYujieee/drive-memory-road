@@ -550,6 +550,7 @@ function groundColor(d, out) {
   const st = nearestST(d); if (st.s.id === 'ST02') { const k = 1 - sstep(25, 70, st.m); out.lerp(C('#ecd59e'), k * sstep(0.35, 0.6, nd(d, 9, 4))); }
   const r = nearRoad(d); if (r.i >= 0) out.lerp(C('#c8dc8a'), (1 - sstep(3.5 / R, 7 / R, r.a)) * 0.6);
   for (const d2 of DIRT) { const a = d2.d.angleTo(d) * R; if (a < d2.r + 1.5) out.lerp(C('#cfae7c'), (1 - sstep(d2.r * 0.5, d2.r + 1.5, a)) * 0.85); }
+  for (const w of WATER) if (w.kind === 'lake') { const f = frame(w.d), x = d.dot(f.east), y = d.dot(f.north), ang = Math.atan2(y, x), a = wdist(w, d) / (1 + 0.16 * Math.sin(ang * 3 + 1) + 0.1 * Math.sin(ang * 7)), k = 1 - sstep(w.r + 2.6, w.r + 4.6, a); if (k > 0) out.lerp(C('#f7f4ec'), k * (0.85 + 0.15 * nd(d, 30, 2))); }
   for (const w of WATER) { const a = wdist(w, d); if (a < w.r + 3) out.lerp(C(w.kind === 'lake' ? '#f4f1e8' : '#e8d6a0'), 1 - sstep(w.r + 1, w.r + 3, a)); }
   return out;
 }
@@ -605,9 +606,9 @@ waterMat.onBeforeCompile = (sh) => { sh.uniforms.uTime = uTime;
     const f = frame(w.d), mk = (r0, r1, y) => { const g = new THREE.RingGeometry(r0, r1, 40, 2), P = g.attributes.position;
       for (let i = 0; i < P.count; i++) { const q = w.d.clone().addScaledVector(f.east, P.getX(i) / R).addScaledVector(f.north, P.getY(i) / R).normalize().multiplyScalar(R + w.level + y); P.setXYZ(i, q.x, q.y, q.z); } g.computeVertexNormals(); return prep(g, null, (p, n, c) => c.set('#2f9ccf').lerp(C('#9be6f3'), sstep(0.2, 1.05, w.d.angleTo(V().copy(p).normalize()) * R / w.r))); };
     parts.push(mk(0.01, w.r + 1.2, -0.1)); foam.push(mk(w.r - 0.4, w.r + 0.6, -0.05));
-    if (w.kind === 'lake') { const g = new THREE.RingGeometry(w.r - 0.2, w.r + 3.6, 160, 12), P = g.attributes.position, v = V(); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), a = Math.atan2(y, x), rr = Math.hypot(x, y), k = rr > w.r + 1 ? 1 + 0.16 * Math.sin(a * 3 + 1) + 0.1 * Math.sin(a * 7) : 1;
-        v.copy(w.d).addScaledVector(f.east, Math.cos(a) * rr * k / R).addScaledVector(f.north, Math.sin(a) * rr * k / R).normalize(); v.multiplyScalar(R + Math.max(groundH(v) + 0.03, w.level + 0.04)); P.setXYZ(i, v.x, v.y, v.z); }
-      g.computeVertexNormals(); add('salt', g, null, (p, n, c) => { const a = w.d.angleTo(V().copy(p).normalize()) * R; c.set('#bfe4ea').lerp(C('#f6f3ea'), sstep(w.r - 0.1, w.r + 0.9, a)).lerp(C('#e8d9b6'), sstep(w.r + 2.2, w.r + 4.4, a)); }); }
+    if (w.kind === 'lake') { const g = new THREE.RingGeometry(w.r - 0.3, w.r + 0.9, 160, 3), P = g.attributes.position, v = V(); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), a = Math.atan2(y, x), rr = Math.hypot(x, y), k = rr > w.r + 1 ? 1 + 0.16 * Math.sin(a * 3 + 1) + 0.1 * Math.sin(a * 7) : 1;
+        v.copy(w.d).addScaledVector(f.east, Math.cos(a) * rr * k / R).addScaledVector(f.north, Math.sin(a) * rr * k / R).normalize(); v.multiplyScalar(R + w.level + 0.04); P.setXYZ(i, v.x, v.y, v.z); }
+      g.computeVertexNormals(); add('salt', g, null, (p, n, c) => { const a = w.d.angleTo(V().copy(p).normalize()) * R; c.set('#bfe4ea').lerp(C('#f6f3ea'), sstep(w.r - 0.2, w.r + 0.7, a)); }); }
     if (w.kind === 'pond') for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, rr = rnd() * (w.r - 2), d = w.d.clone().addScaledVector(f.east, Math.cos(a) * rr / R).addScaledVector(f.north, Math.sin(a) * rr / R).normalize();
       add('foliage', new THREE.CylinderGeometry(0.45, 0.45, 0.04, 12, 1, false, 0.3, 5.6), placeM(d, rnd() * 6, -0.05, 1, w.level), '#5fb04f'); if (i < 2) add('paint', G.sph1, placeM(d, 0, 0.1, 1, w.level).multiply(L(0.1, 0, 0.1, 0, 0.12)), '#ff9fc0'); } }
   scene.add(new THREE.Mesh(mergeGeometries(parts), waterMat)); scene.add(new THREE.Mesh(mergeGeometries(foam), new THREE.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })));
@@ -943,6 +944,7 @@ function npcUpdate(dt, t) {
   }
   let best = null; for (const n of NPC) if (n.cand && (!best || n.dist < best.dist)) best = n;
   if (best && (bubT++ % 8 === 0 || best !== lastBest)) { lastBest = best; const to = best.wp.clone().sub(camera.position), L2 = to.length(); _ray.set(camera.position, to.divideScalar(L2)); _ray.far = L2 - 0.9; occluded = _ray.intersectObjects([...OCCL.filter((o) => o.visible), ...car.children], false).length > 0; }
+  if (albumEl.classList.contains('on')) best = null;
   if (best && !occluded) { const st = nearestST(best.wp); if (st.m < 45) MET[st.s.id] = best; }
   for (const n of NPC) { const on = n === best && !occluded; if (on) { n.bub.style.left = ((n.px + 1) / 2 * innerWidth) + 'px'; n.bub.style.top = ((1 - n.py) / 2 * innerHeight) + 'px'; } n.bub.classList.toggle('on', on); }
 }
@@ -1014,7 +1016,9 @@ function cull() { const cp = camera.position, Dc = cp.length(), cd = cp.clone().
 
 /* ════════════════════════════════ driving ════════════════════════════════ */
 const drive = { d: ST[0].d.clone(), f: V(), v: 0, auto: false }, park = { k: -1, t: 0, done: -1 }, stuck = { t: 0, rev: 0 };
-const VIEW = { ST01: [10.5, 12], ST02: [-16, -18], ST03: [-36, 2], ST04: [-27, 0], ST07: [14, 8] }, STOP = ST.map((s) => ({ i: nearRoadAll(s.d), look: soff(s, ...VIEW[s.id]) }));
+const VIEW = { ST01: [10, 12, 0.9, 10, 12], ST02: [-17, 2, 5.5, -17, 2], ST03: [-30, 0, 2.5, -14, -2], ST04: [-22, 3, 3.2, -16, 3], ST07: [20, 8, 1.8, 12, 8] };   // look at e,n,height · park nearest e2,n2
+const STOP = ST.map((s) => { const [e, n, h, e2, n2] = VIEW[s.id], d = soff(s, e, n), near = nearRoadAll(soff(s, e2, n2)); return { i: road[near].angleTo(s.d) < PAD + 10 / R ? near : nearRoadAll(s.d), look: d, lookP: d.clone().multiplyScalar(R + groundH(d) + h) }; });
+let pk = 0, pkLast = 0;
 { const i = nearRoadAll(soff(ST[0], 0, -24)); drive.d.copy(road[i]); drive.f.copy(road[(i + 4) % RN]).sub(road[i]).normalize(); }
 const keys = {}; addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === 'v') toggleOrbit(); }); addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 const look = { yaw: 0, drag: false, lx: 0, ly: 0, idle: 0, oy: 0.5, ox: 0.3 };
@@ -1086,7 +1090,7 @@ const cardCount = () => { cardsEl.textContent = `📮 ${got.length} / ${ST.lengt
 function postcard(s) { cardShown.add(s.id); const fresh = !got.includes(s.id); if (fresh) got.push(s.id); QUOTES[s.id] = quoteFor(s) ?? QUOTES[s.id]; try { localStorage.setItem('drive.cards', JSON.stringify(got)); localStorage.setItem('drive.quotes', JSON.stringify(QUOTES)); } catch (e) { /* private mode */ }
   cardEl.innerHTML = `<img src="${cardImg(s)}"><div class="t">${s.zh}</div><div class="s">${fresh ? `收到一张明信片 · ${got.length} / ${ST.length}` : '又来了一次'}</div>`; cardEl.classList.add('on'); cardCount(); clearTimeout(postcard.t); postcard.t = setTimeout(() => cardEl.classList.remove('on'), 4200); }
 cardEl.onclick = () => cardEl.classList.remove('on');
-cardsEl.onclick = () => { albumEl.querySelector('.box').innerHTML = `<button class="x" aria-label="关闭">✕</button><div class="hd">明信片 · ${got.length} / ${ST.length}<small>点卡片翻到背面</small></div>` + ST.map((s) => { const q = QUOTES[s.id];
+cardsEl.onclick = () => { albumEl.querySelector('.box').innerHTML = `<button class="x" aria-label="关闭">✕</button><div class="hd">明信片 · ${got.length} / ${ST.length}<small>点卡片翻到背面</small></div>` + ST.map((s) => { const q = QUOTES[s.id] ?? quoteFor(s);
     return got.includes(s.id) ? `<div class="c" data-id="${s.id}"><div class="fr"><img src="${cardImg(s)}"><div class="bk"><div>${q ? `「${q.say}」<span>—— ${q.name}</span>` : '这一站很安静。'}</div><em>${s.zh}</em></div></div>${s.name}</div>` : `<div class="c"><div class="q">?</div>${s.name}</div>`; }).join(''); albumEl.classList.add('on'); };
 albumEl.onclick = (e) => { const c = e.target.closest('.c[data-id]'); if (c) { c.classList.toggle('flip'); return; } if (e.target === albumEl || e.target.closest('.x')) albumEl.classList.remove('on'); };
 const camPos = V(), camUp = V(0, 1, 0), camLook = V(); let first = true, last = performance.now(), fpsT = 0, frames = 0, puffT = 0;
@@ -1131,7 +1135,13 @@ function tick(now) {
   if (view.orbit) { want = V(Math.cos(look.oy) * Math.sin(look.ox), Math.sin(look.oy), Math.cos(look.oy) * Math.cos(look.ox)).multiplyScalar(R * 3.0 / Math.min(1, camera.aspect * 1.15)); wantLook = V(); wantUp = V(0, 1, 0); }
   else { const back = fr.f.clone().applyAxisAngle(fr.up, Math.PI + look.yaw), dd = 13.5 + Math.abs(drive.v) * 0.2;
     want = car.position.clone().addScaledVector(back, dd).addScaledVector(fr.up, 7.2); const gh = R + groundH(want.clone().normalize()) + 2.2; if (want.length() < gh) want.setLength(gh);
-    wantLook = car.position.clone().addScaledVector(fr.f, 7).addScaledVector(fr.up, 1.6); wantUp = fr.up; }
+    wantLook = car.position.clone().addScaledVector(back, -7).addScaledVector(fr.up, 1.6); wantUp = fr.up;
+    if (park.k >= 0) pkLast = park.k; pk += ((park.k >= 0 && park.t > 0.5 ? 1 : 0) - pk) * Math.min(1, dt * 1.1);
+    if (pk > 0.001) { const T = STOP[pkLast].lookP, M = car.position.clone().lerp(T, 0.44), dv = T.clone().sub(car.position); dv.addScaledVector(fr.up, -dv.dot(fr.up)); const Ld = dv.length(); dv.normalize();
+      const side = dv.clone().cross(fr.up); if (side.dot(ST[pkLast].d.clone().multiplyScalar(R).sub(M)) < 0) side.negate(); const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), portrait = camera.aspect < 0.9, dist = portrait ? 9 + Ld * 0.2 : clamp((Ld * 0.5 + 4.5) / Math.tan(hf), 8, 60);
+      const camP = portrait ? car.position.clone().addScaledVector(dv, -dist).addScaledVector(side, 2.5).addScaledVector(fr.up, 4.5 + Ld * 0.22) : M.clone().addScaledVector(side, dist).addScaledVector(fr.up, 2.5 + dist * 0.16), gh2 = R + groundH(camP.clone().normalize()) + 2.2; if (camP.length() < gh2) camP.setLength(gh2);
+      if (portrait) M.lerp(T, 0.25);
+      want.lerp(camP, pk); wantLook.lerp(M.addScaledVector(fr.up, 0.6), pk); } }
   if (first) { camPos.copy(want); camLook.copy(wantLook); camUp.copy(wantUp); first = false; }
   const k = 1 - Math.exp(-(view.orbit ? 3 : 4.5) * dt); camPos.lerp(want, k); camLook.lerp(wantLook, 1 - Math.exp(-8 * dt)); camUp.lerp(wantUp, k).normalize();
   camera.position.copy(camPos); camera.up.copy(camUp); camera.lookAt(camLook); sky.position.copy(camera.position);

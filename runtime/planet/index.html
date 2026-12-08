@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drive · 小星球灰模</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1226; font-family: ui-rounded, "SF Pro Rounded", "PingFang SC", system-ui, sans-serif; }
+  canvas { display: block; }
+  .chip { position: fixed; background: #fff8e7; color: #6b5435; border-radius: 999px; box-shadow: 0 3px 0 rgba(120, 90, 50, .25); padding: 8px 18px; font-weight: 700; }
+  #title { top: 16px; left: 16px; font-size: 15px; } #title small { font-weight: 500; opacity: .7; margin-left: 6px; }
+  #keys { top: 62px; left: 16px; font-size: 12px; font-weight: 600; padding: 6px 14px; }
+  #arrive { top: 18px; left: 50%; transform: translate(-50%, -20px); opacity: 0; transition: .5s; text-align: center; padding: 10px 26px; }
+  #arrive.on { opacity: 1; transform: translate(-50%, 0); } #arrive .en { font-size: 12px; letter-spacing: 2px; opacity: .65; } #arrive .zh { font-size: 20px; }
+  #panel { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 6px; background: #fff8e7; border-radius: 999px; padding: 6px 8px; box-shadow: 0 3px 0 rgba(120, 90, 50, .25); }
+  #panel button { border: 0; background: #f1e4c6; color: #6b5435; font: inherit; font-weight: 700; font-size: 13px; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  #panel button.on { background: #7fc6a4; color: #fff; }
+  #stat { position: fixed; left: 16px; bottom: 14px; color: #fff; font: 600 12px ui-monospace, monospace; opacity: .7; }
+  #loading { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+</style>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="title" class="chip">Drive · 小星球灰模<small>只验证结构，不是最终画面</small></div>
+<div id="keys" class="chip">W/S 油门刹车 · A/D 转向 · 拖动转视角 · V 俯瞰整颗星球</div>
+<div id="arrive" class="chip"><div class="en"></div><div class="zh"></div></div>
+<div id="loading" class="chip">正在搭星球…</div>
+<div id="panel"><button id="auto">自动驾驶</button><button id="sun">太阳转动</button><button id="orbit">俯瞰</button></div>
+<div id="stat"></div>
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ── the planet: one small world. R = 120 m → 750 m around; the stations sit ~150 m apart (≈ 11 s at cruising speed) ── */
+const R = 120;
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NeutralToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.3, 5000);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const ramp = (() => { const t = new THREE.DataTexture(new Uint8Array([90, 150, 205, 240, 255]), 5, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: ramp, ...o });
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// 3D value noise on the unit sphere
+const h3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+function n3(x, y, z) { const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const L = (a, b, t) => a + (b - a) * t, c = (i, j, k) => h3(xi + i, yi + j, zi + k);
+  return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v), L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w); }
+
+/* tangent frame at a point of the sphere: up = the normal; heading 0 = towards the north pole */
+function frame(up) { let east = V(0, 1, 0).cross(up); if (east.lengthSq() < 1e-6) east = V(1, 0, 0); east.normalize(); const north = up.clone().cross(east); return { up, east, north }; }
+const dirLL = (lat, lon) => { const a = THREE.MathUtils.degToRad(lat), b = THREE.MathUtils.degToRad(lon); return V(Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)); };
+/** matrix placing an object at unit direction d, rotated by heading (radians) about the local up, lifted dy, scaled */
+function placeM(d, heading = 0, dy = 0, s = 1) {
+  const { up, east, north } = frame(d.clone().normalize()), f = north.clone().multiplyScalar(Math.cos(heading)).addScaledVector(east, Math.sin(heading)), r = f.clone().cross(up);
+  const m = new THREE.Matrix4().makeBasis(r, up, f.clone().negate()).multiply(new THREE.Matrix4().makeScale(s, s, s));
+  m.setPosition(up.clone().multiplyScalar(R + groundH(up) + dy)); return m;
+}
+/** a point offset from d by (east, north) metres along the surface */
+const offset = (d, e, n) => { const f = frame(d.clone().normalize()); return d.clone().addScaledVector(f.east, e / R).addScaledVector(f.north, n / R).normalize(); };
+
+/* ── the stations of planet 1 (China trip + the start); Egypt is the next planet, seen in the sky ── */
+const ST = [
+  { id: 'ST01', d: dirLL(8, 0), en: 'ON THE ROAD', zh: '在路上 · 牧场出发', col: '#d65a4a' },
+  { id: 'ST02', d: dirLL(30, 72), en: 'QINGHAI · GANSU', zh: '青甘 · 沙丘与湖', col: '#d9a35b' },
+  { id: 'ST03', d: dirLL(-12, 140), en: 'YUNNAN', zh: '云南 · 梯田与古城', col: '#4f9a6a' },
+  { id: 'ST04', d: dirLL(22, 212), en: 'BEIJING', zh: '北京 · 红墙与银杏', col: '#c8473b' },
+  { id: 'ST07', d: dirLL(-18, 288), en: 'SHANGHAI', zh: '上海 · 外滩', col: '#5b7fb8' },
+];
+const PAD = 16 / R;     // a station's square: 16 m radius (angle on the unit sphere)
+
+/* the road: a loop through the stations, gently meandering, as unit directions */
+const N = 900, road = [];
+for (let i = 0; i < ST.length; i++) {
+  const a = ST[i].d, b = ST[(i + 1) % ST.length].d, ang = a.angleTo(b), axis = a.clone().cross(b).normalize(), n = Math.round(N / ST.length);
+  for (let k = 0; k < n; k++) { const t = k / n, p = a.clone().applyAxisAngle(axis, ang * t), side = axis.clone().cross(p).normalize();
+    road.push(p.addScaledVector(axis, Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 2 + i) * 0.06).normalize()); void side; }
+}
+const RN = road.length;
+function nearRoad(d) { let best = 0, bd = -2; for (let i = 0; i < RN; i++) { const c = road[i].dot(d); if (c > bd) { bd = c; best = i; } } return { i: best, a: Math.acos(Math.min(1, bd)) }; }
+const relief = (d) => 2.4 * n3(d.x * 3 + 5, d.y * 3, d.z * 3) + 1.2 * n3(d.x * 9, d.y * 9 + 3, d.z * 9) + 5 * Math.max(0, n3(d.x * 2.2 + 9, d.y * 2.2, d.z * 2.2) - 0.55);
+const ROADH = road.map((d) => relief(d)); { const k = 20, y = ROADH.slice(); for (let i = 0; i < RN; i++) { let s = 0; for (let j = -k; j <= k; j++) s += y[(i + j + RN) % RN]; ROADH[i] = s / (2 * k + 1); } }
+for (const s of ST) s.h = ROADH[nearRoad(s.d).i];
+function groundH(d) {
+  let h = relief(d);
+  const r = nearRoad(d), w = sstep(4.5 / R, 12 / R, r.a); h = ROADH[r.i] * (1 - w) + h * w;
+  for (const s of ST) { const a = s.d.angleTo(d), w2 = sstep(PAD, PAD + 12 / R, a); h = s.h * (1 - w2) + h * w2; }
+  return h;
+}
+
+/* ── ground, road, squares ── */
+{
+  const g0 = new THREE.IcosahedronGeometry(1, 64); g0.deleteAttribute('uv'); g0.deleteAttribute('normal'); const g = mergeVertices(g0), P = g.attributes.position, col = new Float32Array(P.count * 3), c = new THREE.Color(), A = new THREE.Color('#8ccf62'), B = new THREE.Color('#74b955'), E = new THREE.Color('#a9da80');
+  const d = V();
+  for (let i = 0; i < P.count; i++) {
+    d.fromBufferAttribute(P, i).normalize(); const h = groundH(d); P.setXYZ(i, d.x * (R + h), d.y * (R + h), d.z * (R + h));
+    c.copy(A).lerp(B, sstep(0.35, 0.65, n3(d.x * 14, d.y * 14, d.z * 14))); c.lerp(E, (1 - sstep(4 / R, 8 / R, nearRoad(d).a)) * 0.6);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, toon({ vertexColors: true })); m.receiveShadow = true; scene.add(m);
+}
+{
+  const pos = [], idx = [], W = 3.8;
+  for (let i = 0; i <= RN; i++) {
+    const p = road[i % RN], t = road[(i + 1) % RN].clone().sub(road[(i + RN - 1) % RN]).normalize(), side = p.clone().cross(t).normalize(), r = R + ROADH[i % RN] + 0.2;
+    for (const s of [-1, 1]) { const q = p.clone().addScaledVector(side, s * W / R).normalize().multiplyScalar(r); pos.push(q.x, q.y, q.z); }
+    if (i < RN) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, toon({ color: '#e6d4ae', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; scene.add(m);
+  for (const s of ST) { const disc = new THREE.Mesh(new THREE.CircleGeometry(PAD * R, 40).rotateX(-Math.PI / 2), toon({ color: '#efe3c6', polygonOffset: true, polygonOffsetFactor: -3 }));
+    disc.matrixAutoUpdate = false; disc.matrix.copy(placeM(s.d, 0, 0.22)); disc.receiveShadow = true; scene.add(disc); }
+}
+
+/* ── grey-box kit: everything merged into two meshes (solid, glow) ── */
+const solid = [], glow = [], colliders = [];
+function put(list, geo, color, m) { let g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  const c = new THREE.Color(color), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.applyMatrix4(m); list.push(g); }
+const G = { box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), cyl: new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0), cone: new THREE.ConeGeometry(1, 1, 10).translate(0, 0.5, 0),
+  ball: new THREE.IcosahedronGeometry(1, 1), roof: new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2).translate(0, 0.5, 0).scale(1 / 1.732, 1 / 1.5, 1).toNonIndexed() };
+G.roof.computeVertexNormals();
+const L = (x, y, z, ry = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), ry), V(sx, sy, sz));
+/** a building block at offset (e, n) metres from the station centre */
+function block(s, e, n, ry, parts, rad) { const d = offset(s.d, e, n), M = placeM(d, ry); for (const [geo, c, l] of parts) put(geo === 'glow' ? glow : solid, geo === 'glow' ? G.box : geo, c, M.clone().multiply(l)); colliders.push({ d, r: rad / R }); }
+const house = (wall, roof, w = 6, h = 3.6, dd = 5) => [[G.box, wall, L(0, 0, 0, 0, w, h, dd)], [G.roof, roof, L(0, h, 0, 0, w + 0.8, 2.2, dd + 0.8)], ['glow', '#ffe2a0', L(w * 0.25, h * 0.45, dd / 2 + 0.01, 0, 1, 1, 0.1)]];
+const LAND = {
+  ST01: (s) => { block(s, -24, 6, 1.4, [[G.box, '#d65a4a', L(0, 0, 0, 0, 9, 6, 7)], [G.roof, '#7d4c3d', L(0, 6, 0, 0, 10, 3.6, 7.8)], ['glow', '#ffe2a0', L(0, 4.5, 3.52, 0, 1.2, 1.2, 0.1)]], 6);
+    block(s, -24, -6, 0, [[G.cyl, '#cfd6dc', L(0, 0, 0, 0, 1.8, 10, 1.8)], [G.ball, '#9fb1bf', L(0, 10, 0, 0, 1.8, 1.2, 1.8)]], 2.2);
+    for (const [e, n] of [[10, 22], [16, 20], [20, 14]]) block(s, e, n, rnd() * 6, [[G.ball, '#fbf8f1', L(0, 1, 0, 0, 0.8)]], 1); },
+  ST02: (s) => { for (const [e, n, r] of [[-26, 8, 9], [-20, -14, 7], [22, 16, 8]]) block(s, e, n, 0, [[G.ball, '#e8c27a', L(0, -r * 0.55, 0, 0, r, r * 0.6, r * 1.4)]], r * 0.8);
+    block(s, 18, -18, 0, [[G.cyl, '#7fd3e8', L(0, -0.3, 0, 0, 7, 0.35, 5)]], 1); },
+  ST03: (s) => { for (let i = 0; i < 4; i++) block(s, -22 - i * 3, -4, 1.57, [[G.box, i % 2 ? '#8fc46a' : '#a3d67a', L(0, 0, 0, 0, 14 - i * 2.5, 1.2 + i * 1.2, 3)]], 2);
+    block(s, 20, 14, 0.4, house('#f1e6d2', '#5c4b44', 5, 3.2, 4.4), 3.4); block(s, 22, -6, -0.3, house('#efe4cf', '#5c4b44', 5, 3, 4.4), 3.4); },
+  ST04: (s) => { block(s, -26, 0, 1.57, [[G.box, '#c8473b', L(0, 0, 0, 0, 14, 6.4, 5)], [G.box, '#d6a14a', L(0, 6.4, 0, 0, 10, 2, 2.4)], [G.cone, '#f0b93a', L(0, 8.2, 0, Math.PI / 4, 9, 2.2, 9)]], 6);
+    for (const n of [-14, 14]) block(s, -26, n, 1.57, [[G.box, '#c8473b', L(0, 0, 0, 0, 14, 3.8, 1.3)], [G.roof, '#f0b93a', L(0, 3.8, 0, 0, 2.2, 0.8, 14)]], 4);
+    block(s, 18, -16, 0.3, house('#a9a39b', '#59616b'), 3.6); block(s, 20, 12, -0.4, house('#a9a39b', '#59616b'), 3.6); },
+  ST07: (s) => { for (let i = 0; i < 5; i++) block(s, -24, -16 + i * 8, 1.57, [[G.box, ['#d8cbb3', '#c9b99c', '#e0d4bd'][i % 3], L(0, 0, 0, 0, 6.5, 9 + (i % 3) * 3, 6)], ['glow', '#ffd98a', L(0, 3, 3.01, 0, 4.5, 4, 0.1)]], 4);
+    block(s, 26, 0, 0, [[G.cyl, '#d9727f', L(0, 0, 0, 0, 0.8, 20, 0.8)], [G.ball, '#d9727f', L(0, 9, 0, 0, 2.4)], [G.ball, '#d9727f', L(0, 16, 0, 0, 1.6)]], 2.6); },
+};
+for (const s of ST) {
+  LAND[s.id](s);
+  // the photo booth: three easels on the square's edge, and the station's sign
+  const bd = offset(s.d, 9, 9);
+  for (let i = 0; i < 3; i++) { const M = placeM(offset(bd, (i - 1) * 2.6, 0), 0.6); put(solid, G.box, '#b98a5c', M.clone().multiply(L(0, 0, 0, 0, 0.15, 2.4, 0.15))); put(glow, G.box, ['#f6d7a7', '#bfe0f2', '#cfe8c0'][i], M.clone().multiply(L(0, 1.5, 0.1, 0, 2, 1.5, 0.1))); }
+  colliders.push({ d: bd, r: 4 / R });
+}
+// lamps along the road; trees and bushes everywhere else
+for (let i = 0; i < RN; i += 22) { const p = road[i], t = road[(i + 1) % RN].clone().sub(p).normalize(), side = p.clone().cross(t).normalize(), d = p.clone().addScaledVector(side, ((i / 22) % 2 ? 1 : -1) * 5.6 / R).normalize();
+  if (ST.some((s) => s.d.angleTo(d) < PAD + 2 / R)) continue; const M = placeM(d); put(solid, G.cyl, '#3f5a4f', M.clone().multiply(L(0, 0, 0, 0, 0.1, 3.4, 0.1))); put(glow, G.box, '#ffe7a3', M.clone().multiply(L(0, 3.3, 0, 0, 0.45, 0.5, 0.45))); colliders.push({ d, r: 0.4 / R }); }
+const free = (d, m) => nearRoad(d).a > m / R && ST.every((s) => s.d.angleTo(d) > PAD + 10 / R) && colliders.every((c) => c.d.angleTo(d) > c.r + 2.5 / R);
+for (let k = 0; k < 1400; k++) {
+  const d = V(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(); if (!free(d, 8)) continue; const s = 0.8 + rnd() * 0.6, M = placeM(d, rnd() * 6, 0, s), v = rnd();
+  if (v < 0.45) { put(solid, G.cyl, '#9a6a45', M.clone().multiply(L(0, 0, 0, 0, 0.35, 2.2, 0.35))); put(solid, G.ball, ['#5bb55a', '#6cc565', '#4fa652'][k % 3], M.clone().multiply(L(0, 3.4, 0, 0, 2.0, 1.8, 2.0))); colliders.push({ d, r: 0.6 * s / R }); }
+  else if (v < 0.7) { put(solid, G.cyl, '#8a5a3b', M.clone().multiply(L(0, 0, 0, 0, 0.3, 1.4, 0.3))); put(solid, G.cone, '#3f9a6a', M.clone().multiply(L(0, 1.2, 0, 0, 1.9, 3.8, 1.9))); colliders.push({ d, r: 0.6 * s / R }); }
+  else put(solid, G.ball, '#58b356', M.clone().multiply(L(0, 0.4, 0, 0, 0.9, 0.7, 0.9)));
+}
+const solidMesh = new THREE.Mesh(mergeGeometries(solid), toon({ vertexColors: true })); solidMesh.castShadow = solidMesh.receiveShadow = true; scene.add(solidMesh);
+const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); scene.add(new THREE.Mesh(mergeGeometries(glow), glowMat));
+// station signs: a floating label above each square
+for (const s of ST) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#fff8e7'; x.beginPath(); x.roundRect(4, 4, 504, 120, 60); x.fill(); x.fillStyle = s.col; x.font = '700 56px "PingFang SC", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s.zh.split(' · ')[0], 256, 66);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false })); sp.scale.set(14, 3.5, 1); sp.position.copy(s.d.clone().multiplyScalar(R + s.h + 22)); scene.add(sp);
+}
+
+/* ── planet 2 in the sky: Egypt, next stop ── */
+const egypt = new THREE.Group(); scene.add(egypt);
+{ const p = new THREE.Mesh(new THREE.IcosahedronGeometry(70, 12), toon({ color: '#e4c18a' })); egypt.add(p);
+  for (const [lat, lon, s] of [[30, 20, 14], [26, 40, 10], [34, 32, 8]]) { const d = dirLL(lat, lon), py = new THREE.Mesh(new THREE.ConeGeometry(s, s * 0.9, 4), toon({ color: '#f0d6a0' }));
+    py.position.copy(d.clone().multiplyScalar(70 + s * 0.4)); py.quaternion.setFromUnitVectors(V(0, 1, 0), d); egypt.add(py); }
+  const w = new THREE.Mesh(new THREE.TorusGeometry(70.3, 1.5, 6, 64), toon({ color: '#5fb4e0' })); w.rotation.x = 1.2; egypt.add(w);
+  egypt.position.set(-420, 260, -520); }
+
+/* ── light: a fixed sun, so one half of the planet is day and the other night ── */
+const sunDir = V(0.55, 0.45, 0.7).normalize();
+const sun = new THREE.DirectionalLight('#fff3dc', 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 300 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
+const amb = new THREE.HemisphereLight('#cfe9ff', '#6fae55', 1.0); scene.add(amb);
+const skyU = { up: { value: V(0, 1, 0) }, sunDir: { value: sunDir }, day: { value: 1 } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false,
+  vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 up, sunDir; uniform float day; varying vec3 vD;
+    float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
+    void main(){ float y = dot(vD, up), s = max(dot(vD, sunDir), 0.0);
+      vec3 dayC = mix(vec3(0.80, 0.92, 1.0), vec3(0.30, 0.62, 0.95), smoothstep(0.0, 0.5, y));
+      vec3 duskC = mix(vec3(1.0, 0.66, 0.48), vec3(0.32, 0.36, 0.66), smoothstep(-0.05, 0.45, y));
+      vec3 nightC = mix(vec3(0.10, 0.13, 0.28), vec3(0.03, 0.04, 0.12), smoothstep(0.0, 0.5, y));
+      vec3 c = day > 0.5 ? mix(duskC, dayC, (day - 0.5) * 2.0) : mix(nightC, duskC, day * 2.0);
+      c += vec3(1.0, 0.9, 0.7) * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.18) * smoothstep(0.1, 0.4, day);
+      c += (1.0 - smoothstep(0.15, 0.45, day)) * step(0.9965, h(floor(vD * 300.0))) * 0.9;
+      gl_FragColor = vec4(c, 1.0); }` }));
+scene.add(sky);
+
+/* ── the car: it lives on the sphere (position = a unit direction, heading = a tangent vector) ── */
+const car = new THREE.Group(); scene.add(car); const wheels = [];
+{ const add = (g, c, x, y, z, s) => { const o = new THREE.Mesh(g, toon({ color: c })); o.position.set(x, y, z); o.scale.set(...s); o.castShadow = true; car.add(o); return o; };
+  add(G.box, '#7fc0e6', 0, 0.45, 0, [2.2, 0.95, 3.6]); add(G.box, '#fbf6ea', 0, 1.4, 0.35, [1.9, 0.85, 2.0]); add(G.box, '#c98b4e', 0, 2.25, 0.45, [1.2, 0.4, 1.0]);
+  for (const [x, z] of [[1.05, -1.15], [-1.05, -1.15], [1.05, 1.2], [-1.05, 1.2]]) { const w = add(new THREE.CylinderGeometry(0.5, 0.5, 0.45, 12).rotateZ(Math.PI / 2), '#3d3a40', x, 0.5, z, [1, 1, 1]); wheels.push(w); }
+  for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff6d8' })); l.position.set(s * 0.7, 0.95, -1.82); car.add(l); } }
+const drive = { d: ST[0].d.clone(), f: V(), v: 0, auto: false };
+{ const i = nearRoad(drive.d).i; drive.d.copy(road[i]); drive.f.copy(road[(i + 4) % RN]).sub(road[i]).normalize(); }
+
+/* ── input and UI ── */
+const keys = {}; addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === 'v') toggleOrbit(); }); addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+const look = { yaw: 0, drag: false, lx: 0, ly: 0, idle: 0, oy: 0.6, ox: 0.4 };
+renderer.domElement.addEventListener('pointerdown', (e) => { look.drag = true; look.lx = e.clientX; look.ly = e.clientY; });
+addEventListener('pointerup', () => { look.drag = false; });
+addEventListener('pointermove', (e) => { if (!look.drag) return; const dx = e.clientX - look.lx, dy = e.clientY - look.ly; look.lx = e.clientX; look.ly = e.clientY; look.idle = 0;
+  if (view.orbit) { look.ox -= dx * 0.005; look.oy = Math.max(-1.4, Math.min(1.4, look.oy + dy * 0.005)); } else look.yaw -= dx * 0.006; });
+const view = { orbit: false, sunMoving: false };
+const btn = (id, f) => { const b = document.getElementById(id); b.onclick = () => b.classList.toggle('on', f()); return b; };
+btn('auto', () => (drive.auto = !drive.auto)); btn('sun', () => (view.sunMoving = !view.sunMoving));
+const orbitBtn = btn('orbit', () => toggleOrbit()); function toggleOrbit() { view.orbit = !view.orbit; orbitBtn.classList.toggle('on', view.orbit); return view.orbit; }
+const arrive = document.getElementById('arrive'), stat = document.getElementById('stat'); let here = null;
+window.__planet = { drive, view, scene, camera, renderer, ST, road, set at(i) { const k = nearRoad(ST[i].d).i; drive.d.copy(road[(k + RN - 30) % RN]); drive.f.copy(road[(k + RN - 26) % RN]).sub(drive.d).normalize(); drive.v = 0; first = true; } };
+
+/* ── the loop ── */
+const camPos = V(), camUp = V(0, 1, 0), camLook = V(); let first = true, last = performance.now(), fpsT = 0, frames = 0;
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; requestAnimationFrame(tick); if (document.hidden) return;
+  if (view.sunMoving) sunDir.applyAxisAngle(V(0, 1, 0), dt * 0.05);
+  // drive on the sphere
+  let gas = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), steer = (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0);
+  const up = drive.d;
+  if (drive.auto && !gas && !steer) { const r = nearRoad(up), tgt = road[(r.i + 16) % RN].clone().sub(up), want = tgt.addScaledVector(up, -tgt.dot(up)).normalize();
+    steer = Math.max(-1, Math.min(1, Math.atan2(drive.f.clone().cross(want).dot(up), drive.f.dot(want)) * 2.5)); gas = drive.v < 14 ? 1 : 0; }
+  drive.v += (gas > 0 ? 9 : gas < 0 ? (drive.v > 0 ? -18 : -6) : -drive.v * 0.9) * dt; drive.v = Math.max(-6, Math.min(18, drive.v));
+  drive.f.applyAxisAngle(up, steer * dt * 1.7 * Math.min(1, Math.abs(drive.v) / 5) * Math.sign(drive.v || 1));
+  const nd = up.clone().addScaledVector(drive.f, drive.v * dt / (R + 1)).normalize();
+  for (const c of colliders) { const a = c.d.angleTo(nd), m = c.r + 1.4 / R; if (a < m && a > 1e-6) { const away = nd.clone().sub(c.d).normalize(); nd.copy(c.d).addScaledVector(away, Math.tan(m)).normalize(); drive.v *= 0.9; } }
+  drive.f.addScaledVector(nd, -drive.f.dot(nd)).normalize(); drive.d.copy(nd);
+  // pose on the ground: average the heights under the wheels so it tilts over bumps
+  const fr = frame0(drive.d, drive.f), hF = groundH(offset2(drive.d, fr, 0, 1.4)), hB = groundH(offset2(drive.d, fr, 0, -1.4)), hL = groundH(offset2(drive.d, fr, -1, 0)), hR = groundH(offset2(drive.d, fr, 1, 0));
+  const nUp = fr.up.clone().addScaledVector(fr.f, (hB - hF) / 2.8).addScaledVector(fr.r, (hL - hR) / 2).normalize(), nF = fr.f.clone().addScaledVector(nUp, -fr.f.dot(nUp)).normalize();
+  car.position.copy(drive.d).multiplyScalar(R + (hF + hB) / 2 + 0.05);
+  car.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(nF.clone().cross(nUp), nUp, nF.clone().negate()));
+  wheels.forEach((w) => { w.rotation.x += drive.v * dt / 0.5; });
+  // camera: chase (its up is the local up, so the horizon curves away ahead), or the whole planet from orbit
+  look.idle += dt; if (!look.drag && look.idle > 2) look.yaw *= Math.exp(-1.5 * dt);
+  let want, wantLook, wantUp;
+  if (view.orbit) { want = V(Math.cos(look.oy) * Math.sin(look.ox), Math.sin(look.oy), Math.cos(look.oy) * Math.cos(look.ox)).multiplyScalar(R * 3.2); wantLook = V(); wantUp = V(0, 1, 0); }
+  else { const back = fr.f.clone().applyAxisAngle(fr.up, Math.PI + look.yaw), d = 15 + Math.abs(drive.v) * 0.2;
+    want = car.position.clone().addScaledVector(back, d).addScaledVector(fr.up, 8.5); const gh = R + groundH(want.clone().normalize()) + 2; if (want.length() < gh) want.setLength(gh);
+    wantLook = car.position.clone().addScaledVector(fr.f, 6).addScaledVector(fr.up, 1.2); wantUp = fr.up; }
+  if (first) { camPos.copy(want); camLook.copy(wantLook); camUp.copy(wantUp); first = false; }
+  const k = 1 - Math.exp(-(view.orbit ? 3 : 4) * dt); camPos.lerp(want, k); camLook.lerp(wantLook, 1 - Math.exp(-8 * dt)); camUp.lerp(wantUp, k).normalize();
+  camera.position.copy(camPos); camera.up.copy(camUp); camera.lookAt(camLook); sky.position.copy(camera.position);
+  // light follows the car's side of the planet
+  const dayK = sstep(-0.25, 0.35, drive.d.dot(sunDir));
+  skyU.up.value.copy(view.orbit ? camPos.clone().normalize() : fr.up); skyU.day.value = view.orbit ? 1 : dayK;
+  sun.position.copy(car.position).addScaledVector(sunDir, 150); sun.target.position.copy(car.position); sun.intensity = 2.6 * sstep(-0.1, 0.25, drive.d.dot(sunDir)) + (view.orbit ? 2.6 : 0);
+  amb.intensity = 0.35 + 0.75 * (view.orbit ? 1 : dayK); amb.color.set(dayK > 0.5 ? '#cfe9ff' : '#7d8fd6');
+  glowMat.color.setScalar(0.4 + 1.0 * (1 - dayK));
+  egypt.rotation.y += dt * 0.02;
+  // arriving
+  const st = ST.find((s) => s.d.angleTo(drive.d) < PAD + 8 / R);
+  if (st !== here) { here = st; if (st) { arrive.querySelector('.en').textContent = st.en; arrive.querySelector('.zh').textContent = st.zh; } arrive.classList.toggle('on', !!st); }
+  frames++; fpsT += dt; if (fpsT > 0.5) { stat.textContent = `${Math.round(frames / fpsT)} fps · ${renderer.info.render.triangles.toLocaleString()} tris · ${renderer.info.render.calls} calls · ${dayK > 0.6 ? '白天' : dayK > 0.25 ? '黄昏' : '夜晚'}`; frames = 0; fpsT = 0; }
+  renderer.render(scene, camera);
+}
+function frame0(d, f) { const up = d.clone().normalize(), ff = f.clone().addScaledVector(up, -f.dot(up)).normalize(); return { up, f: ff, r: ff.clone().cross(up) }; }
+function offset2(d, fr, right, fwd) { return d.clone().addScaledVector(fr.r, right / R).addScaledVector(fr.f, fwd / R).normalize(); }
+document.getElementById('loading').remove(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

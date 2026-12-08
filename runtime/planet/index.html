@@ -733,7 +733,7 @@ btn('auto', () => (drive.auto = !drive.auto)); const orbitBtn = btn('orbit', () 
 function toggleOrbit() { view.orbit = !view.orbit; orbitBtn.classList.toggle('on', view.orbit); return view.orbit; }
 const arrive = document.getElementById('arrive'), stat = document.getElementById('stat'); let here = null;
 const camPos = V(), camUp = V(0, 1, 0), camLook = V(); let first = true, last = performance.now(), fpsT = 0, frames = 0, puffT = 0;
-window.__planet = { drive, view, scene, camera, renderer, ST, look, set at(i) { const k = nearRoadAll(soff(ST[i], 0, -26)); drive.d.copy(road[k]); drive.f.copy(road[(k + 4) % RN]).sub(drive.d).normalize(); drive.v = 0; first = true; } };
+window.__planet = { drive, view, scene, camera, renderer, ST, look, shot(i, e, n, e2, n2) { const s = ST[i], d = soff(s, e, n), t = soff(s, e2, n2).sub(d); drive.d.copy(d); drive.f.copy(t.addScaledVector(d, -t.dot(d)).normalize()); drive.v = 0; look.yaw = 0; first = true; }, set at(i) { const k = nearRoadAll(soff(ST[i], 0, -26)); drive.d.copy(road[k]); drive.f.copy(road[(k + 4) % RN]).sub(drive.d).normalize(); drive.v = 0; first = true; } };
 const fr0 = (d, f) => { const up = d.clone().normalize(), ff = f.clone().addScaledVector(up, -f.dot(up)).normalize(); return { up, f: ff, r: ff.clone().cross(up) }; };
 const off2 = (d, fr, right, fwd) => d.clone().addScaledVector(fr.r, right / R).addScaledVector(fr.f, fwd / R).normalize();
 

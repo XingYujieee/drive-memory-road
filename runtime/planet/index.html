@@ -718,6 +718,111 @@ const flies = (() => { const n = 70, g = new THREE.BufferGeometry(); g.setAttrib
   const o = new THREE.Points(g, new THREE.PointsMaterial({ map: dot, color: '#ffe680', size: 0.55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
   o.frustumCulled = false; scene.add(o); return { o, seeds: Array.from({ length: n }, () => [rnd() * 2 - 1, rnd(), rnd() * 2 - 1, rnd() * 6]) }; })();
 
+/* ════════════════════════════════ little people ════════════════════════════════
+   Original villagers, one or two per station, each with a small job and a line to say when the car comes close;
+   a postman cycles round the planet, a stargazer waits on the night side, a cat naps on a bench. */
+const MC = new Map(), mat = (c) => MC.get(c) ?? MC.set(c, toon({ color: c })).get(c);
+function part(p, geo, col, x, y, z, sx, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) { const m = new THREE.Mesh(geo, mat(col)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = true; p.add(m); return m; }
+const SKIN = ['#f6d2b4', '#eec39c', '#d9a77e'];
+function person(o = {}) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.scale.setScalar(o.s ?? 1.25);
+  const skin = o.skin ?? pick(SKIN), shirt = o.shirt ?? '#7fb8e0', legs = o.legs ?? '#5a5f78';
+  for (const s of [-1, 1]) { part(body, G.cyl6, legs, s * 0.11, 0.22, 0, 0.08, 0.44, 0.08); part(body, G.sph1, '#4a3a32', s * 0.11, 0.03, 0.05, 0.1, 0.06, 0.14); }
+  part(body, G.sph, shirt, 0, 0.66, 0, 0.3, 0.36, 0.25); if (o.skirt) part(body, G.cone, o.skirt, 0, 0.5, 0, 0.36, 0.42, 0.36);
+  const head = new THREE.Group(); head.position.set(0, 1.18, 0); body.add(head);
+  part(head, G.sph, skin, 0, 0, 0, 0.3, 0.29, 0.28); part(head, G.hemi, o.hair ?? '#5a3a2a', 0, 0.02, -0.02, 0.315, 0.3, 0.3, -0.25);
+  for (const s of [-1, 1]) { part(head, G.sph1, '#2c2428', s * 0.1, 0.0, 0.26, 0.035, 0.045, 0.02); part(head, G.sph1, '#ff9f9f', s * 0.17, -0.07, 0.22, 0.05, 0.03, 0.02); }
+  const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * 0.3, 0.86, 0); body.add(a); part(a, G.cyl6, shirt, 0, -0.18, 0, 0.065, 0.36, 0.065); part(a, G.sph1, skin, 0, -0.38, 0, 0.07); a.rotation.z = s * 0.15; return a; });
+  const hat = o.hat; if (hat === 'straw') { part(head, G.cyl, '#e8c66a', 0, 0.2, 0, 0.5, 0.03, 0.5); part(head, G.cyl, '#e8c66a', 0, 0.3, 0, 0.24, 0.2, 0.24); part(head, G.cyl, '#d24a3c', 0, 0.23, 0, 0.25, 0.05, 0.25); }
+  if (hat === 'beret') part(head, G.sph, '#3f4a7a', 0.04, 0.22, -0.02, 0.3, 0.1, 0.3, 0, 0, -0.2);
+  if (hat === 'cone') part(head, G.cone, '#d9b46a', 0, 0.3, 0, 0.55, 0.32, 0.55);
+  if (hat === 'cap') { part(head, G.hemi, o.capCol ?? '#3f6f5a', 0, 0.08, 0, 0.31, 0.24, 0.31); part(head, G.box, o.capCol ?? '#3f6f5a', 0, 0.1, 0.27, 0.26, 0.03, 0.18); }
+  if (hat === 'beanie') { part(head, G.hemi, '#e86f5a', 0, 0.06, 0, 0.32, 0.3, 0.32); part(head, G.sph1, '#fff4e0', 0, 0.36, 0, 0.08); }
+  if (o.scarf) part(body, G.torus, o.scarf, 0, 0.98, 0, 0.2, 0.2, 0.7, Math.PI / 2);
+  return { root, body, head, armL: arms[0], armR: arms[1] };
+}
+const NPC = [];
+const bubbles = document.createElement('div'); document.body.append(bubbles);
+const bstyle = document.createElement('style'); bstyle.textContent = `.bub{position:fixed;transform:translate(-50%,-100%);background:#fff8e7;color:#6b5435;border-radius:16px;padding:7px 14px;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:0 3px 0 rgba(120,90,50,.25);opacity:0;transition:opacity .4s;pointer-events:none}
+.bub:after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:#fff8e7;border-bottom:0}.bub.on{opacity:1}.bub b{color:#c98a3a;margin-right:6px}`; document.head.append(bstyle);
+function npc(M, p, o) { p.root.matrixAutoUpdate = false; p.root.matrix.copy(M); scene.add(p.root); const b = document.createElement('div'); b.className = 'bub'; b.innerHTML = `<b>${o.name}</b>${o.say}`; bubbles.append(b);
+  const n = { ...p, ...o, bub: b, ph: rnd() * 6, top: o.top ?? 2.3 }; NPC.push(n); if (!o.mover) solidAt(M, 0.6); return n; }
+const atS = (s, e, n, lookE, lookN) => { const d = soff(s, e, n); return placeM(d, faceTo(d, soff(s, lookE, lookN))); };
+{ // the pasture: a shepherd with his crook, and a painter at the easels
+  const a = person({ hat: 'straw', shirt: '#e8865a', legs: '#4f6fa8' }); part(a.armL, G.cyl6, '#9b6a45', 0, -0.2, 0.1, 0.03, 1.6, 0.03); part(a.armL, G.torus, '#9b6a45', 0, 0.62, 0.18, 0.12, 0.12, 0.25, 0, Math.PI / 2);
+  npc(atS(ST[0], 15.5, 8, 0, 0), a, { name: '牧羊人', say: '早呀！羊群今天也很乖。', act: 'wave' });
+  const b = person({ hat: 'beret', shirt: '#fff4e0', legs: '#7a5a4a', scarf: '#d24a3c' }); part(b.armL, G.cyl, '#c58b5a', 0, -0.36, 0.14, 0.2, 0.03, 0.15, Math.PI / 2); for (let i = 0; i < 4; i++) part(b.armL, G.sph1, ['#e8392e', '#3f6fd8', '#f2c33a', '#3faa4f'][i], -0.08 + i * 0.05, -0.35, 0.18, 0.025); part(b.armR, G.cyl6, '#7a5a4a', 0, -0.48, 0.1, 0.015, 0.3, 0.015, 0.6);
+  npc(atS(ST[0], 13, -7.5, 10.5, -1), b, { name: '画家', say: '我在画你开过来的样子。', act: 'paint' });
+}
+{ // Qinghai: a kite flyer on the dune's edge
+  const a = person({ hat: 'beanie', shirt: '#5fae8a', legs: '#6b4a3a', skin: '#d9a77e' });
+  const n = npc(atS(ST[1], -17, 2, 0, 0), a, { name: '放风筝的孩子', say: '风从戈壁那头吹过来。', act: 'kite', s: 1.0 }); a.body.scale.setScalar(1.0); a.armR.rotation.x = -2.2;
+  const kite = new THREE.Group(); part(kite, G.pyr, '#e2382c', 0, 0, 0, 1.2, 0.05, 1.6, Math.PI / 2); part(kite, G.box, '#f2c33a', 0, 0, 0.03, 0.06, 1.6, 0.06); for (let i = 0; i < 5; i++) part(kite, G.sph1, ['#3f6fd8', '#f2c33a', '#3faa4f'][i % 3], Math.sin(i) * 0.2, -1.1 - i * 0.45, 0, 0.1);
+  a.root.add(kite); const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V()]), new THREE.LineBasicMaterial({ color: '#fffaf0' })); a.root.add(line); n.kite = kite; n.line = line;
+}
+{ // Yunnan: a tea picker with a basket on her back
+  const a = person({ hat: 'cone', shirt: '#3f6fb8', skirt: '#2f4a7a', legs: '#2f4a7a', scarf: '#e98ab0' }); part(a.body, G.cyl, '#b98a5c', 0, 0.75, -0.32, 0.22, 0.4, 0.18); part(a.body, G.sph1, '#5aa84c', 0, 0.98, -0.32, 0.18, 0.08, 0.14);
+  npc(atS(ST[2], -14.5, -10, -30, -10), a, { name: '采茶的阿姨', say: '云南的雨，下着下着就晴了。', act: 'pick' });
+}
+{ // Beijing: a grandpa with a birdcage, a grandma doing tai chi
+  const a = person({ hat: 'cap', capCol: '#4a4f5a', shirt: '#e8e2d4', legs: '#3c3a40', hair: '#d8d4cc' }); const cage = new THREE.Group(); cage.position.set(0, -0.48, 0.05); a.armR.add(cage);
+  part(cage, G.cyl, '#c58b5a', 0, -0.25, 0, 0.18, 0.03, 0.18); for (let i = 0; i < 8; i++) { const t = i / 8 * 6.28; part(cage, G.cyl6, '#c58b5a', Math.cos(t) * 0.17, -0.06, Math.sin(t) * 0.17, 0.008, 0.38, 0.008); } part(cage, G.hemi, '#c58b5a', 0, 0.13, 0, 0.18, 0.12, 0.18); part(cage, G.torus, '#c58b5a', 0, 0.3, 0, 0.05, 0.05, 0.3);
+  const bird = part(cage, G.sph1, '#f2c33a', 0, -0.15, 0, 0.06, 0.06, 0.08); a.armR.rotation.x = -0.3;
+  const n = npc(atS(ST[3], 13.5, -11, 0, 0), a, { name: '遛鸟的大爷', say: '胡同里遛个弯儿？', act: 'look' }); n.bird = bird;
+  const b = person({ shirt: '#d24a3c', legs: '#2e2e34', hair: '#ece8e0', skirt: null });
+  npc(atS(ST[3], -11, 9, 0, 0), b, { name: '打太极的奶奶', say: '慢一点，慢一点。', act: 'taichi' });
+}
+{ // Shanghai: a street musician by the railing, notes rising
+  const a = person({ hat: 'cap', capCol: '#2e2e34', shirt: '#3c3a40', legs: '#2e2e34', scarf: '#f2c33a' });
+  const acc = new THREE.Group(); acc.position.set(0, 0.62, 0.3); a.body.add(acc); part(acc, G.box, '#d24a3c', -0.17, 0, 0, 0.12, 0.3, 0.26); part(acc, G.box, '#d24a3c', 0.17, 0, 0, 0.12, 0.3, 0.26); const bel = part(acc, G.box, '#fff4e0', 0, 0, 0, 0.24, 0.26, 0.22);
+  const notes = []; for (let i = 0; i < 3; i++) { const g = new THREE.Group(); part(g, G.sph1, '#3c3a40', 0, 0, 0, 0.08, 0.06, 0.06); part(g, G.box, '#3c3a40', 0.07, 0.14, 0, 0.015, 0.28, 0.015); a.root.add(g); notes.push(g); }
+  const n = npc(atS(ST[4], 13, 7, 0, 0), a, { name: '街头乐手', say: '江风配一首老歌。', act: 'music' }); n.bel = bel; n.notes = notes;
+}
+{ // a stargazer with a telescope on the night side, between Beijing and Shanghai
+  const i0 = Math.round(RN * 3.5 / 5), p = road[i0], t = road[(i0 + 1) % RN].clone().sub(p).normalize(), d = p.clone().addScaledVector(p.clone().cross(t).normalize(), 14 / R).normalize();
+  const a = person({ hat: 'beanie', shirt: '#5a4f8a', legs: '#2e2e34', scarf: '#f2c33a' }); a.head.rotation.x = -0.5;
+  const tel = new THREE.Group(); tel.position.set(0.7, 0, 0.3); a.root.add(tel); for (let k = 0; k < 3; k++) part(tel, G.cyl6, '#8c5a3a', Math.cos(k * 2.1) * 0.25, 0.55, Math.sin(k * 2.1) * 0.25, 0.025, 1.15, 0.025, Math.sin(k * 2.1) * 0.2, 0, -Math.cos(k * 2.1) * 0.2);
+  part(tel, G.cyl, '#f2c33a', 0, 1.25, 0.1, 0.1, 1.1, 0.1, -0.9); part(tel, G.cyl, '#3c3a40', 0, 1.6, 0.55, 0.13, 0.12, 0.13, -0.9);
+  npc(placeM(d, faceTo(d, p)), a, { name: '看星星的人', say: '今晚能看到埃及星。', act: 'stars' });
+}
+{ // a cat asleep on the pasture bench
+  const c = new THREE.Group(), body = part(c, G.sph, '#f0a85a', 0, 0.72, 0, 0.32, 0.2, 0.24); part(c, G.sph, '#f0a85a', 0.28, 0.8, 0, 0.16); for (const s of [-1, 1]) part(c, G.cone, '#f0a85a', 0.3, 0.96, s * 0.08, 0.05, 0.1, 0.05);
+  part(c, G.torus, '#f0a85a', -0.25, 0.68, 0.1, 0.16, 0.16, 0.6, Math.PI / 2); part(c, G.box, '#fff4e0', 0.42, 0.79, 0, 0.03, 0.06, 0.12);
+  npc(at(ST[0], 9, 13), { root: c, body, head: c }, { name: '猫', say: 'zzz……喵。', act: 'sleep', top: 1.4 });
+}
+{ // the postman on his bicycle, round and round the planet
+  const a = person({ hat: 'cap', capCol: '#2f8f5a', shirt: '#3faa6a', legs: '#2f4a7a' }), bike = new THREE.Group(); a.root.add(bike); a.body.position.set(0, 0.62, 0); a.body.rotation.x = 0.15;
+  for (const z of [-0.65, 0.65]) part(bike, G.torus, '#2e2e34', 0, 0.42, z, 0.4, 0.4, 0.5, 0, Math.PI / 2);
+  part(bike, G.box, '#3faa6a', 0, 0.62, 0, 0.05, 0.05, 1.2, 0.2); part(bike, G.box, '#3faa6a', 0, 0.75, 0.45, 0.05, 0.6, 0.05, -0.3); part(bike, G.box, '#c58b5a', 0.28, 0.75, -0.6, 0.22, 0.3, 0.4); part(bike, G.box, '#c58b5a', -0.28, 0.75, -0.6, 0.22, 0.3, 0.4);
+  for (const s of [-1, 1]) { a.armL.rotation.x = a.armR.rotation.x = -1.1; }
+  npc(new THREE.Matrix4(), a, { name: '邮递员', say: '有你的明信片！', act: 'bike', mover: true, k: 0, top: 2.6 });
+}
+const _cv = V(), _cl = V(), _proj = V();
+function npcUpdate(dt, t) {
+  for (const n of NPC) {
+    if (n.act === 'bike') { n.k = (n.k + dt * 4.5 / (R * 2 * Math.PI / RN)) % RN; const i = Math.floor(n.k), p = road[i], q = road[(i + 1) % RN], f = n.k - i, d = p.clone().lerp(q, f).normalize(), tt = q.clone().sub(p).normalize(), side = d.clone().cross(tt).normalize();
+      const dd = d.clone().addScaledVector(side, 2.3 / R).normalize(); n.root.matrix.copy(placeM(dd, faceTo(dd, q.clone().addScaledVector(side, 2.3 / R).normalize()))); n.root.matrixWorldNeedsUpdate = true; n.body.position.y = 0.62 + Math.sin(t * 9) * 0.02; }
+    n.root.updateMatrixWorld(); _cv.setFromMatrixPosition(n.root.matrixWorld); const dist = _cv.distanceTo(car.position);
+    if (n.act !== 'sleep' && n.head !== n.root) { _cl.copy(car.position); n.root.worldToLocal(_cl); const want = dist < 22 ? clamp(Math.atan2(_cl.x, _cl.z), -1.1, 1.1) : 0; n.head.rotation.y += (want - n.head.rotation.y) * Math.min(1, dt * 4); }
+    const w = Math.sin(t * 2 + n.ph);
+    if (n.act === 'wave') n.armR.rotation.z = dist < 22 ? 2.4 + Math.sin(t * 8) * 0.4 : 0.15;
+    if (n.act === 'paint') { n.armR.rotation.x = -1.2 + Math.sin(t * 3) * 0.3; n.armR.rotation.z = 0.3 + Math.sin(t * 2.2) * 0.2; n.armL.rotation.x = -1.0; }
+    if (n.act === 'pick') { n.body.rotation.x = 0.25 + w * 0.1; n.armR.rotation.x = -1.2 + Math.sin(t * 4 + n.ph) * 0.5; n.armL.rotation.x = -0.8 + Math.sin(t * 4 + 1) * 0.4; }
+    if (n.act === 'taichi') { n.armL.rotation.z = -1.1 - w * 0.6; n.armR.rotation.z = 1.1 + Math.sin(t * 2 + n.ph + 1) * 0.6; n.armL.rotation.x = n.armR.rotation.x = -0.6; n.body.position.y = Math.abs(w) * -0.05; n.body.rotation.y = w * 0.3; }
+    if (n.act === 'look') { n.bird.position.y = -0.15 + Math.abs(Math.sin(t * 5)) * 0.06; n.armR.rotation.x = -0.3 + w * 0.05; }
+    if (n.act === 'music') { const sq = 1 + Math.sin(t * 5) * 0.35; n.bel.scale.x = 0.24 * sq; n.armL.rotation.z = -0.6 - Math.sin(t * 5) * 0.2; n.armR.rotation.z = 0.6 + Math.sin(t * 5) * 0.2; n.body.rotation.z = Math.sin(t * 2.5) * 0.06;
+      n.notes.forEach((g, i) => { const u = (t * 0.4 + i / 3) % 1; g.position.set(Math.sin(u * 8 + i) * 0.5, 2.0 + u * 2.4, 0.3); g.scale.setScalar(u < 0.8 ? 1 : (1 - u) * 5); }); }
+    if (n.act === 'kite') { const kp = V(Math.sin(t * 0.7) * 1.5 + 2, 10 + Math.sin(t * 1.1) * 0.8, 5 + Math.cos(t * 0.6)); n.kite.position.copy(kp); n.kite.rotation.z = Math.sin(t * 1.3) * 0.3; n.kite.lookAt(n.kite.position.clone().add(V(0, 0, 1)));
+      n.line.geometry.setFromPoints([V(0.45, 2.3, 0.1), kp]); }
+    if (n.act === 'stars') n.armR.rotation.x = -1.4;
+    if (n.act === 'sleep') n.body.scale.y = 0.2 * (1 + Math.sin(t * 1.5) * 0.06);
+    // the speech bubble
+    const show = dist < 17 && !view.orbit; if (show) { _proj.copy(_cv).addScaledVector(_cv.clone().normalize(), n.top * 1.1).project(camera); if (_proj.z > 1) { n.bub.classList.remove('on'); continue; }
+      n.bub.style.left = ((_proj.x + 1) / 2 * innerWidth) + 'px'; n.bub.style.top = ((1 - _proj.y) / 2 * innerHeight) + 'px'; }
+    n.bub.classList.toggle('on', show);
+  }
+}
+
 /* ════════════════════════════════ driving ════════════════════════════════ */
 const drive = { d: ST[0].d.clone(), f: V(), v: 0, auto: false };
 { const i = nearRoadAll(soff(ST[0], 0, -24)); drive.d.copy(road[i]); drive.f.copy(road[(i + 4) % RN]).sub(road[i]).normalize(); }
@@ -781,6 +886,7 @@ function tick(now) {
   const st = ST.find((s) => s.d.angleTo(drive.d) < PAD + 8 / R);
   if (st !== here) { here = st; if (st) { arrive.querySelector('.en').textContent = st.en; arrive.querySelector('.zh').textContent = st.zh; } arrive.classList.toggle('on', !!st); }
   frames++; fpsT += dt; if (fpsT > 0.5) { stat.textContent = `${Math.round(frames / fpsT)} fps · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · ${renderer.info.render.calls} calls · ${treeCount} trees · ${grassCount} tufts`; frames = 0; fpsT = 0; }
+  npcUpdate(dt, uTime.value);
   renderer.render(scene, camera);
 }
 document.getElementById('loading').remove(); requestAnimationFrame(tick);

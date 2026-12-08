@@ -55,6 +55,8 @@ const nd = (d, f, o = 0) => n3(d.x * f + o, d.y * f + o * 0.7, d.z * f - o * 0.3
 /* the planet is cut into 42 cells (an icosahedron's vertices): everything static is merged per cell, so the far side,
    whatever sits below the horizon and whatever is out of view is never drawn */
 const REGD = (() => { let g = new THREE.IcosahedronGeometry(1, 1); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g); const P = g.attributes.position, o = []; for (let i = 0; i < P.count; i++) o.push(V().fromBufferAttribute(P, i).normalize()); return o; })();
+const REG12 = (() => { let g = new THREE.IcosahedronGeometry(1, 0); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g); const P = g.attributes.position, o = []; for (let i = 0; i < P.count; i++) o.push(V().fromBufferAttribute(P, i).normalize()); return o; })();
+const region12 = (d) => { let b = 0, bd = -2; for (let i = 0; i < REG12.length; i++) { const c = REG12[i].dot(d); if (c > bd) { bd = c; b = i; } } return b; };
 const region = (d) => { let b = 0, bd = -2; for (let i = 0; i < REGD.length; i++) { const c = REGD[i].dot(d); if (c > bd) { bd = c; b = i; } } return b; };
 const CHUNKS = [];
 let post = null;
@@ -201,8 +203,8 @@ function prep(geo, M, color) {
   else { _c.set(color ?? '#ffffff'); for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; } }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
 }
-const _bc = V(), add = (name, geo, M, color) => { const g = prep(geo, M, color); g.computeBoundingBox(); g.boundingBox.getCenter(_bc); (BK[name].lists[region(_bc.normalize())] ??= []).push(g); };
-function chunk(o, dir, far = Infinity, h) { if (h === undefined) { const P = o.geometry.attributes.position; let m = 0; for (let i = 0; i < P.count; i += 3) m = Math.max(m, Math.hypot(P.getX(i), P.getY(i), P.getZ(i))); h = Math.max(0, m - R); } CHUNKS.push({ o, dir, h, far, rad: 0.42 }); }
+const _bc = V(), add = (name, geo, M, color) => { const g = prep(geo, M, color); g.computeBoundingBox(); g.boundingBox.getCenter(_bc); (BK[name].lists[region12(_bc.normalize())] ??= []).push(g); };
+function chunk(o, dir, far = Infinity, h, rad = 0.42) { if (h === undefined) { const P = o.geometry.attributes.position; let m = 0; for (let i = 0; i < P.count; i += 3) m = Math.max(m, Math.hypot(P.getX(i), P.getY(i), P.getZ(i))); h = Math.max(0, m - R); } CHUNKS.push({ o, dir, h, far, rad }); }
 const vc = { vertexColors: true };
 bucket('paint', toon(vc)); bucket('foliage', rimmed(toon(vc), '#fff6c8', 0.3));
 bucket('glow', nightGlow(new THREE.MeshBasicMaterial({ ...vc, toneMapped: false }), true), false);
@@ -688,7 +690,7 @@ let grassCount = 0;
 }
 
 /* ════════════════════════════════ merge the buckets ════════════════════════════════ */
-for (const b of Object.values(BK)) b.lists.forEach((list, r) => { if (!list?.length) return; const m = new THREE.Mesh(mergeGeometries(list), b.mat); m.castShadow = b.shadow; m.receiveShadow = true; scene.add(m); chunk(m, REGD[r]); });
+for (const b of Object.values(BK)) b.lists.forEach((list, r) => { if (!list?.length) return; const m = new THREE.Mesh(mergeGeometries(list), b.mat); m.castShadow = b.shadow; m.receiveShadow = true; scene.add(m); chunk(m, REG12[r], Infinity, undefined, 0.68); });
 
 /* ════════════════════════════════ sky, clouds, light ════════════════════════════════ */
 const sun = new THREE.DirectionalLight('#fff1d6', 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);

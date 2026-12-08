@@ -156,7 +156,7 @@ const CLOCK = tex(128, 128, (g, w) => { g.fillStyle = '#d8c7a6'; g.fillRect(0, 0
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; g.fillStyle = '#3c3a40'; g.fillRect(64 + Math.sin(a) * 42 - 2, 64 - Math.cos(a) * 42 - 2, 4, 4); } g.lineWidth = 5; g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 30); g.moveTo(64, 64); g.lineTo(88, 70); g.stroke(); }, false);
 
 /* ════════════════════════════════ materials and buckets ════════════════════════════════ */
-const ramp = (() => { const t = new THREE.DataTexture(new Uint8Array([105, 165, 215, 245, 255]), 5, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+const ramp = (() => { const t = new THREE.DataTexture(new Uint8Array([28, 34, 44, 62, 150, 205, 238, 255]), 8, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
 const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: ramp, ...o });
 /** chained shader hooks; each config gets its own program cache key */
 function hook(m, key, fn) { const own = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { own?.call(m, sh, r); fn(sh); }; m.userData.key = (m.userData.key ?? '') + '|' + key; m.customProgramCacheKey = () => m.userData.key; return m; }
@@ -659,7 +659,7 @@ for (const b of Object.values(BK)) { if (!b.list.length) continue; const m = new
 /* ════════════════════════════════ sky, clouds, light ════════════════════════════════ */
 const sun = new THREE.DirectionalLight('#fff1d6', 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 320 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; scene.add(sun, sun.target);
-const moon = new THREE.DirectionalLight('#9fb4ff', 0.55); scene.add(moon, moon.target);
+const moon = new THREE.DirectionalLight('#a9bcff', 1.1); scene.add(moon, moon.target);
 const hemi = new THREE.HemisphereLight('#cfe9ff', '#7fbf5a', 1.0); scene.add(hemi);
 const skyU = { up: { value: V(0, 1, 0) }, sunDir: uSun, day: { value: 1 }, uTime };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -714,7 +714,8 @@ const car = new THREE.Group(); scene.add(car); const wheels = [], fronts = [];
     mk(G.arch, blue, x, 0.75, z, [0.7, 0.7, 0.5], [0, Math.PI / 2, 0]); }
 }
 const puffs = []; { const pm = new THREE.MeshBasicMaterial({ color: '#f3e6cc', transparent: true, opacity: 0.6, depthWrite: false }); for (let i = 0; i < 28; i++) { const p = new THREE.Mesh(G.sph1, pm); p.visible = false; scene.add(p); puffs.push({ o: p, t: 9 }); } }
-const flies = (() => { const n = 90, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const o = new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff3a0', size: 0.35, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+const flies = (() => { const n = 70, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const dot = tex(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,250,200,1)'); r.addColorStop(0.25, 'rgba(255,230,120,.8)'); r.addColorStop(1, 'rgba(255,200,80,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }, false);
+  const o = new THREE.Points(g, new THREE.PointsMaterial({ map: dot, color: '#ffe680', size: 0.55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
   o.frustumCulled = false; scene.add(o); return { o, seeds: Array.from({ length: n }, () => [rnd() * 2 - 1, rnd(), rnd() * 2 - 1, rnd() * 6]) }; })();
 
 /* ════════════════════════════════ driving ════════════════════════════════ */
@@ -758,7 +759,7 @@ function tick(now) {
   for (const p of puffs) { if (p.t > 1.2) { p.o.visible = false; continue; } p.t += dt; p.o.scale.setScalar((0.25 + p.t * 0.9) * (1 - p.t / 1.3)); p.o.position.addScaledVector(p.o.position.clone().normalize(), dt * 0.8); }
   look.idle += dt; if (!look.drag && look.idle > 2) look.yaw *= Math.exp(-1.5 * dt);
   let want, wantLook, wantUp;
-  if (view.orbit) { want = V(Math.cos(look.oy) * Math.sin(look.ox), Math.sin(look.oy), Math.cos(look.oy) * Math.cos(look.ox)).multiplyScalar(R * 3.3); wantLook = V(); wantUp = V(0, 1, 0); }
+  if (view.orbit) { want = V(Math.cos(look.oy) * Math.sin(look.ox), Math.sin(look.oy), Math.cos(look.oy) * Math.cos(look.ox)).multiplyScalar(R * 3.0 / Math.min(1, camera.aspect * 1.15)); wantLook = V(); wantUp = V(0, 1, 0); }
   else { const back = fr.f.clone().applyAxisAngle(fr.up, Math.PI + look.yaw), dd = 13.5 + Math.abs(drive.v) * 0.2;
     want = car.position.clone().addScaledVector(back, dd).addScaledVector(fr.up, 7.2); const gh = R + groundH(want.clone().normalize()) + 2.2; if (want.length() < gh) want.setLength(gh);
     wantLook = car.position.clone().addScaledVector(fr.f, 7).addScaledVector(fr.up, 1.6); wantUp = fr.up; }
